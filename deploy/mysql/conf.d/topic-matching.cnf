@@ -1,0 +1,10 @@
+# Server settings shared by CI and production (ADR 0003-0005).
+# The application also sets the session time zone, sql_mode and lock wait timeout on every
+# connection, so a local MySQL without this file behaves the same for the application.
+[mysqld]
+character-set-server = utf8mb4
+collation-server = utf8mb4_0900_ai_ci
+default-time-zone = '+00:00'
+sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION'
+innodb_lock_wait_timeout = 5
+innodb_print_all_deadlocks = ON

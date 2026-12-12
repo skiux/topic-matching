@@ -37,9 +37,9 @@
    - 第一次提交只包含未改动的 v1.2 需求文档、评审意见、开发计划、这份文档和上述工程文件。
    - 提交后打 tag `req-v1.2`。
 3. **ADR 与账号角色**：
-   - 写 4 份 ADR：版本基线、认证方案、时钟与时区、事务隔离级别。
+   - 写 5 份 ADR：版本基线、认证方案、时钟与时区、事务隔离级别，以及数据库迁移、集成测试数据库与单仓库。
    - 确认每个账号只有一个角色，与 Q-14 一起定。第一份迁移脚本就要建 `sys_user`，所以这件事要先定。
-4. **生成工程**：生成 `backend/` 和 `frontend/`。第一个代码 PR 只包含生成结果和让构建通过的最少改动：手动加入的 MyBatis starter、包名、MySQL 配置和 CI workflow。
+4. **生成工程**：生成 `backend/` 和 `frontend/`。第一个代码 PR 只包含生成结果和让构建通过的最少改动：手动加入的 MyBatis starter、包名、MySQL 连接配置、测试库保护与冒烟测试、本机建库脚本、CI workflow 及其挂载的 MySQL 配置文件，以及 README。
 5. **其余 M1 任务**：每项一个 PR，依次是：
    1. 错误模型；
    2. 安全配置与 `sys_user`；
@@ -58,7 +58,7 @@
 | Maven | 不单独安装，本机和 CI 都使用生成的 Maven Wrapper（`./mvnw`） |
 | MySQL 8.4 | `brew install mysql@8.4`，用 `brew services start mysql@8.4` 启动。它是 keg-only 包，需要把 `$(brew --prefix mysql@8.4)/bin` 加入 PATH。建一个开发库和一个测试库，测试库名以 `_test` 结尾 |
 | Docker | 本机不装。CI 的 runner 和服务器上有 Docker |
-| Node | 现有的 24.19 满足 create-vue 的要求，可以继续用 24 LTS，也可以用 nvm 安装 26 LTS。选定的版本写进 `.nvmrc` 和 `package.json` 的 `engines` |
+| Node | 使用 24 LTS（ADR 0001）。现有的 24.19 满足 create-vue 和锁定依赖的要求（≥ 24.15），版本写在 `.nvmrc` 和 `package.json` 的 `engines` 中 |
 | 包管理器 | npm，CI 里用 `npm ci` |
 | IDE | IntelliJ IDEA，Project SDK 选 Temurin 17 |
 | git 与 GitHub | 本机已配置 git 身份。推送前准备 SSH key 或凭据助手；`gh` 未安装，按需安装 |
@@ -119,10 +119,10 @@ com.topicmatching
 
 **前端**
 
-- 运行 `npm create vue@latest frontend`，选择 TypeScript、Vue Router、Pinia、Vitest、ESLint、Prettier；不选 JSX 和端到端测试。
+- 运行 `npm create vue@latest frontend`（加 `--bare`，不生成示例代码），选择 TypeScript、Vue Router、Pinia、Vitest、ESLint（create-vue 会同时加入 Oxlint）、Prettier；不选 JSX 和端到端测试。
 - 再安装 `element-plus`、`axios`。
 - Element Plus 全量注册，使用 zh-cn 语言包。
-- 在 `vite.config.ts` 中把 `/api` 代理到 `http://localhost:8080`，让开发环境和生产一样同源。
+- 在 `vite.config.ts` 中把 `/api` 代理到 `http://127.0.0.1:8080`，让开发环境和生产一样同源。
 - TypeScript 保持 create-vue 生成的 6.0.x；提交 `package-lock.json`。
 
 **根目录工程文件**

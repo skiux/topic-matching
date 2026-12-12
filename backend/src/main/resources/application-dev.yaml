@@ -1,0 +1,6 @@
+# Local development: MySQL 8.4 from Homebrew, account created by db/local/create-databases.sql
+spring:
+  datasource:
+    url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:topic_matching_dev}
+    username: ${DB_USERNAME:topic_matching}
+    password: ${DB_PASSWORD:topic_matching}

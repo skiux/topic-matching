@@ -112,7 +112,7 @@
 **任务**
 
 - 写 ADR，每份一页：
-  - 版本基线：Temurin 17、Spring Boot 4.2.x、mybatis-spring-boot-starter 4.1.0、springdoc-openapi 3.2.1、MySQL 8.4 LTS；前端 Vue 3.5 + Element Plus 2.14 + Vite 8 + Pinia 4 + Vue Router 5，Node 26 LTS（评审意见第 8 节）。
+  - 版本基线：Temurin 17、Spring Boot 4.2.x、mybatis-spring-boot-starter 4.1.0、springdoc-openapi 3.2.1、MySQL 8.4 LTS；前端 Vue 3.5 + Element Plus 2.14 + Vite 8 + Pinia 4 + Vue Router 5，Node 24 LTS（ADR 0001；其余见评审意见第 8 节）。
   - 认证：Spring Security + 服务端会话 + CSRF，前后端经 Nginx 同源部署。
   - 时钟与时区：注入 `java.time.Clock`；DATETIME(3)；JVM、容器、MySQL、Connector/J 的时区配置；接口时间格式。
   - 事务隔离级别：业务写事务使用 READ COMMITTED。
@@ -132,7 +132,7 @@
 
 - 新克隆的仓库按 README 一条命令就能启动。
 - 三个角色只能访问本角色的接口，且有自动化测试。
-- CI 在每次 push 和 PR 上运行。私有仓库在免费账户下可能无法开启分支保护（以 GitHub 当前文档为准），这时把“CI 不通过不合并”作为个人纪律。
+- CI 在推送到 main 和每个 PR 上运行。私有仓库在免费账户下可能无法开启分支保护（以 GitHub 当前文档为准），这时把“CI 不通过不合并”作为个人纪律。
 - 部署演练和恢复演练成功，步骤已记录。
 - 打 tag `v0.1.0`。
 
@@ -273,7 +273,7 @@
 
 ```text
 标题：[FR-10] 教师录取：原子校验三层名额与唯一录取
-关联：FR-10；BR-04、BR-06~09；决策记录 0001（Q-01）
+关联：FR-10；BR-04、BR-06~09；决策记录 NNNN（Q-01）
 验收：
 - [ ] AC-07 专业余量为 0 时拒绝，返回 MAJOR_QUOTA_EXHAUSTED / 409
 - [ ] AC-09 并发录取最后 1 个名额，只有 1 人成功，计数、占位、流水一致
@@ -360,6 +360,7 @@ topic-matching/
 ├─ backend/                  Spring Boot（Maven），迁移脚本在 src/main/resources/db/migration
 ├─ frontend/                 Vue 3 + Element Plus（Vite）
 ├─ db/demo/                  演示与压测数据生成脚本
+├─ db/local/                 本机开发库、测试库和账号的创建脚本
 ├─ deploy/                   docker-compose.yml、nginx.conf、备份脚本
 ├─ perf/                     k6 压测脚本
 ├─ docs/
@@ -391,7 +392,7 @@ topic-matching/
   - 什么时候写：选择难以撤销、或影响多个模块时。本项目首批：版本基线、认证方案、时钟与时区、隔离级别、Flyway、集成测试数据库、全局锁顺序、调剂事务方式、随机算法与版本标识。
   - 格式：标题、状态（提议 / 已接受 / 已废弃 / 被 00xx 取代）、背景、决策、后果（包括代价），不超过一页。
   - 已接受的 ADR 不再修改；要推翻时写一份新的 ADR，标明它取代哪一份。
-  - 业务决策（Q-xx）用同一模板，放在同一目录，标注“类型：业务”和关联编号，例如 `0003-q01-reserve-quota-on-admit.md`。
+  - 业务决策（Q-xx）用同一模板，放在同一目录，标注“类型：业务”和关联编号，例如 `0006-q01-reserve-quota-on-admit.md`。
 
 ## 6. 工作量与时间
 
