@@ -1,0 +1,30 @@
+# IDE and OS
+.idea/
+*.iml
+out/
+.vscode/
+.DS_Store
+
+# Build output
+target/
+*.class
+*.log
+hs_err_pid*
+
+# Frontend
+node_modules/
+dist/
+coverage/
+
+# Local environment and key material
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.jks
+*.p12
+*.pfx
+
+# Old template, kept outside the repository
+/comm-java/
