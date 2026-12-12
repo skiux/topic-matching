@@ -1,0 +1,5 @@
+# On the test classpath the default profile is test, so a test that omits @ActiveProfiles("test")
+# still uses the test database and the clean guard. An explicit @ActiveProfiles takes precedence.
+spring:
+  profiles:
+    default: test

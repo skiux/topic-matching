@@ -1,8 +1,8 @@
 spring:
   application:
     name: topic-matching
-  profiles:
-    default: dev
+  # No default profile: a start without dev, test or prod fails at data source creation
+  # instead of silently running with local settings.
   datasource:
     hikari:
       # ADR 0004: business write transactions run under READ COMMITTED

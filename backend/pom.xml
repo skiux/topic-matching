@@ -17,8 +17,13 @@
         <java.version>17</java.version>
         <!-- Not managed by Spring Boot; built against Boot 4.1.0 (ADR 0001) -->
         <mybatis-spring-boot.version>4.1.0</mybatis-spring-boot.version>
-        <!-- Tests run in UTC whatever the machine's time zone (ADR 0003) -->
-        <argLine>-Duser.timezone=UTC -Dfile.encoding=UTF-8</argLine>
+        <!-- JVM defaults for tests and spring-boot:run: UTC whatever the machine's zone (ADR 0003),
+             UTF-8, and a fixed locale so default messages are the same locally and in CI -->
+        <jvm.defaults>-Duser.timezone=UTC -Dfile.encoding=UTF-8 -Duser.language=zh -Duser.country=CN</jvm.defaults>
+        <argLine>${jvm.defaults}</argLine>
+        <spring-boot.run.jvmArguments>${jvm.defaults}</spring-boot.run.jvmArguments>
+        <!-- ./mvnw spring-boot:run uses the dev profile; nothing else selects it by default -->
+        <spring-boot.run.profiles>dev</spring-boot.run.profiles>
     </properties>
     <dependencies>
         <dependency>
