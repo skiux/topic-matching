@@ -136,7 +136,7 @@
 - 部署演练和恢复演练成功，步骤已记录。
 - 打 tag `v0.1.0`。
 
-开发机是 macOS（Apple silicon），本机不装 Docker：MySQL 8.4 用 Homebrew 安装，应用镜像在服务器上构建。本机、CI、生产三处的 MySQL 版本和配置文件（字符集、排序规则、默认时区、sql_mode、锁等待超时）保持一致，这一步在 M1 完成，不要拖到 M2。
+开发机是 macOS（Apple silicon），本机不装 Docker：MySQL 8.4 用 Homebrew 安装，应用镜像在服务器上构建。本机、CI、生产三处的 MySQL 版本和关键设置（字符集、排序规则、时区、sql_mode、锁等待超时）保持一致：会话级设置由应用在每个连接上设置，服务器级设置放在 `deploy/mysql/conf.d/`。这一步在 M1 完成，不要拖到 M2。
 
 ### 3.4 M2 核心风险验证（不做界面）
 

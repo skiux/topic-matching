@@ -73,10 +73,10 @@
   - 只在 test profile 允许 Flyway clean，测试启动时先 clean 再 migrate。
   - clean 之前校验库名以 `_test` 结尾，防止误清开发库。
   - 并发测试要提交真实数据，不能靠事务回滚恢复，数据由测试自己清理。
-- **三处 MySQL 配置一致**：
-  - 字符集、排序规则、默认时区、`sql_mode`、`innodb_lock_wait_timeout=5`、`innodb_print_all_deadlocks=ON` 写在 `deploy/mysql/conf.d/` 下的同一份 `.cnf` 里。
-  - 生产的 Compose 和 CI 的 `docker run` 都挂载这份文件；本机的 `my.cnf`（`$(brew --prefix)/etc/my.cnf`）用 `!include` 引入它。
-  - 镜像标签在 CI、Compose 和版本 ADR 中保持一致。
+- **三处 MySQL 行为一致**：
+  - 应用在每个连接上设置会话时区（UTC）、`sql_mode` 和 `innodb_lock_wait_timeout=5`，所以本机不必修改 MySQL 的服务器配置。
+  - 服务器级的设置（字符集默认值、默认时区、`innodb_print_all_deadlocks=ON` 等）写在 `deploy/mysql/conf.d/` 下的 `.cnf` 里，生产的 Compose 和 CI 的 `docker run` 都挂载它。
+  - CI 和 Compose 使用同一个镜像标签，补丁版本与本机相同。
 - **时区固定**：本机在 UTC-8，GitHub runner 在 UTC，用户大概率在 UTC+8。测试 JVM、IDE 运行配置和 Dockerfile 都显式设置 `-Duser.timezone`，取值由时区 ADR 决定。否则同一个时间窗测试，可能在本机通过、在 CI 失败。
 - **镜像在服务器上构建**：本机是 arm64，服务器多半是 x86。在服务器上从仓库构建镜像，以后也可以改由 CI 构建并推送到镜像仓库。
 - **代价**：
