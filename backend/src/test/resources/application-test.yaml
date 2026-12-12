@@ -1,0 +1,9 @@
+# Integration tests (ADR 0005): a dedicated database whose name must end with _test.
+# CI sets TEST_DB_URL, TEST_DB_USERNAME and TEST_DB_PASSWORD; the defaults point at the local test database.
+spring:
+  datasource:
+    url: ${TEST_DB_URL:jdbc:mysql://127.0.0.1:3306/topic_matching_test}
+    username: ${TEST_DB_USERNAME:topic_matching}
+    password: ${TEST_DB_PASSWORD:topic_matching}
+  flyway:
+    clean-disabled: false

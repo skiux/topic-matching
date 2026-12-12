@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: topic-matching
+  profiles:
+    default: dev
+  datasource:
+    hikari:
+      # ADR 0004: business write transactions run under READ COMMITTED
+      transaction-isolation: TRANSACTION_READ_COMMITTED
+      # ADR 0004/0005: session settings are applied by the application on every connection
+      connection-init-sql: >-
+        SET SESSION sql_mode = 'ONLY_FULL_GROUP_BY,STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION',
+        innodb_lock_wait_timeout = 5
+      # ADR 0003: the database session runs in UTC; Connector/J keeps Instant values unchanged
+      data-source-properties:
+        connectionTimeZone: UTC
+        forceConnectionTimeZoneToSession: true
+        preserveInstants: true
+        characterEncoding: UTF-8
+        connectionCollation: utf8mb4_0900_ai_ci
+
+mybatis:
+  mapper-locations: classpath:mapper/**/*.xml
+  configuration:
+    map-underscore-to-camel-case: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      show-details: when-authorized
