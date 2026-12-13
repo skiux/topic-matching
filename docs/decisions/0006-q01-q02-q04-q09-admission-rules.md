@@ -34,14 +34,14 @@ v1.2 有四个问题没有定：
    | --- | --- | --- |
    | 学生在本轮确认阶段拒绝 | CANCELLED | CANCELLED（STUDENT_DECLINED） |
    | 确认阶段结束仍未确认，由系统结算，操作者记为 SYSTEM | CANCELLED | CANCELLED（CONFIRM_TIMEOUT） |
-   | 管理员解除，须填原因 | REVOKED | 仍为 ADMITTED 的置为 CANCELLED（ADMIN_REVOKED）；已为 CONFIRMED 的不变，见 0012 |
+   | 管理员解除，须填原因（见 0012） | REVOKED | 仍为 ADMITTED 的置为 CANCELLED（ADMIN_REVOKED）；已为 CONFIRMED 的保持不变 |
 
    撤题前必须先解除题目上的占位。
 4. **释放后的去向**：
-   - 释放的名额本轮不补录，进入下一轮余量池。
-   - 被拒绝或逾期取消的学生回到未匹配状态，参加下一轮。
-   - 如果这是最后一个双选轮，学生进入调剂池，拒绝过的题目在调剂中排除（见 0009）。
-5. **教师不能撤销自己的录取**：撤销会牵涉已被系统关闭的其余志愿。录取按钮加二次确认，误操作由管理员解除。
+   - 学生拒绝或逾期释放的名额，本轮不再补录（此时本轮的处理已经结束），进入下一轮余量池。
+   - 管理员在处理期间解除录取，释放的名额在本轮后续的处理中就可以使用。
+   - 被拒绝或逾期取消的学生回到未匹配状态，参加下一轮。如果这是最后一个双选轮，学生进入调剂池，按第 7 条排除相关题目。
+5. **教师不能撤销自己的录取**：撤销会牵涉已被系统关闭的其余志愿。录取按钮加二次确认，误操作由管理员解除。管理员解除不会恢复该生因这次录取被关闭的其余志愿：该生本轮不再被处理，参加下一轮；如果这是最后一个双选轮，则进入调剂池。
 6. **WITHDRAWN、CANCELLED 与 RETURNED**：
    - WITHDRAWN：学生在填报阶段撤回 SUBMITTED 的志愿。同一填报阶段内可以重报同一题，复用原记录（WITHDRAWN → SUBMITTED），并重新校验限额。轮次封存后冻结。
    - CANCELLED：由系统、管理员或学生拒绝触发的正式撤销，为终态，必须带原因码：
@@ -54,9 +54,14 @@ v1.2 有四个问题没有定：
      | TOPIC_WITHDRAWN | 题目被撤下 |
      | ADMIN_REVOKED | 管理员解除 |
      | ALLOCATION_CLOSED | 调剂提交时未命中的调剂志愿 |
+     | STUDENT_EXCLUDED | 学生被标记为 EXCLUDED（见 0012） |
 
    - RETURNED：另设两个原因。TEACHER 为教师退回，可填理由，学生可见；PHASE_TIMEOUT 为分段结束时系统退回未处理的申请（见 0008）。
-7. **不能重报**：本批次中被教师退回（TEACHER）或自己拒绝过的题目，学生在之后的轮次中不能再报。被系统退回（PHASE_TIMEOUT）的题目可以再报。
+7. **不能重报的题目**：以下（学生, 题目）组合在本批次之后的轮次中不能再报（REAPPLY_NOT_ALLOWED），调剂时同样排除（见 0009）：
+   - 该生在该题上的志愿被教师退回，即 RETURNED（TEACHER）；
+   - 该生拒绝过该题的录取，即 CANCELLED（STUDENT_DECLINED）。
+
+   其他结果都不计入，包括 RETURNED（PHASE_TIMEOUT）、CANCELLED（CONFIRM_TIMEOUT）和 CANCELLED（ADMIN_REVOKED）。
 8. **调剂与人工的结果直接生效**：
    - 调剂提交、人工指派和预分配产生的录取关系直接为 EFFECTIVE，来源分别为 ALLOCATION_PREFERENCE 或 ALLOCATION_RANDOM、MANUAL、PRE_ASSIGNED。
    - 这些结果不需要学生或教师确认，也不能拒绝。
@@ -66,5 +71,5 @@ v1.2 有四个问题没有定：
 
 - 待确认期间名额已被占用，不会超额。代价是被拒绝或逾期取消的名额只能留到下一轮。
 - 状态迁移的完整矩阵写入 `docs/design/state-machines.md`（M0 产出），AC-32 按矩阵做参数化测试。
-- AC-12 的预期改为：录取后、确认前，三层计数已加 1，该生不能再被其他教师录取，且不算完成双选。AC-36 覆盖逾期结算。
+- AC-12 的预期改为：录取后、确认前，录取关系为 PENDING，志愿为 ADMITTED，学生匹配状态为 MATCHED，三层已占用计数各加 1；再通过统一录取服务录取该生，返回 STUDENT_ALREADY_ADMITTED。AC-36 覆盖逾期结算。
 - 需求文档 v2.0 中，FR-13 增加“拒绝”，§6 按实体拆分状态（评审意见第 5 节）。
