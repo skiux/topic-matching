@@ -1,0 +1,55 @@
+# 并发与事务设计
+
+> 状态：初版（2026-12-20）。取代需求文档 v1.2 §8.5，内容来自评审意见第 6 节，按 ADR 0004 和决策记录 0008、0010、0011、0013 更新。M2 中细化并用并发测试验证。
+> 依据：需求规格 §5、NFR-02；ADR 0004。
+
+## 1. 守护行与全局加锁顺序
+
+原则：每条不变量指定一行作为守护行。修改相关数据的事务先锁守护行，依据它做的判断都在锁内完成。
+
+下面的顺序只增加层级，不改变明确需求中“教师 → 题目 → 专业配额”的相对顺序（需求文档 v1.2 §8.5）。各操作可以跳过不需要的层级，但不得逆序；同层多行按主键升序加锁。
+
+1. `selection_batch` 行：普通业务写取共享锁（`FOR SHARE`）；结算、推进、调剂冻结与提交、撤题等批量操作取排他锁（`FOR UPDATE`）。持有共享锁的事务不得再更新批次行；批量操作一开始就取排他锁，不能先取共享锁再升级，否则两个事务会互相死锁。
+2. `batch_student` 行（`FOR UPDATE`）：守护该生的志愿集合、个人上限 K、有效录取和匹配状态。
+3. `teacher_quota` 行。
+4. `topic` 行。
+5. `topic_major_quota` 行（同一题目的多个专业按 major_id 升序）。
+6. `round_topic_limit` 行（多个题目按 topic_id 升序）。
+7. `application`：条件更新 `WHERE id = ? AND status = ?`，校验影响行数为 1。
+8. `admission`：INSERT（唯一键兜底）或条件更新。
+9. `operation_log`：追加。
+
+把第 1 步封装为每个写事务的第一条语句（例如 `BatchGuard.lockShared(batchId)`），避免遗漏。
+
+## 2. 各写操作的步骤
+
+步骤按执行顺序排列，加锁顺序见第 1 节。同一请求有多项条件不满足时，错误码按 `docs/design/state-machines.md` 第 1.5 节的层次报告，下表的校验顺序与之一致。
+
+| 操作 | 步骤 |
+| --- | --- |
+| 提交志愿 | ① 共享，校验阶段与时间窗 → ② 校验在批次内、未被排除、未匹配 → 在 ② 的锁内查询该生本轮对该题的记录（已有 SUBMITTED：DUPLICATE_APPLICATION）→ 校验面向专业、不在不能重报的集合中、本轮有效志愿数小于上限（在 ② 的锁内统计，见 `docs/design/database.md` 第 3 节）→ ⑥ 条件更新 active_count + 1（影响行数为 0：APPLICATION_LIMIT_REACHED）→ 不加锁读取题目余量和该生专业在该题的余量，为 0 时抛出 TOPIC_QUOTA_EXHAUSTED 或 MAJOR_QUOTA_EXHAUSTED，⑥ 的更新随事务回滚；录取时由统一录取服务在 ③④⑤ 的锁内复查 → ⑦ INSERT，或 WITHDRAWN → SUBMITTED → ⑨ |
+| 撤回志愿、教师退回 | ① 共享 → ② → ⑥ → ⑦ SUBMITTED → WITHDRAWN 或 RETURNED → ⑥ 计数 − 1 → ⑨ |
+| 教师录取 | ① 共享 → ② → ③④⑤ 校验三层余量 → 锁定该生其余志愿涉及的 ⑥ → ⑦ 本申请 SUBMITTED → ADMITTED，其余 SUBMITTED → CANCELLED（STUDENT_ADMITTED）→ ⑧ INSERT PENDING（保存 teacher、topic、major 快照）→ ③④⑤ 计数 + 1 → ⑥ 扣减其余志愿 → ⑨ |
+| 学生确认 | ① 共享 → ② → ⑦ ADMITTED → CONFIRMED → ⑧ PENDING → EFFECTIVE → ⑨（不触碰名额行） |
+| 拒绝、解除 | ① 共享 → ② → ③④⑤（按录取行上保存的 id）→ ⑥（拒绝，或解除 PENDING 的录取时，锁定该志愿所在题目的行）→ ⑦、⑧ 条件更新 → 三层计数 − 1；拒绝或解除 PENDING 时 active_count − 1（ADMITTED → CANCELLED）；解除 EFFECTIVE 时志愿保持 CONFIRMED，不触碰 ⑥ → ⑨ |
+| 调额、改容量、覆盖配额 | ① 共享 → ③ → ④ → ⑤ → 校验 BR-07（容量之和 ≤ 教师名额）和 BR-15（各层 ≥ 已占用）→ 更新 → ⑨ |
+| 教师提交、修改题目，管理员审核通过 | ① 共享 → ③（该教师的名额行，作为 BR-07 合计的守护行）→ ④ → 校验 BR-07（同一教师名下有效题目的容量之和 ≤ 教师名额）→ 更新题目；审核通过时按 `docs/design/database.md` 第 4 节预生成该题的配额与限额行→ ⑨。同一教师的两个并发请求在 ③ 上串行，不会都通过合计校验 |
+| 人工指派、预分配 | ① 共享 → ② → ③④⑤ 校验三层余量 → ⑧ INSERT EFFECTIVE（保存 teacher、topic、major 快照）→ ③④⑤ 计数 + 1 → 更新 match_status → ⑨。这两类学生（MANUAL；第一轮填报开始前的 UNMATCHED）没有 SUBMITTED 的志愿，不触碰 ⑥⑦ |
+| 标记或取消 EXCLUDED | ① 共享 → ② → ⑥（该生 SUBMITTED 志愿涉及的题目）→ ⑦ SUBMITTED → CANCELLED（STUDENT_EXCLUDED）→ 更新 match_status → ⑨ |
+| 结算、推进、撤题、调剂冻结与提交 | ① 排他 → 在同一事务内完成全部处理。此时其他写事务都在 ① 上等待，事务内部的加锁顺序不会引起死锁 |
+
+## 3. 事务实现要点
+
+- 业务写事务使用 READ COMMITTED（ADR 0004）。导出、统计等需要一致快照的只读事务使用 REPEATABLE READ。
+- 多名学生竞争的名额和限额（教师、题目、专业名额，题目选报上限）用守护行上的计数器判断，不用范围 `COUNT ... FOR UPDATE`。学生本人的志愿数上限在该生的 ② 锁内用普通查询统计：修改该生志愿的事务都先持有这把锁或批次排他锁（决策 0019 第 19 条）。
+- 唯一键冲突（1062）、CHECK 违反（3819）、锁等待超时（1205）都只回滚当前语句。不要在 `@Transactional` 方法内捕获这些异常后正常返回，异常必须传出事务边界。
+- 业务异常继承 RuntimeException；不在同一个类内部调用事务方法；事务方法不能是 private。
+- 死锁（1213）和锁等待超时按整个事务重试，重试放在事务边界之外，最多 3 次；`innodb_lock_wait_timeout` 为 5 秒。
+- 批量事务中调用 REQUIRED 传播的子服务时，子服务抛出的异常会把整个事务标记为 rollback-only，外层捕获后继续执行，提交时会抛 UnexpectedRollbackException。调剂提交应先在锁内完成全部校验再写入，任何一条失败就整批回滚。
+- CI 和生产开启 `innodb_print_all_deadlocks`。统计死锁和锁等待超时次数时，用 `information_schema.INNODB_METRICS` 中 lock_deadlocks、lock_timeouts 两个计数器的差值。
+
+## 4. 测试
+
+- 并发测试使用真实 MySQL（ADR 0005）。竞争用例用 CountDownLatch 或 CyclicBarrier 让线程同时起跑，重复执行；测试类不加 `@Transactional`；每轮结束后执行核对 SQL（`docs/design/database.md` 第 5 节）。
+- 做一次反向验证：去掉 `FOR UPDATE` 后，用例应当失败。
+- 重复次数：本地 20–50 次起步，里程碑验收前 50–100 次（评审意见第 9 节）。

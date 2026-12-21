@@ -1,0 +1,95 @@
+# 数据库设计
+
+> 状态：初版（2026-12-20）。由需求文档 v1.2 §8.3、§8.4 迁出，按评审意见 3.3 节和决策记录修订。M2 编写 DDL 时细化，字段类型和索引以迁移脚本为准。
+> 依据：需求规格 §5–§7；ADR 0003–0005；决策记录 0006–0019。
+
+## 1. 约定
+
+- InnoDB，字符集 utf8mb4，排序规则 utf8mb4_0900_ai_ci（不区分大小写和重音，唯一键也是如此）；每张表显式声明（ADR 0005）。
+- 表名、列名用小写 snake_case。
+- 时间列用 `DATETIME(3)`，存 UTC（ADR 0003）。
+- 计数器（occupied、active_count）用 UNSIGNED，加 `CHECK (occupied <= capacity)` 一类约束；计数器与明细在同一事务内更新，并提供核对 SQL（评审意见 DAT-05）。
+- application、admission、operation_log 等热点子表不建物理外键，由应用层校验（评审意见 3.3 节“外键”）。
+- 表结构只通过 Flyway 迁移修改（ADR 0005）。
+
+## 2. 实体
+
+| 表 | 关键字段（示意） | 说明 |
+| --- | --- | --- |
+| `sys_user` | id, username, password_hash, role, enabled | 每个账号一个角色；只停用不删除（决策 0014） |
+| `major` | id, name | 专业 |
+| `student` | id, user_id, student_no, name, major_id, class_name, profile | profile 为个人简介和技能 |
+| `teacher` | id, user_id, teacher_no, name, title, research_area, contact | 职称、研究方向、联系方式（决策 0014） |
+| `selection_batch` | id, name, status, random_seed, created_at | random_seed 在首次冻结时写入，之后不可修改（决策 0010） |
+| `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
+| `batch_student` | batch_id, student_id, major_id, match_status, joined_at | 参与名单；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
+| `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
+| `selection_round` | id, batch_id, round_no, round_type, status, stage, preference_limit | preference_limit 即 K（决策 0008） |
+| `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
+| `teacher_quota` | batch_id, teacher_id, capacity, occupied | |
+| `topic` | id, batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity, occupied, review_status, review_comment | 发布后内容锁定（决策 0013） |
+| `topic_eligible_major` | topic_id, major_id | 面向专业（决策 0007） |
+| `topic_major_quota` | topic_id, major_id, calculated_quota, override_quota, override_by, override_at, override_reason, effective_quota, occupied | effective_quota 为生成列 `COALESCE(override_quota, calculated_quota)`（评审意见 DAT-06） |
+| `round_topic_limit` | round_id, topic_id, application_limit, active_count | 每轮每题的选报上限与有效志愿数 |
+| `application` | id, round_id, student_id, topic_id, preference_rank, status, reason_code, reason_text, apply_reason, submitted_at, updated_at | 志愿；reason_code 见需求规格 §6 |
+| `admission` | id, batch_id, student_id, topic_id, teacher_id, major_id, source, status, active_flag, application_id, round_id, created_at, decided_at | 单表保留全部记录；active_flag 为生成列，PENDING、EFFECTIVE 时为 1，否则为 NULL（评审意见 DAT-04） |
+| `allocation_run` | id, batch_id, round_id, run_no, status, algorithm_version, seed, snapshot_json, input_sha256, snapshot_sha256, pool_size, preference_count, random_count, unassigned_count, triggered_by, started_at, finished_at, committed_by, committed_at, voided_by, voided_at, void_reason, planned_flag, committed_flag | snapshot_json 为规范化 JSON，存 LONGTEXT；planned_flag、committed_flag 为生成列，状态为 PLANNED、COMMITTED 时分别为 1，否则为 NULL（`docs/design/allocation.md` 第 4.2 节） |
+| `allocation_detail` | run_id, sequence_no, student_id, major_id, match_type, topic_id, teacher_id, preference_rank, application_id, candidate_count, drawn_index, preference_misses, unmatched_reason_code, admission_id | 洗牌顺序与分配依据（`docs/design/allocation.md` 第 4.3 节） |
+| `publication` | id, batch_id, round_id, version_no, content_snapshot, published_at, publisher_id | round_id 为空表示最终公示；快照不可变（决策 0015） |
+| `operation_log` | id, batch_id, round_id, actor_id, action, entity_type, entity_id, student_id, topic_id, before_state, after_state, reason, created_at | 只追加不修改，按 id 排序；before/after 只记状态和 ID，不记个人信息；数值型配置（名额、容量、配额、选报上限、K、时间窗）记录前后的值，调剂的运行摘要、调剂池人数和输入差异按 `docs/design/allocation.md` 记录（决策 0007 第 5 条、0019 第 8 条） |
+
+需求文档 v1.2 的 `active_admission` 由 `admission` 单表取代：只保存当前占位会丢失取消历史，调剂明细和公示快照也无法稳定引用。
+
+## 3. 唯一约束与检查
+
+| 表 | 约束 | 用途 |
+| --- | --- | --- |
+| `selection_round` | UNIQUE (batch_id, round_no) | |
+| `batch_student` | UNIQUE (batch_id, student_id) | |
+| `batch_major_count` | UNIQUE (batch_id, major_id) | |
+| `teacher_quota` | UNIQUE (batch_id, teacher_id) | |
+| `topic_major_quota` | UNIQUE (topic_id, major_id) | |
+| `round_topic_limit` | UNIQUE (round_id, topic_id) | |
+| `application` | UNIQUE (round_id, student_id, topic_id) | 同一填报阶段撤回后重报复用原记录（WITHDRAWN → SUBMITTED） |
+| `admission` | UNIQUE (batch_id, student_id, active_flag) | 每名学生在批次内至多一条有效录取；MySQL 唯一索引允许多个 NULL |
+| `allocation_run` | UNIQUE (round_id, run_no)、UNIQUE (round_id, planned_flag)、UNIQUE (round_id, committed_flag) | 每个调剂轮至多一个 PLANNED、至多一个 COMMITTED 的运行记录；不满足状态的行为 NULL，不受唯一键限制 |
+| `allocation_detail` | UNIQUE (run_id, student_id)、UNIQUE (run_id, sequence_no) | |
+| 计数器所在表 | CHECK (occupied <= capacity)、CHECK (active_count <= application_limit) | 违反时只回滚当前语句，异常必须传出事务边界（ADR 0004） |
+
+唯一键负责防重复，不负责容量；容量由守护行上的计数器在锁内判断（`docs/design/concurrency.md`）。
+
+每名学生每轮的有效志愿数（BR-10 的个人上限）不设计数器：持有该生的 batch_student 行锁后，用普通查询统计该生本轮 SUBMITTED、ADMITTED、CONFIRMED 的志愿数，不用范围 `COUNT ... FOR UPDATE`（决策 0019 第 19 条；ADR 0004 第 3 条的计数器只用于多名学生竞争的名额和限额）。修改该生志愿的事务都先持有这一行锁或批次排他锁，所以锁内统计的结果稳定。
+
+## 4. 行预生成
+
+- `round_topic_limit` 和 `topic_major_quota` 的行在题目审核通过或轮次开放时一次性生成，0 表示不可选。
+- 运行期缺行按配置错误拒绝，不做懒创建：懒创建会引出间隙锁死锁（评审意见 DAT-09）。
+
+## 5. 核对 SQL
+
+推进阶段前、结束批次前和每次并发测试后执行，违规行数必须为 0（决策 0011 第 5 条、0019 第 2 条）。每项一条查询，返回违规的行；编号 I1–I12 见 `docs/design/state-machines.md` 第 13 节。下表覆盖需求规格 §10.3 的 8 项不变量。
+
+| 编号 | 查询（返回违规的行） | 对应 |
+| --- | --- | --- |
+| C1 | 学生的 PENDING、EFFECTIVE 录取数与 match_status 不符：为 MATCHED 而录取数不为 1，或不是 MATCHED 而录取数不为 0 | I1；§10.3 第 1、6 项 |
+| C2 | ADMITTED 的志愿没有关联的 PENDING 录取，或 PENDING 的录取关联的志愿不是 ADMITTED | I2 |
+| C3 | PENDING 的录取所在轮次不是进行中的双选轮，或该轮阶段不在 PROCESSING_1 至 CONFIRMING 之间 | I3 |
+| C4 | ALLOCATING 的学生所在批次的调剂轮不处于 FROZEN，或该生不在该轮 PLANNED 运行记录的明细中 | I4（只查 ALLOCATING 一侧，见下文）；§10.3 第 8 项 |
+| C5 | 调剂轮关闭前有 MANUAL 的学生；调剂轮关闭后有 UNMATCHED 或 ALLOCATING 的学生 | I5；§10.3 第 8 项 |
+| C6 | teacher_quota、topic、topic_major_quota 的 occupied 不等于按录取行保存的 teacher_id、topic_id、(topic_id, major_id) 统计的 PENDING、EFFECTIVE 录取数，或超过 capacity、effective_quota | I6；§10.3 第 2、4 项 |
+| C7 | round_topic_limit.active_count 不等于该轮该题 SUBMITTED、ADMITTED、CONFIRMED 的志愿数，或超过 application_limit | I7；§10.3 第 4、5 项 |
+| C8 | 学生本轮 SUBMITTED、ADMITTED、CONFIRMED 的志愿数超过本轮上限（双选轮为 K，调剂轮为调剂志愿个数上限）；统计口径同第 3 节 | I7；§10.3 第 5 项 |
+| C9 | 已进入 CONFIRMING 或 CLOSED 的双选轮有 SUBMITTED 的志愿；已关闭的轮次有 SUBMITTED 或 ADMITTED 的志愿 | I8；§10.3 第 7 项 |
+| C10 | 同一调剂轮的 PLANNED 或 COMMITTED 运行记录多于一条；调剂轮处于 FROZEN，而 PLANNED 的运行记录不是恰好一条，或不处于 FROZEN 而有 PLANNED 的运行记录 | I9 |
+| C11 | 已撤下的题目上有 SUBMITTED 的志愿，或有 PENDING、EFFECTIVE 的录取 | I10 |
+| C12 | EXCLUDED 的学生有 SUBMITTED 的志愿，或有 PENDING、EFFECTIVE 的录取 | I11 |
+| C13 | RETURNED、CANCELLED 的志愿没有原因码，或原因码不属于该状态的取值（`docs/design/state-machines.md` 第 2.1 节） | I12 |
+| C14 | 同一教师名下有效题目（待审核、已通过）的容量之和超过该教师在本批次的名额 | BR-07；§10.3 第 3 项 |
+
+C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属于快照不一致，由提交时的快照核对发现（`docs/design/allocation.md` 第 5.3 节第 5 步），返回 ALLOCATION_SNAPSHOT_MISMATCH，而不是 RECONCILIATION_FAILED（AC-67）。I4 的另一侧因此不列入核对。
+
+## 6. 留待 M2 确定
+
+- 各列的精确类型、默认值和二级索引；
+- operation_log 的分区或归档方式（数据量预计不大，可能不需要）；
+- 版本号列或乐观锁是否需要（目前以守护行加锁为主）。

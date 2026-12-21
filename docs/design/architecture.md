@@ -1,0 +1,68 @@
+# 架构设计
+
+> 状态：初版（2026-12-20）。由需求文档 v1.2 §8.2 迁出，按 ADR 0001–0005 和 `docs/project-setup.md` 更新，M1 中细化。
+> 依据：需求规格 §8；ADR 0001–0005；决策记录 0006–0019。
+
+## 1. 总体结构
+
+- B/S 架构，前后端分离，同源部署：浏览器只访问 Nginx，Nginx 提供前端静态文件，并把 `/api` 转发给后端。
+- 单体应用，不引入微服务、消息队列或额外的缓存组件（决策 0019 第 11 条）。
+- 生产环境为一台服务器，用 Docker Compose 运行 Nginx、后端和 MySQL；MySQL 端口不对外发布。
+
+```mermaid
+flowchart LR
+    B[浏览器] --> N[Nginx：TLS、静态文件、/api 转发]
+    N --> S[Spring Boot：Spring Security 过滤器]
+    S --> F[各功能模块：Controller / Service / Mapper]
+    F --> A[统一录取服务 AdmissionService]
+    F --> M[(MySQL 8.4)]
+    A --> M
+```
+
+## 2. 后端分包
+
+顶层按功能分包，包内按 Controller / Service / Mapper 分层（`docs/project-setup.md` 第 5 节）。
+
+| 包 | 职责 | 引入时间 |
+| --- | --- | --- |
+| `common/error` | 错误码 enum、业务异常、全局异常处理（ProblemDetail） | M1 |
+| `common/config` | Clock、Jackson 与时间设置 | M1 |
+| `auth` | 安全配置、登录与退出、当前用户、401/403 处理 | M1 |
+| `user` | 账号与角色 | M1 |
+| `batch` | 批次、轮次、阶段与推进 | M1 起 |
+| `person` | 学生、教师、专业、导入与参与名单 | M3 |
+| `topic` | 题目、审核、面向专业 | M3 |
+| `quota` | 教师名额、专业配额、选报限额 | M2–M3 |
+| `application` | 志愿填报、撤回、排序、分段处理 | M2 |
+| `admission` | 统一录取服务、确认、拒绝、解除 | M2 |
+| `allocation` | 调剂冻结、提交、作废；其中 `algorithm` 子包不依赖 Spring 和 MyBatis | M2–M5 |
+| `publication` | 公示与导出 | M4–M5 |
+| `oplog` | 业务流水 | M2 起 |
+
+规则：
+
+- 跨功能只调用对方的 Service，不直接使用对方的 Mapper。
+- `@Transactional` 只放在 Service 的 public 方法上，不在同一个类内部调用事务方法（ADR 0004、`docs/design/concurrency.md`）。
+- 所有录取（教师录取、调剂提交、人工指派、预分配）都经过 AdmissionService，名额与占位的校验只实现一处（明确需求；决策 0010 第 4 条、0012 第 2 条）。
+- 有第二种实现之前，Service 使用具体类，不先抽接口。
+
+## 3. 前端
+
+- Vue 3.5 + TypeScript 6.0 + Vite + Pinia + Vue Router + Element Plus（ADR 0001）。
+- 路由按角色分区（`/admin`、`/teacher`、`/student`），路由守卫用 `GET /api/auth/me` 判断登录状态和角色。
+- axios 统一封装：同源请求自动携带 CSRF 令牌；把 ProblemDetail 的 code 转为提示文字；401 跳转登录页，409 刷新数据。
+- 时间按业务时区 Asia/Shanghai 显示（ADR 0003）。
+
+## 4. 部署
+
+- Nginx 终止 TLS，设置 `X-Forwarded-Proto`、`X-Forwarded-For`；只转发 `/api`，不暴露 `/actuator`（ADR 0002）。
+- 后端镜像基于 Temurin 17 JRE，以非 root 用户运行；JVM 参数含 `-Duser.timezone=UTC -Dfile.encoding=UTF-8`（ADR 0003）。
+- MySQL 8.4 挂载 `deploy/mysql/conf.d/`（ADR 0005）。
+- 每日 `mysqldump --single-transaction` 备份；升级顺序固定为“备份 → 迁移 → 启动”。部署与恢复步骤写在 `docs/ops/deployment.md`，并在 M1 的部署演练中实际恢复一次（决策 0019 第 15 条）。
+
+## 5. 命名与接口约定
+
+- 领域对象：表对应的实体类不加后缀；请求、查询、响应对象分别用 `XxxRequest`、`XxxQuery`、`XxxResponse`，优先用 record。
+- 超过两个参数的查询封装为 Query 对象，不用 Map 传递。
+- 方法前缀：Service 用 get / list / count / save / update / remove；Mapper 用 select / count / insert / update / delete。
+- 接口路径：统一前缀 `/api/{admin|teacher|student}`；资源名用复数；多个单词用 kebab-case；状态迁移用 `POST .../{id}/<动作>`，例如 `/applications/{id}/admit`。不用 `/user/add-user` 这类动词路径。
