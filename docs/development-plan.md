@@ -166,7 +166,7 @@
 
 这里不能用 H2 等内存库代替：它们的锁和隔离级别行为与 MySQL 不同，并发测试会失去意义。
 
-### 3.5 M3 批次、人员、名额与题目（FR-01、02、03、08、11）
+### 3.5 M3 批次、人员、名额与题目（FR-01、02、03、08、11、15）
 
 **目标**：管理员能导入人员、维护参与名单、配置批次和名额；教师能出题；管理员能审核；学生能浏览可选题目及余量。
 
@@ -214,7 +214,7 @@
 - 每一次状态变更都有 `operation_log` 记录。
 - 打 tag `v0.4.0`。
 
-### 3.7 M5 调剂、人工兜底与最终结果（FR-05、06、07，BR-14）
+### 3.7 M5 调剂、人工兜底与最终结果（FR-05、06、07、14，BR-14）
 
 **目标**：调剂可执行、可复现、不会重复执行；未分配的学生进入人工兜底；完成最终公示和导出。
 
@@ -242,7 +242,7 @@
 **任务**
 
 - 按 Q-16 的口径正式压测，k6 脚本入库。报告包含 P95、配置取值、错误分类（预期的业务拒绝与系统失败），以及压测后的核对 SQL 结果；未达标就写明差距。
-- 安全检查：登录限流（AC-47）、Cookie 属性、XSS（不用 v-html 渲染用户文本）、越权用例回归、mapper XML 中没有白名单以外的 `${}`。
+- 安全检查：登录限流（AC-47）、提交限流（AC-79）、会话 Cookie 属性与空闲超时（AC-84，其中空闲超时手工验证）、XSS（不用 v-html 渲染用户文本）、越权用例回归、mapper XML 中没有白名单以外的 `${}`。
 - 对 AC-01 起的全部用例做回归，更新追踪表。
 - 部署文档写到“从空服务器到浏览器可访问”（AC-26），包括备份与恢复步骤；附迁移脚本和演示数据。
 - 按 §13.3 写演示脚本，以三个角色完整走一遍，包含一次并发录取和一次调剂复现。
@@ -313,6 +313,7 @@ Refs: FR-10, BR-09, AC-09
 - [ ] 数据库变更只新增 Flyway 脚本，没有修改已合并的脚本
 - [ ] OpenAPI 契约已同步，前端类型已更新
 - [ ] SQL 使用 #{} 参数化；前端没有用 v-html 渲染用户文本；没有调试代码、密码或密钥
+- [ ] Compose 配置没有对外发布 MySQL 端口；测试和演示只用生成的数据
 - [ ] 如果改变了对需求的理解，已同步更新 srs.md 或决策记录，而不是只改代码
 ```
 
@@ -322,7 +323,7 @@ Refs: FR-10, BR-09, AC-09
 | --- | --- |
 | 后端 | 编译；格式检查（可选）；单元测试；集成和并发测试（runner 上用容器启动 MySQL，镜像与生产同一补丁版本、配置文件相同，Flyway 从空库迁移）；JaCoCo 覆盖率只对 admission、allocation 包设门槛（如行覆盖 80%）；导出 OpenAPI 并与 `docs/api/openapi.json` 比对，不一致则失败 |
 | 前端 | `npm ci`；ESLint；type-check；少量 Vitest 单元测试（错误码映射、工具函数）；`npm run build` |
-| 仓库 | Dependabot（可选） |
+| 仓库 | 静态规则检查（脚本扫描，命中即失败）：`.vue` 文件中出现 `v-html`；mapper XML 中出现排序字段白名单以外的 `${`；Compose 文件为 MySQL 服务发布端口（决策 0019 第 9 条）。Dependabot（可选） |
 
 CI 时长控制在 10 分钟以内。重复执行的并发测试不放进每次 PR，改为手动触发的 workflow，在里程碑验收前运行。
 
@@ -372,7 +373,7 @@ topic-matching/
 │  │  └─ traceability.md     AC → 测试 → issue
 │  ├─ decisions/             业务决策与 ADR，统一编号
 │  ├─ design/                architecture.md、database.md、state-machines.md、
-│  │                         concurrency.md、allocation.md
+│  │                         concurrency.md、allocation.md、api.md
 │  ├─ api/openapi.json       接口契约（由 springdoc 导出）
 │  ├─ test/                  test-plan.md、concurrency-report.md、performance-report.md
 │  ├─ ops/deployment.md      部署、备份与恢复

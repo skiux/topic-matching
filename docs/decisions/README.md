@@ -32,5 +32,6 @@
 | [0016](0016-q16-performance-acceptance.md) | 性能验收口径（Q-16） | 业务 | 已接受 | M6 前 |
 | [0017](0017-q17-topic-list-display.md) | 题目列表的展示（Q-17） | 业务 | 已接受 | M3 前 |
 | [0018](0018-scope-boundaries.md) | 本期范围边界 | 业务 | 已接受 | — |
+| [0019](0019-m0-gap-decisions.md) | 需求基线的补充决策 | 业务、技术 | 已接受 | — |
 
 规则参数的默认值、取值范围和冻结时点汇总在 [规则参数表](../requirements/rule-parameters.md)。
