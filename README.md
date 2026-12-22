@@ -9,13 +9,14 @@
 - 决策记录：[docs/decisions/](docs/decisions/README.md)
 - 设计文档：[docs/design/](docs/design/)
 - 部署与运维：[docs/ops/deployment.md](docs/ops/deployment.md)，包括备份、恢复和升级
+- 验收用例追踪表：[docs/requirements/traceability.md](docs/requirements/traceability.md)，由 `scripts/traceability.py` 生成
 - 需求评审意见：[docs/requirements/review-v1.2.md](docs/requirements/review-v1.2.md)
 - 开发流程与计划：[docs/development-plan.md](docs/development-plan.md)
 - 项目初始化方案：[docs/project-setup.md](docs/project-setup.md)
 
 ## 当前状态
 
-M0（需求基线）已完成，基线见 tag `req-v2.0`。正在进行 M1（最小端到端链路），任务见 GitHub 的 [M1 里程碑](https://github.com/skiux/topic-matching/milestone/2)。
+M0（需求基线）和 M1（最小端到端链路）已完成，见 tag `req-v2.0`、`v0.1.0` 和 [CHANGELOG.md](CHANGELOG.md)。正在进行 M2（核心风险验证），任务见 GitHub 的 [M2 里程碑](https://github.com/skiux/topic-matching/milestone/3)。
 
 ## 本地开发
 
