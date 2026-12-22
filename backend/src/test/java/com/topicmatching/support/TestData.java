@@ -38,6 +38,11 @@ public class TestData {
                 user(teacherNo, "TEACHER"), teacherNo, teacherNo);
     }
 
+    /** Returns the id of the account. */
+    public long admin(String username) {
+        return user(username, "ADMIN");
+    }
+
     /** A batch that has been started. */
     public long batch() {
         return insert("INSERT INTO selection_batch (name, status, created_at) VALUES ('批次', 'IN_PROGRESS', NOW(3))");
@@ -117,6 +122,21 @@ public class TestData {
                 JOIN batch_student bs ON bs.batch_id = t.batch_id AND bs.student_id = ap.student_id
                 WHERE ap.id = ?
                 """, status, applicationId);
+    }
+
+    /**
+     * The entries of the business log from the first to the last, for example
+     * {@code UPDATE_TOPIC_CAPACITY TOPIC 7 by admin {"capacity": 2} -> {"capacity": 4}}, followed by the
+     * reason code and the reason if there are any.
+     */
+    public List<String> operationLogs() {
+        return jdbcClient.sql("""
+                SELECT CONCAT_WS(' ', action, entity_type, entity_id, 'by', COALESCE(username, 'SYSTEM'),
+                                 before_state, '->', after_state, reason_code, reason)
+                FROM operation_log l
+                LEFT JOIN sys_user u ON u.id = l.actor_id
+                ORDER BY l.id
+                """).query(String.class).list();
     }
 
     private long user(String username, String role) {

@@ -8,9 +8,10 @@ import lombok.Setter;
 @Setter
 class TopicCapacity {
 
-    private Long topicId;
     private Long batchId;
     private Long teacherId;
     private int capacity;
     private int occupied;
+    /** Pending review or approved: only such topics count towards the teacher's quota (BR-07). */
+    private boolean valid;
 }

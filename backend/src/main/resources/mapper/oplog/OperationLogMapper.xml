@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.oplog.OperationLogMapper">
+
+    <insert id="insert">
+        INSERT INTO operation_log (batch_id, round_id, actor_id, action, entity_type, entity_id, student_id, topic_id,
+                                   before_state, after_state, reason_code, reason, created_at)
+        VALUES (#{log.batchId}, #{log.roundId}, #{log.actorId}, #{log.action}, #{log.entityType}, #{log.entityId},
+                #{log.studentId}, #{log.topicId}, #{beforeState}, #{afterState}, #{log.reasonCode}, #{log.reason},
+                #{createdAt})
+    </insert>
+</mapper>

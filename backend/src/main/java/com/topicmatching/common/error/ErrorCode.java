@@ -13,6 +13,9 @@ public enum ErrorCode {
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "请求参数不合法"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
     STAGE_CLOSED(HttpStatus.CONFLICT, "当前阶段不允许此操作"),
+    INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "当前状态不允许此操作"),
+    CAPACITY_BELOW_OCCUPIED(HttpStatus.CONFLICT, "名额低于已占用的数量"),
+    QUOTA_SUM_EXCEEDED(HttpStatus.CONFLICT, "题目容量之和超过教师名额"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 
     private final HttpStatus status;

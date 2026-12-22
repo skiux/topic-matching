@@ -9,16 +9,36 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 interface QuotaMapper {
 
+    TeacherQuota selectTeacherQuotaForUpdate(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
+
     TopicCapacity selectTopic(long topicId);
+
+    TopicCapacity selectTopicForUpdate(long topicId);
+
+    /** The capacities of the teacher's valid topics together; stable while the teacher's quota is locked. */
+    int selectValidCapacitySum(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
 
     Set<Long> selectEligibleMajors(long topicId);
 
-    /** Counts the present participants, excluded ones included, because they stay on the list. */
+    /**
+     * The participants per major: the counts frozen at the start of the first round, or the present ones
+     * before that. Excluded participants count too, because they stay on the list.
+     */
     List<MajorCount> selectParticipantCounts(long batchId);
+
+    /** In the order of the major ids, which is the locking order. */
+    List<MajorQuota> selectMajorQuotasForUpdate(long topicId);
 
     int insertMajorQuota(@Param("topicId") long topicId, @Param("majorId") long majorId,
             @Param("calculatedQuota") int calculatedQuota);
 
     /** One row per round of the batch that has a default limit. */
     int insertApplicationLimits(long topicId);
+
+    int updateTeacherCapacity(@Param("batchId") long batchId, @Param("teacherId") long teacherId,
+            @Param("capacity") int capacity);
+
+    int updateTopicCapacity(@Param("topicId") long topicId, @Param("capacity") int capacity);
+
+    int updateMajorQuota(@Param("topicId") long topicId, @Param("quota") MajorQuota quota);
 }
