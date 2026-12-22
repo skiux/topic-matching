@@ -39,8 +39,8 @@
 | POST | `/admin/students/{id}/correct-major` | 更正人员的专业（须填原因），不改变参与名单中的专业快照 | FR-15 |
 | POST | `/admin/batches/{id}/participants/import` | 导入参与名单 | FR-15 |
 | POST | `/admin/batches/{id}/participants` | 补充参与学生（须填原因） | FR-15 |
-| POST | `/admin/batch-students/{id}/correct-major` | 更正专业快照（须填原因） | FR-15 |
-| DELETE | `/admin/batch-students/{id}` | 从参与名单删除学生（只限第一轮填报开始前） | FR-15 |
+| POST | `/admin/batches/{id}/participants/{studentId}/correct-major` | 更正专业快照（须填原因） | FR-15 |
+| DELETE | `/admin/batches/{id}/participants/{studentId}` | 从参与名单删除学生（只限第一轮填报开始前） | FR-15 |
 | POST | `/admin/batches` | 创建批次（按模板生成轮次和阶段） | FR-01 |
 | POST | `/admin/batches/{id}/start` | 启动批次（校验批次结构和时间窗） | FR-01 |
 | PUT | `/admin/batches/{id}/rounds` | 配置轮次、K 和时间窗 | FR-01 |
@@ -62,7 +62,7 @@
 | GET | `/admin/batches/{id}/manual-pool` | 人工兜底名单 | FR-14 |
 | POST | `/admin/batches/{id}/manual-assignments` | 人工指派或预分配（须填原因） | FR-14 |
 | POST | `/admin/admissions/{id}/revoke` | 解除录取（须填原因） | FR-14 |
-| POST | `/admin/batch-students/{id}/exclude`、`/admin/batch-students/{id}/unexclude` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
+| POST | `/admin/batches/{id}/participants/{studentId}/exclude`、`/admin/batches/{id}/participants/{studentId}/unexclude` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
 | POST | `/admin/rounds/{id}/publications` | 发布本轮公示 | FR-06 |
 | POST | `/admin/batches/{id}/publications` | 发布最终公示 | FR-06 |
 | POST | `/admin/batches/{id}/close` | 结束批次 | FR-04 |
