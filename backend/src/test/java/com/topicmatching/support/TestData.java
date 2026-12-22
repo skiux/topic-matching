@@ -1,8 +1,13 @@
 package com.topicmatching.support;
 
+import java.util.List;
+import java.util.stream.IntStream;
+
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.stereotype.Component;
+
+import com.topicmatching.quota.QuotaService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -15,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 public class TestData {
 
     private final JdbcClient jdbcClient;
+    private final QuotaService quotaService;
 
     public long major(String name) {
         return insert("INSERT INTO major (name) VALUES (?)", name);
@@ -46,12 +52,48 @@ public class TestData {
                 """, batchId, roundNo);
     }
 
+    /** An allocation round that has not started, with three preferences per student. */
+    public long allocationRound(long batchId, int roundNo) {
+        return insert("""
+                INSERT INTO selection_round (batch_id, round_no, round_type, preference_limit)
+                VALUES (?, ?, 'ALLOCATION', 3)
+                """, batchId, roundNo);
+    }
+
     /** Adds the student to the batch with the student's present major. */
     public void participant(long batchId, long studentId) {
         jdbcClient.sql("""
                 INSERT INTO batch_student (batch_id, student_id, major_id, joined_at)
                 SELECT ?, id, major_id, NOW(3) FROM student WHERE id = ?
                 """).params(batchId, studentId).update();
+    }
+
+    /** Creates students of the major and adds them to the batch. */
+    public List<Long> participants(long batchId, long majorId, int count) {
+        return IntStream.range(0, count).mapToObj(number -> {
+            long studentId = student("S" + majorId + "-" + number, majorId);
+            participant(batchId, studentId);
+            return studentId;
+        }).toList();
+    }
+
+    public void teacherQuota(long batchId, long teacherId, int capacity) {
+        jdbcClient.sql("INSERT INTO teacher_quota (batch_id, teacher_id, capacity) VALUES (?, ?, ?)")
+                .params(batchId, teacherId, capacity).update();
+    }
+
+    /** An approved topic with its major quotas and application limits; add participants and rounds before. */
+    public long topic(long batchId, long teacherId, int capacity, long... eligibleMajors) {
+        long topicId = insert("""
+                INSERT INTO topic (batch_id, teacher_id, title, capacity, review_status)
+                VALUES (?, ?, '题目', ?, 'APPROVED')
+                """, batchId, teacherId, capacity);
+        for (long majorId : eligibleMajors) {
+            jdbcClient.sql("INSERT INTO topic_eligible_major (topic_id, major_id) VALUES (?, ?)")
+                    .params(topicId, majorId).update();
+        }
+        quotaService.saveForApprovedTopic(topicId);
+        return topicId;
     }
 
     private long user(String username, String role) {

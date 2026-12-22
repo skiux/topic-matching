@@ -59,6 +59,18 @@ CREATE TABLE `round_stage` (
   CONSTRAINT `ck_round_stage_window` CHECK ((`start_at` <= `end_at`))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `round_topic_limit` (
+  `round_id` bigint NOT NULL,
+  `topic_id` bigint NOT NULL,
+  `application_limit` int unsigned NOT NULL,
+  `active_count` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`round_id`,`topic_id`),
+  KEY `fk_round_topic_limit_topic` (`topic_id`),
+  CONSTRAINT `fk_round_topic_limit_round` FOREIGN KEY (`round_id`) REFERENCES `selection_round` (`id`),
+  CONSTRAINT `fk_round_topic_limit_topic` FOREIGN KEY (`topic_id`) REFERENCES `topic` (`id`),
+  CONSTRAINT `ck_round_topic_limit_active` CHECK ((`active_count` <= `application_limit`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE `selection_batch` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
@@ -128,4 +140,65 @@ CREATE TABLE `teacher` (
   UNIQUE KEY `uk_teacher_user` (`user_id`),
   UNIQUE KEY `uk_teacher_no` (`teacher_no`),
   CONSTRAINT `fk_teacher_user` FOREIGN KEY (`user_id`) REFERENCES `sys_user` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `teacher_quota` (
+  `batch_id` bigint NOT NULL,
+  `teacher_id` bigint NOT NULL,
+  `capacity` int unsigned NOT NULL,
+  `occupied` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`batch_id`,`teacher_id`),
+  KEY `fk_teacher_quota_teacher` (`teacher_id`),
+  CONSTRAINT `fk_teacher_quota_batch` FOREIGN KEY (`batch_id`) REFERENCES `selection_batch` (`id`),
+  CONSTRAINT `fk_teacher_quota_teacher` FOREIGN KEY (`teacher_id`) REFERENCES `teacher` (`id`),
+  CONSTRAINT `ck_teacher_quota_occupied` CHECK ((`occupied` <= `capacity`))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `topic` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `batch_id` bigint NOT NULL,
+  `teacher_id` bigint NOT NULL,
+  `title` varchar(200) NOT NULL,
+  `requirements` varchar(2000) DEFAULT NULL,
+  `topic_type` varchar(50) DEFAULT NULL,
+  `topic_source` varchar(50) DEFAULT NULL,
+  `content` varchar(5000) DEFAULT NULL,
+  `capacity` int unsigned NOT NULL DEFAULT '1',
+  `occupied` int unsigned NOT NULL DEFAULT '0',
+  `review_status` varchar(20) NOT NULL DEFAULT 'DRAFT',
+  `review_comment` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_topic_batch_teacher` (`batch_id`,`teacher_id`),
+  KEY `fk_topic_teacher` (`teacher_id`),
+  CONSTRAINT `fk_topic_batch` FOREIGN KEY (`batch_id`) REFERENCES `selection_batch` (`id`),
+  CONSTRAINT `fk_topic_teacher` FOREIGN KEY (`teacher_id`) REFERENCES `teacher` (`id`),
+  CONSTRAINT `ck_topic_capacity` CHECK ((`capacity` >= 1)),
+  CONSTRAINT `ck_topic_occupied` CHECK ((`occupied` <= `capacity`)),
+  CONSTRAINT `ck_topic_review_status` CHECK ((`review_status` in (_utf8mb4'DRAFT',_utf8mb4'PENDING_REVIEW',_utf8mb4'APPROVED',_utf8mb4'RETURNED',_utf8mb4'WITHDRAWN')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `topic_eligible_major` (
+  `topic_id` bigint NOT NULL,
+  `major_id` bigint NOT NULL,
+  PRIMARY KEY (`topic_id`,`major_id`),
+  KEY `fk_topic_eligible_major_major` (`major_id`),
+  CONSTRAINT `fk_topic_eligible_major_major` FOREIGN KEY (`major_id`) REFERENCES `major` (`id`),
+  CONSTRAINT `fk_topic_eligible_major_topic` FOREIGN KEY (`topic_id`) REFERENCES `topic` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `topic_major_quota` (
+  `topic_id` bigint NOT NULL,
+  `major_id` bigint NOT NULL,
+  `calculated_quota` int unsigned NOT NULL,
+  `override_quota` int unsigned DEFAULT NULL,
+  `override_by` bigint DEFAULT NULL,
+  `override_at` datetime(3) DEFAULT NULL,
+  `override_reason` varchar(500) DEFAULT NULL,
+  `effective_quota` int unsigned GENERATED ALWAYS AS (coalesce(`override_quota`,`calculated_quota`)) STORED NOT NULL,
+  `occupied` int unsigned NOT NULL DEFAULT '0',
+  PRIMARY KEY (`topic_id`,`major_id`),
+  KEY `fk_topic_major_quota_major` (`major_id`),
+  CONSTRAINT `fk_topic_major_quota_major` FOREIGN KEY (`major_id`) REFERENCES `major` (`id`),
+  CONSTRAINT `fk_topic_major_quota_topic` FOREIGN KEY (`topic_id`) REFERENCES `topic` (`id`),
+  CONSTRAINT `ck_topic_major_quota_occupied` CHECK ((`occupied` <= `effective_quota`))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
