@@ -4,6 +4,10 @@ spring:
     url: jdbc:mysql://${DB_HOST}:${DB_PORT:3306}/${DB_NAME}
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
+  web:
+    resources:
+      # Nginx serves the frontend; the only static files here would be those of Swagger UI under /webjars
+      add-mappings: false
 
 server:
   # Nginx terminates TLS and passes the original scheme and client address (ADR 0002, item 7)
@@ -12,6 +16,13 @@ server:
     session:
       cookie:
         secure: true
+
+# The API document and its page are for development only
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
 
 logging:
   structured:

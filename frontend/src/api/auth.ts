@@ -1,12 +1,9 @@
 import { isAxiosError } from 'axios'
 import http from './http'
+import type { components } from './schema'
 
-export type Role = 'ADMIN' | 'TEACHER' | 'STUDENT'
-
-export interface CurrentUser {
-  username: string
-  role: Role
-}
+export type CurrentUser = components['schemas']['CurrentUserResponse']
+export type Role = CurrentUser['role']
 
 /** For requests to which 401 is a normal answer rather than the sign of an expired session */
 const accept401 = { validateStatus: (status: number) => status === 200 || status === 401 }
