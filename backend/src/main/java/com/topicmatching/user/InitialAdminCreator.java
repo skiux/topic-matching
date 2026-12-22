@@ -28,7 +28,8 @@ class InitialAdminCreator implements ApplicationRunner {
                     + " and restart to create one.");
             return;
         }
-        userService.save(properties.username(), properties.password(), Role.ADMIN);
+        // The login trims the user name as well, so a blank in the environment would lock the administrator out
+        userService.save(properties.username().trim(), properties.password(), Role.ADMIN);
         log.info("Created the initial administrator account");
     }
 }

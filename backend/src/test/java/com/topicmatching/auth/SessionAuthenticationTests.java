@@ -14,6 +14,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
@@ -63,10 +66,11 @@ class SessionAuthenticationTests {
 
     @Test
     @DisplayName("AC-44 未登录访问受保护接口：401 UNAUTHENTICATED，不重定向；下发 CSRF cookie，不创建会话")
-    void anonymousRequestIsUnauthenticated() {
+    void anonymousRequestIsUnauthenticated(CapturedOutput output) {
         HttpResponse<String> response = browser.get("/api/auth/me");
 
         assertProblem(response, ErrorCode.UNAUTHENTICATED);
+        assertRejectionLogged(output, response, "GET /api/auth/me", ErrorCode.UNAUTHENTICATED);
         assertThat(response.headers().firstValue("Location")).isEmpty();
         assertThat(browser.csrfToken()).isNotBlank();
         assertThat(browser.cookie("JSESSIONID")).isNull();
@@ -106,6 +110,30 @@ class SessionAuthenticationTests {
 
         assertThat(bodies).hasSize(4).containsOnly(bodies.get(0));
         assertThat(browser.get("/api/auth/me").statusCode()).isEqualTo(401);
+    }
+
+    @Test
+    @DisplayName("登录时读不到账号表：500 INTERNAL_ERROR，不误报为密码错误")
+    void loginWithoutDatabaseIsAServerError() {
+        jdbcTemplate.execute("RENAME TABLE sys_user TO sys_user_away");
+        try {
+            assertProblem(browser.login("T001", "right-password"), ErrorCode.INTERNAL_ERROR);
+        } finally {
+            jdbcTemplate.execute("RENAME TABLE sys_user_away TO sys_user");
+        }
+    }
+
+    @Test
+    @DisplayName("密码无法解码：400 VALIDATION_FAILED，日志不含密码")
+    void undecodablePasswordIsNotLogged(CapturedOutput output) {
+        browser.get("/api/auth/me");
+
+        HttpResponse<String> response =
+                browser.postForm("/api/auth/login", "username=T001&password=100%private", browser.csrfToken());
+
+        assertProblem(response, ErrorCode.VALIDATION_FAILED);
+        assertRejectionLogged(output, response, "POST /api/auth/login", ErrorCode.VALIDATION_FAILED);
+        assertThat(output).doesNotContain("private");
     }
 
     @Test
@@ -160,10 +188,36 @@ class SessionAuthenticationTests {
         assertThat(output).contains("[" + json(response, "$.traceId") + "] ", "GET /api/auth/me failed");
     }
 
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"/api//auth/me, /api//auth/me", "/api/auth/me;jsessionid=private, /api/auth/me"})
+    @DisplayName("被安全防火墙拒绝的路径：400 VALIDATION_FAILED，日志有记录但不含会话 ID")
+    void rejectedPathGetsTheSameErrorBody(String path, String loggedPath, CapturedOutput output) {
+        HttpResponse<String> response = browser.get(path);
+
+        assertProblem(response, ErrorCode.VALIDATION_FAILED);
+        assertRejectionLogged(output, response, "GET " + loggedPath, ErrorCode.VALIDATION_FAILED);
+        assertThat(output).doesNotContain("private");
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = {"private=%FF", "private%00=1"})
+    @DisplayName("无法解码或带控制字符的查询参数：400 VALIDATION_FAILED，日志不含参数")
+    void unreadableParameterIsABadRequest(String query, CapturedOutput output) {
+        assertProblem(browser.get("/actuator/health?" + query), ErrorCode.VALIDATION_FAILED);
+        assertThat(output).doesNotContain("private");
+    }
+
     @Test
-    @DisplayName("被安全防火墙拒绝的路径：400 VALIDATION_FAILED，同样的错误体")
-    void rejectedPathGetsTheSameErrorBody() {
-        assertProblem(browser.get("/api//auth/me"), ErrorCode.VALIDATION_FAILED);
+    @DisplayName("未登录的 PUT 请求带有无法解码的表单：由安全检查拒绝，不返回 500")
+    void malformedFormIsNotParsedBeforeTheSecurityChecks() {
+        assertProblem(browser.sendForm("PUT", "/api/batches", "a=%zz", null), ErrorCode.ACCESS_DENIED);
+    }
+
+    private static void assertRejectionLogged(CapturedOutput output, HttpResponse<String> response, String request,
+            ErrorCode code) {
+        assertThat(output.toString().lines()).anyMatch(line ->
+                line.contains("[" + json(response, "$.traceId") + "] ")
+                        && line.endsWith(request + " rejected: " + code));
     }
 
     private static void assertProblem(HttpResponse<String> response, ErrorCode code) {

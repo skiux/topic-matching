@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import lombok.extern.slf4j.Slf4j;
@@ -14,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 @Component
 @Profile("dev")
+// Before InitialAdminCreator, which otherwise warns that there is no administrator
+@Order(1)
 class DevAccountsCreator implements ApplicationRunner {
 
     private static final Map<String, Role> ACCOUNTS =

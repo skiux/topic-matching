@@ -18,6 +18,11 @@ spring:
         preserveInstants: true
         characterEncoding: UTF-8
         connectionCollation: utf8mb4_0900_ai_ci
+  mvc:
+    formcontent:
+      filter:
+        # Would parse the form bodies of PUT, PATCH and DELETE requests before the security checks; none of the API uses them
+        enabled: false
   web:
     # Validation messages are in Chinese whatever language the browser asks for
     locale: zh_CN
@@ -44,9 +49,6 @@ management:
     web:
       exposure:
         include: health,info
-  endpoint:
-    health:
-      show-details: when-authorized
 
 logging:
   pattern:
