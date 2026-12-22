@@ -4,3 +4,8 @@ spring:
     url: jdbc:mysql://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_NAME:topic_matching_dev}
     username: ${DB_USERNAME:topic_matching}
     password: ${DB_PASSWORD:topic_matching}
+
+app:
+  dev-accounts:
+    # Password of the accounts admin, teacher and student, which exist in the dev profile only
+    password: dev-password
