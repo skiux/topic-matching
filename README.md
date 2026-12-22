@@ -37,6 +37,8 @@ M0（需求基线）已完成，基线见 tag `req-v2.0`。正在进行 M1（最
    ./mvnw spring-boot:run
    ```
 
+   dev profile 启动时会补建三个开发账号：`admin`（管理员）、`teacher`（教师）、`student`（学生），密码都是 `dev-password`（见 `application-dev.yaml`）。其他 profile 不创建它们。
+
    应用没有默认 profile，不指定就会在启动时报错，以免误用本机配置。在 IntelliJ IDEA 中运行时，在运行配置里把 Active profiles 设为 `dev`，VM options 填 `-Duser.timezone=UTC -Dfile.encoding=UTF-8 -Duser.language=zh -Duser.country=CN`（与 `./mvnw spring-boot:run` 一致）。
 
 3. 启动前端（开发服务器把 `/api` 代理到 `http://127.0.0.1:8080`）：

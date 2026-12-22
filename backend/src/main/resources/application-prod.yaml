@@ -10,3 +10,9 @@ logging:
     format:
       # One JSON object per line, including the trace id
       console: ecs
+
+app:
+  initial-admin:
+    # Used only while there is no administrator account
+    username: ${INITIAL_ADMIN_USERNAME:}
+    password: ${INITIAL_ADMIN_PASSWORD:}

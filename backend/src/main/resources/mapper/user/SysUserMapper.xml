@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.user.SysUserMapper">
+
+    <select id="selectByUsername" resultType="com.topicmatching.user.SysUser">
+        SELECT id, username, password_hash, role, enabled, created_at, updated_at
+        FROM sys_user
+        WHERE username = #{username}
+    </select>
+
+    <select id="countByRole" resultType="int">
+        SELECT COUNT(*)
+        FROM sys_user
+        WHERE role = #{role}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO sys_user (username, password_hash, role, enabled, created_at, updated_at)
+        VALUES (#{username}, #{passwordHash}, #{role}, #{enabled}, #{createdAt}, #{updatedAt})
+    </insert>
+</mapper>
