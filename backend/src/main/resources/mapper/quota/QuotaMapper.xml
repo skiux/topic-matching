@@ -2,10 +2,34 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.quota.QuotaMapper">
 
-    <select id="selectTopic" resultType="com.topicmatching.quota.TopicCapacity">
-        SELECT id AS topic_id, batch_id, teacher_id, capacity, occupied
+    <select id="selectTeacherQuotaForUpdate" resultType="com.topicmatching.quota.TeacherQuota">
+        SELECT capacity, occupied
+        FROM teacher_quota
+        WHERE batch_id = #{batchId} AND teacher_id = #{teacherId}
+        FOR UPDATE
+    </select>
+
+    <sql id="topic">
+        SELECT batch_id, teacher_id, capacity, occupied,
+               review_status IN ('PENDING_REVIEW', 'APPROVED') AS valid
         FROM topic
         WHERE id = #{topicId}
+    </sql>
+
+    <select id="selectTopic" resultType="com.topicmatching.quota.TopicCapacity">
+        <include refid="topic"/>
+    </select>
+
+    <select id="selectTopicForUpdate" resultType="com.topicmatching.quota.TopicCapacity">
+        <include refid="topic"/>
+        FOR UPDATE
+    </select>
+
+    <select id="selectValidCapacitySum" resultType="int">
+        SELECT COALESCE(SUM(capacity), 0)
+        FROM topic
+        WHERE batch_id = #{batchId} AND teacher_id = #{teacherId}
+          AND review_status IN ('PENDING_REVIEW', 'APPROVED')
     </select>
 
     <select id="selectEligibleMajors" resultType="long">
@@ -13,10 +37,23 @@
     </select>
 
     <select id="selectParticipantCounts" resultType="com.topicmatching.quota.MajorCount">
-        SELECT major_id, COUNT(*) AS participants
+        SELECT major_id, participant_count AS participants
+        FROM batch_major_count
+        WHERE batch_id = #{batchId}
+        UNION ALL
+        SELECT major_id, COUNT(*)
         FROM batch_student
         WHERE batch_id = #{batchId}
+          AND NOT EXISTS (SELECT 1 FROM batch_major_count WHERE batch_id = #{batchId})
         GROUP BY major_id
+    </select>
+
+    <select id="selectMajorQuotasForUpdate" resultType="com.topicmatching.quota.MajorQuota">
+        SELECT major_id, calculated_quota, override_quota, override_by, override_at, override_reason, occupied
+        FROM topic_major_quota
+        WHERE topic_id = #{topicId}
+        ORDER BY major_id
+        FOR UPDATE
     </select>
 
     <insert id="insertMajorQuota">
@@ -31,4 +68,20 @@
         JOIN selection_round r ON r.batch_id = t.batch_id
         WHERE t.id = #{topicId} AND r.default_application_limit IS NOT NULL
     </insert>
+
+    <update id="updateTeacherCapacity">
+        UPDATE teacher_quota SET capacity = #{capacity} WHERE batch_id = #{batchId} AND teacher_id = #{teacherId}
+    </update>
+
+    <update id="updateTopicCapacity">
+        UPDATE topic SET capacity = #{capacity} WHERE id = #{topicId}
+    </update>
+
+    <update id="updateMajorQuota">
+        UPDATE topic_major_quota
+        SET calculated_quota = #{quota.calculatedQuota}, override_quota = #{quota.overrideQuota},
+            override_by = #{quota.overrideBy}, override_at = #{quota.overrideAt},
+            override_reason = #{quota.overrideReason}
+        WHERE topic_id = #{topicId} AND major_id = #{quota.majorId}
+    </update>
 </mapper>

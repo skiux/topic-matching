@@ -43,6 +43,9 @@ mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   configuration:
     map-underscore-to-camel-case: true
+    # By default a repeated query in a transaction returns the objects of the first one, even if a row was locked
+    # in between to read its present state
+    local-cache-scope: statement
 
 management:
   endpoints:
