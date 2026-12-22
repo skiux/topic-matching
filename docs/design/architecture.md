@@ -59,6 +59,7 @@ flowchart LR
 ## 4. 部署
 
 - Nginx 终止 TLS，设置 `X-Forwarded-Proto`、`X-Forwarded-For`；只转发 `/api`，不暴露 `/actuator`（ADR 0002）。
+- 前端构建产物和 `deploy/nginx.conf` 打包在 Nginx 镜像里（`frontend/Dockerfile`）；证书放在服务器的 `deploy/certs/`，只读挂载。
 - 后端镜像基于 Temurin 17 JRE，以非 root 用户运行；JVM 参数含 `-Duser.timezone=UTC -Dfile.encoding=UTF-8`（ADR 0003）。
 - MySQL 8.4 挂载 `deploy/mysql/conf.d/`（ADR 0005）。
 - 每日 `mysqldump --single-transaction` 备份；升级顺序固定为“备份 → 迁移 → 启动”。部署与恢复步骤写在 `docs/ops/deployment.md`，并在 M1 的部署演练中实际恢复一次（决策 0019 第 15 条）。
