@@ -322,7 +322,7 @@ Refs: FR-10, BR-09, AC-09
 | 对象 | 检查项 |
 | --- | --- |
 | 后端 | 编译；格式检查（可选）；单元测试；集成和并发测试（runner 上用容器启动 MySQL，镜像与生产同一补丁版本、配置文件相同，Flyway 从空库迁移）；JaCoCo 覆盖率只对 admission、allocation 包设门槛（如行覆盖 80%）；导出 OpenAPI 并与 `docs/api/openapi.json` 比对，不一致则失败 |
-| 前端 | `npm ci`；ESLint；type-check；少量 Vitest 单元测试（错误码映射、工具函数）；`npm run build` |
+| 前端 | `npm ci`；由 `docs/api/openapi.json` 生成的类型是最新的；ESLint；type-check；少量 Vitest 单元测试（错误码映射、工具函数）；`npm run build` |
 | 仓库 | 静态规则检查（脚本扫描，命中即失败）：`.vue` 文件中出现 `v-html`；mapper XML 中出现排序字段白名单以外的 `${`；Compose 文件为 MySQL 服务发布端口（决策 0019 第 9 条）。Dependabot（可选） |
 
 CI 时长控制在 10 分钟以内。重复执行的并发测试不放进每次 PR，改为手动触发的 workflow，在里程碑验收前运行。

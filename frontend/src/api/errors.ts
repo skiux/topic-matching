@@ -1,11 +1,9 @@
 import { isAxiosError, type AxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
+import type { components } from './schema'
 
-/** The fields of the error body (SRS 9.2) that are used here */
-interface Problem {
-  code?: string
-  traceId?: string
-}
+/** The error body; a response of the proxy, such as 502, has none of its fields */
+type Problem = Partial<components['schemas']['ProblemResponse']>
 
 /**
  * Texts for the codes of SRS 9.5 that the server sends so far. INTERNAL_ERROR is left out because
@@ -21,7 +19,6 @@ const TEXTS: Record<string, string> = {
 
 export function errorText(error: AxiosError<Problem | null>): string {
   if (!error.response) return '无法连接服务器，请检查网络后重试'
-  // A response of the proxy, such as 502, has no code and no trace id
   const { code = '', traceId } = error.response.data ?? {}
   return TEXTS[code] ?? `操作失败，请稍后重试${traceId ? `（追踪号：${traceId}）` : ''}`
 }

@@ -47,6 +47,18 @@ mybatis:
     # in between to read its present state
     local-cache-scope: statement
 
+# The API document; OpenApiDocumentTests compares it with docs/api/openapi.json, so its order must be fixed
+springdoc:
+  default-produces-media-type: application/json
+  # The error responses are added by OpenApiConfig
+  override-with-generic-response: false
+  model-converters:
+    # Shows which properties are annotated with @Nullable
+    java-nullable-property-customizer:
+      enabled: true
+  writer-with-default-pretty-printer: true
+  writer-with-order-by-keys: true
+
 management:
   endpoints:
     web:

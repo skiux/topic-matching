@@ -8,6 +8,7 @@
 - 规则参数表：[docs/requirements/rule-parameters.md](docs/requirements/rule-parameters.md)
 - 决策记录：[docs/decisions/](docs/decisions/README.md)
 - 设计文档：[docs/design/](docs/design/)
+- 接口文档：[docs/api/openapi.json](docs/api/openapi.json)，由代码生成
 - 部署与运维：[docs/ops/deployment.md](docs/ops/deployment.md)，包括备份、恢复和升级
 - 验收用例追踪表：[docs/requirements/traceability.md](docs/requirements/traceability.md)，由 `scripts/traceability.py` 生成
 - 需求评审意见：[docs/requirements/review-v1.2.md](docs/requirements/review-v1.2.md)
@@ -41,6 +42,8 @@ M0（需求基线）、M1（最小端到端链路）和 M2（核心风险验证�
 
    dev profile 启动时会补建三个开发账号：`admin`（管理员）、`teacher`（教师）、`student`（学生），密码都是 `dev-password`（见 `application-dev.yaml`）。其他 profile 不创建它们。
 
+   接口文档页面在 `http://localhost:8080/swagger-ui/index.html`，须先在前端 `http://localhost:5173` 登录；生产环境不提供。
+
    应用没有默认 profile，不指定就会在启动时报错，以免误用本机配置。在 IntelliJ IDEA 中运行时，在运行配置里把 Active profiles 设为 `dev`，VM options 填 `-Duser.timezone=UTC -Dfile.encoding=UTF-8 -Duser.language=zh -Duser.country=CN`（与 `./mvnw spring-boot:run` 一致）。
 
 3. 启动前端（开发服务器把 `/api` 代理到 `http://127.0.0.1:8080`）：
@@ -56,7 +59,14 @@ M0（需求基线）、M1（最小端到端链路）和 M2（核心风险验证�
 - 后端：`cd backend && ./mvnw verify`。测试默认使用 test profile，连接本机的 `topic_matching_test`，启动时先清空再迁移；要清空的库名不以 `_test` 结尾时拒绝执行。
   - 覆盖率报告在 `backend/target/site/jacoco/index.html`；只有 admission、allocation 包设了门槛（行覆盖 80%）。
   - 并发测试（标签 `concurrency`）默认各执行 1 次。重复执行：`./mvnw test -Dgroups=concurrency -Dconcurrency.repetitions=50`，或在 GitHub 上手动运行 workflow “Concurrency”。
-- 前端：`cd frontend && npm run check:lint && npm run check:format && npm run type-check && npm run test:unit -- --run && npm run build-only`，与 CI 的检查相同。
+- 前端：`cd frontend && npm run check:api && npm run check:lint && npm run check:format && npm run type-check && npm run test:unit -- --run && npm run build-only`，与 CI 的检查相同。
+- 接口文档：`docs/api/openapi.json` 由后端代码生成，前端类型 `frontend/src/api/schema.d.ts` 由它生成；两者过期时测试或检查失败。修改接口后重新生成：
+
+  ```bash
+  (cd backend && ./mvnw test -Dtest=OpenApiDocumentTests -Dopenapi.write=true)
+  (cd frontend && npm run generate:api)
+  ```
+
 - 静态规则：`python3 scripts/check-rules.py`，`.vue` 中使用 `v-html`、MyBatis SQL 中出现白名单以外的 `${}`、Compose 文件发布 MySQL 端口时失败（决策 0019 第 9 条）。
 - CI：GitHub Actions 在推送到 main 和每个 PR 上运行，配置见 `.github/workflows/ci.yml`。CI 用容器启动 `mysql:8.4.13`，挂载 `deploy/mysql/conf.d/` 中的配置。
 - 部署配置：CI 的 Deployment job 用 `deploy/docker-compose.yml` 构建并启动整套服务，再运行 `deploy/smoke-test.sh`。这个脚本也可以在服务器上手动运行，用法见文件开头。

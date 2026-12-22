@@ -1,0 +1,363 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "description" : "除 GET 以外的请求须在 X-XSRF-TOKEN 请求头中带上 XSRF-TOKEN cookie 的值，否则返回 403。",
+    "title" : "选题双选与调剂系统",
+    "version" : "1"
+  },
+  "servers" : [ {
+    "url" : "/"
+  } ],
+  "paths" : {
+    "/api/auth/login" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/x-www-form-urlencoded" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/logout" : {
+      "post" : {
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/auth/me" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CurrentUserResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "auth-controller" ]
+      }
+    },
+    "/api/batches" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/BatchResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "batch-controller" ]
+      }
+    },
+    "/api/student/applications" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SubmitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-application-controller" ]
+      }
+    }
+  },
+  "components" : {
+    "responses" : {
+      "400" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "VALIDATION_FAILED：请求参数不合法"
+      },
+      "401" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "UNAUTHENTICATED：身份认证未通过"
+      },
+      "403" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "ACCESS_DENIED：没有权限执行此操作"
+      },
+      "404" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "NOT_FOUND：资源不存在"
+      },
+      "409" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "STAGE_CLOSED：当前阶段不允许此操作；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额"
+      },
+      "500" : {
+        "content" : {
+          "application/problem+json" : {
+            "schema" : {
+              "$ref" : "#/components/schemas/ProblemResponse"
+            }
+          }
+        },
+        "description" : "INTERNAL_ERROR：服务器内部错误"
+      }
+    },
+    "schemas" : {
+      "ApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applyReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "preferenceRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "WITHDRAWN", "RETURNED", "ADMITTED", "CONFIRMED", "CANCELLED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "applyReason", "id", "preferenceRank", "roundId", "status", "submittedAt", "topicId" ]
+      },
+      "BatchResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "createdAt", "id", "name" ]
+      },
+      "CurrentUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "role" : {
+            "type" : "string",
+            "enum" : [ "ADMIN", "TEACHER", "STUDENT" ]
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "role", "username" ]
+      },
+      "ErrorItem" : {
+        "type" : "object",
+        "properties" : {
+          "field" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "field", "reason" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "password" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "password", "username" ]
+      },
+      "ProblemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "errors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ErrorItem"
+            }
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "traceId" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "detail", "errors", "status", "title", "traceId" ]
+      },
+      "SubmitRequest" : {
+        "type" : "object",
+        "properties" : {
+          "applyReason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "roundId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "roundId", "topicId" ]
+      }
+    }
+  }
+}
