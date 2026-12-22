@@ -102,6 +102,38 @@ class SchemaConstraintTests {
                 () -> jdbcTemplate.update("UPDATE round_topic_limit SET active_count = 7"));
     }
 
+    @Test
+    @DisplayName("同一轮次、同一学生、同一题目只有一条志愿记录，与状态无关")
+    void oneApplicationPerRoundStudentAndTopic() {
+        String insert = """
+                INSERT INTO application
+                    (round_id, student_id, topic_id, preference_rank, status, submitted_at, updated_at)
+                VALUES (1, ?, ?, 1, ?, NOW(3), NOW(3))
+                """;
+        jdbcTemplate.update(insert, studentId, 1, "WITHDRAWN");
+        jdbcTemplate.update(insert, studentId, 2, "SUBMITTED");
+
+        assertDuplicate("uk_application", () -> jdbcTemplate.update(insert, studentId, 1, "SUBMITTED"));
+    }
+
+    @Test
+    @DisplayName("每名学生在批次内至多一条有效录取；已取消和已解除的不限条数")
+    void oneActiveAdmissionPerStudentAndBatch() {
+        String insert = """
+                INSERT INTO admission
+                    (batch_id, student_id, topic_id, teacher_id, major_id, source, status, created_at)
+                VALUES (?, ?, 1, 1, ?, 'MANUAL', ?, NOW(3))
+                """;
+        for (String status : List.of("CANCELLED", "CANCELLED", "REVOKED", "REVOKED", "PENDING")) {
+            jdbcTemplate.update(insert, batchId, studentId, majorId, status);
+        }
+        assertDuplicate("uk_admission_active",
+                () -> jdbcTemplate.update(insert, batchId, studentId, majorId, "EFFECTIVE"));
+
+        jdbcTemplate.update("UPDATE admission SET status = 'CANCELLED' WHERE status = 'PENDING'");
+        jdbcTemplate.update(insert, batchId, studentId, majorId, "EFFECTIVE");
+    }
+
     private static void assertCheckViolation(String constraint, ThrowingCallable statement) {
         assertThatThrownBy(statement).isInstanceOf(DataAccessException.class).hasMessageContaining(constraint)
                 .rootCause().isInstanceOfSatisfying(SQLException.class,
