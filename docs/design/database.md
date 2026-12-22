@@ -19,6 +19,7 @@
 | `selection_batch.status` | DRAFT 草稿、IN_PROGRESS 进行中、CLOSED 已结束 |
 | `selection_round.status` | NOT_STARTED 未开始、IN_PROGRESS 进行中、CLOSED 已关闭 |
 | `selection_round.round_type` | DUAL_SELECTION 双选轮、ALLOCATION 调剂轮 |
+| `topic.review_status` | DRAFT 草稿、PENDING_REVIEW 待审核、APPROVED 已通过、RETURNED 已退回、WITHDRAWN 已撤下 |
 
 ## 2. 实体
 
@@ -55,14 +56,14 @@
 | `selection_round` | UNIQUE (batch_id, round_no) | |
 | `batch_student` | 主键 (batch_id, student_id) | |
 | `batch_major_count` | 主键 (batch_id, major_id) | |
-| `teacher_quota` | UNIQUE (batch_id, teacher_id) | |
-| `topic_major_quota` | UNIQUE (topic_id, major_id) | |
-| `round_topic_limit` | UNIQUE (round_id, topic_id) | |
+| `teacher_quota` | 主键 (batch_id, teacher_id) | |
+| `topic_major_quota` | 主键 (topic_id, major_id) | |
+| `round_topic_limit` | 主键 (round_id, topic_id) | |
 | `application` | UNIQUE (round_id, student_id, topic_id) | 同一填报阶段撤回后重报复用原记录（WITHDRAWN → SUBMITTED） |
 | `admission` | UNIQUE (batch_id, student_id, active_flag) | 每名学生在批次内至多一条有效录取；MySQL 唯一索引允许多个 NULL |
 | `allocation_run` | UNIQUE (round_id, run_no)、UNIQUE (round_id, planned_flag)、UNIQUE (round_id, committed_flag) | 每个调剂轮至多一个 PLANNED、至多一个 COMMITTED 的运行记录；不满足状态的行为 NULL，不受唯一键限制 |
 | `allocation_detail` | UNIQUE (run_id, student_id)、UNIQUE (run_id, sequence_no) | |
-| 计数器所在表 | CHECK (occupied <= capacity)、CHECK (active_count <= application_limit) | 违反时只回滚当前语句，异常必须传出事务边界（ADR 0004） |
+| 计数器所在表 | CHECK (occupied <= capacity)，专业配额为 CHECK (occupied <= effective_quota)；CHECK (active_count <= application_limit)；UNSIGNED 使计数器不能减到 0 以下（1690） | 违反时只回滚当前语句，异常必须传出事务边界（ADR 0004） |
 
 唯一键负责防重复，不负责容量；容量由守护行上的计数器在锁内判断（`docs/design/concurrency.md`）。
 
@@ -70,7 +71,7 @@
 
 ## 4. 行预生成
 
-- `round_topic_limit` 和 `topic_major_quota` 的行在题目审核通过或轮次开放时一次性生成，0 表示不可选。
+- `topic_major_quota` 的行在题目审核通过时一次性生成；`round_topic_limit` 的行在题目审核通过时按各轮的默认选报上限生成，没有默认值的调剂轮在轮次开放时按调剂池人数生成。0 表示不可选。
 - 运行期缺行按配置错误拒绝，不做懒创建：懒创建会引出间隙锁死锁（评审意见 DAT-09）。
 
 ## 5. 核对 SQL

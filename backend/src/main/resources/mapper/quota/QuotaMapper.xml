@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.quota.QuotaMapper">
+
+    <select id="selectTopic" resultType="com.topicmatching.quota.TopicCapacity">
+        SELECT id AS topic_id, batch_id, teacher_id, capacity, occupied
+        FROM topic
+        WHERE id = #{topicId}
+    </select>
+
+    <select id="selectEligibleMajors" resultType="long">
+        SELECT major_id FROM topic_eligible_major WHERE topic_id = #{topicId}
+    </select>
+
+    <select id="selectParticipantCounts" resultType="com.topicmatching.quota.MajorCount">
+        SELECT major_id, COUNT(*) AS participants
+        FROM batch_student
+        WHERE batch_id = #{batchId}
+        GROUP BY major_id
+    </select>
+
+    <insert id="insertMajorQuota">
+        INSERT INTO topic_major_quota (topic_id, major_id, calculated_quota)
+        VALUES (#{topicId}, #{majorId}, #{calculatedQuota})
+    </insert>
+
+    <insert id="insertApplicationLimits">
+        INSERT INTO round_topic_limit (round_id, topic_id, application_limit)
+        SELECT r.id, t.id, r.default_application_limit
+        FROM topic t
+        JOIN selection_round r ON r.batch_id = t.batch_id
+        WHERE t.id = #{topicId} AND r.default_application_limit IS NOT NULL
+    </insert>
+</mapper>

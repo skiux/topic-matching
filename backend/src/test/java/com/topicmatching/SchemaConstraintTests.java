@@ -1,6 +1,10 @@
 package com.topicmatching;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import java.sql.SQLException;
+import java.util.List;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.BeforeEach;
@@ -8,6 +12,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -65,6 +71,41 @@ class SchemaConstraintTests {
         jdbcTemplate.update(insert, batchId, majorId);
 
         assertDuplicate("batch_major_count.PRIMARY", () -> jdbcTemplate.update(insert, batchId, majorId));
+    }
+
+    @Test
+    @DisplayName("已占用不能超过教师名额、题目容量和专业的有效配额，也不能小于 0")
+    void occupiedStaysWithinTheCapacity() {
+        long teacherId = testData.teacher("T001");
+        testData.teacherQuota(batchId, teacherId, 1);
+        testData.participant(batchId, studentId);
+        testData.topic(batchId, teacherId, 1, majorId);
+
+        for (String table : List.of("teacher_quota", "topic", "topic_major_quota")) {
+            String update = "UPDATE " + table + " SET occupied = occupied + ?";
+            jdbcTemplate.update(update, 1);
+            assertCheckViolation("ck_" + table + "_occupied", () -> jdbcTemplate.update(update, 1));
+            jdbcTemplate.update(update, -1);
+            assertThatThrownBy(() -> jdbcTemplate.update(update, -1))
+                    .isInstanceOf(DataIntegrityViolationException.class).hasMessageContaining("out of range");
+        }
+    }
+
+    @Test
+    @DisplayName("有效志愿数不能超过选报上限")
+    void activeApplicationsStayWithinTheLimit() {
+        testData.dualSelectionRound(batchId, 1);
+        testData.topic(batchId, testData.teacher("T001"), 1, majorId);
+
+        jdbcTemplate.update("UPDATE round_topic_limit SET active_count = 6");
+        assertCheckViolation("ck_round_topic_limit_active",
+                () -> jdbcTemplate.update("UPDATE round_topic_limit SET active_count = 7"));
+    }
+
+    private static void assertCheckViolation(String constraint, ThrowingCallable statement) {
+        assertThatThrownBy(statement).isInstanceOf(DataAccessException.class).hasMessageContaining(constraint)
+                .rootCause().isInstanceOfSatisfying(SQLException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(3819));
     }
 
     private static void assertDuplicate(String key, ThrowingCallable statement) {
