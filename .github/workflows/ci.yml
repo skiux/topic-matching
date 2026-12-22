@@ -62,3 +62,11 @@ jobs:
       - run: npm run type-check
       - run: npm run test:unit -- --run
       - run: npm run build-only
+
+  rules:
+    name: Rules
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/check-rules.py
