@@ -17,6 +17,9 @@ node_modules/
 dist/
 coverage/
 
+# Database dumps contain personal data
+/deploy/backups/
+
 # Local environment and key material
 .env
 .env.*
