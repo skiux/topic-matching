@@ -131,6 +131,11 @@ public class AdmissionService {
     /** The administrator admits a student who was left over by the allocation (ADM-4); it is effective at once. */
     @WriteTransaction
     public Admission assign(long userId, long batchId, long studentId, long topicId, String reason) {
+        // Before the lock, because a missing student or topic is reported before a closed batch
+        long majorId = personService.getParticipant(batchId, studentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND)).getMajorId();
+        quotaService.getPlaces(batchId, topicId, majorId);
+
         batchGuard.lockShared(batchId);
         Participant student = personService.lockParticipant(batchId, studentId);
         TopicPlaces topic = quotaService.getPlaces(batchId, topicId, student.getMajorId());

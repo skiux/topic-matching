@@ -60,13 +60,15 @@ class QuotaAdjustmentTests {
     @DisplayName("AC-33 ① 名额、容量、配额覆盖值调到低于已占用：CAPACITY_BELOW_OCCUPIED，配置不变，不写流水")
     void nothingFallsBelowTheOccupiedPlaces() {
         long topicId = topic(3);
-        occupy(topicId, computing, 2);
+        occupy(topicId, computing, 1);
+        occupy(topicId, software, 1);
 
         assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
                 () -> quotaService.updateTeacherQuota(batchId, teacherId, 1, admin));
+        // With a capacity of 1 each major would still have a quota of 1, so only the topic is too full
         assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> quotaService.updateTopicCapacity(topicId, 1, admin));
         assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
-                () -> quotaService.updateMajorQuotaOverride(topicId, computing, 1, "原因", admin));
+                () -> quotaService.updateMajorQuotaOverride(topicId, computing, 0, "原因", admin));
 
         assertThat(teacherCapacity()).isEqualTo(5);
         assertThat(topicCapacity(topicId)).isEqualTo(3);

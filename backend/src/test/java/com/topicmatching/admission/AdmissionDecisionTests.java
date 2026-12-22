@@ -2,14 +2,24 @@ package com.topicmatching.admission;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.quota.QuotaService;
 
 class AdmissionDecisionTests extends SelectionScenario {
+
+    @Autowired
+    private QuotaService quotaService;
 
     @Test
     @DisplayName("AC-13 确认录取：录取 EFFECTIVE、申请 CONFIRMED，已占用不变，学生仍为 MATCHED；下一轮不能再报")
@@ -172,6 +182,66 @@ class AdmissionDecisionTests extends SelectionScenario {
         jdbcTemplate.update(obstacle);
 
         assertRejected(code, () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"));
+    }
+
+    @Test
+    @DisplayName("BR-02 批次已结束：所有写操作返回 STAGE_CLOSED，重复请求也是；资源不存在和参数不合法仍先返回")
+    void aClosedBatchRefusesEveryWrite() {
+        long topicId = topic();
+        long applicationId = apply(topicId);
+        long admissionId = admit(applicationId).getId();
+        jdbcTemplate.update("UPDATE selection_batch SET status = 'CLOSED'");
+
+        for (ThrowingCallable write : List.<ThrowingCallable>of(
+                () -> applicationService.save(student, roundId, topicId, null),
+                () -> applicationService.withdraw(student, applicationId),
+                () -> applicationService.updateOrder(student, roundId, List.of(applicationId)),
+                () -> admissionService.admit(teacher, applicationId),
+                () -> admissionService.confirm(student, admissionId),
+                () -> admissionService.decline(student, admissionId),
+                () -> admissionService.revoke(admin, admissionId, "原因"),
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"),
+                () -> quotaService.updateTeacherQuota(batchId, teacherId, 6, admin),
+                () -> quotaService.updateTopicCapacity(topicId, 2, admin),
+                () -> quotaService.updateMajorQuotaOverride(topicId, majorId, 0, "原因", admin))) {
+            assertRejected(ErrorCode.STAGE_CLOSED, write);
+        }
+
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, studentId, 0, "原因"));
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, 0, topicId, "原因"));
+        assertRejected(ErrorCode.NOT_FOUND, () -> quotaService.updateTeacherQuota(batchId, 0, 6, admin));
+        assertRejected(ErrorCode.VALIDATION_FAILED,
+                () -> quotaService.updateMajorQuotaOverride(topicId, majorId, 9, "原因", admin));
+    }
+
+    @Test
+    @DisplayName("BR-01 同一教师和学生在两个批次中：一个批次的操作不影响另一个，也不能选另一批次的题目")
+    void batchesDoNotAffectEachOther() {
+        long otherBatch = testData.batch();
+        testData.participant(otherBatch, studentId);
+        testData.teacherQuota(otherBatch, teacherId, 1);
+        long otherTopic = testData.topic(otherBatch, teacherId, 1, majorId);
+        testData.stage(testData.allocationRound(otherBatch, 1), "COMMITTED");
+        jdbcTemplate.update("UPDATE batch_student SET match_status = 'MANUAL' WHERE batch_id = ?", otherBatch);
+        Object before = rowsOf(otherBatch);
+        long topicId = topic();
+        testData.stage(roundId, "FILLING");
+
+        assertRejected(ErrorCode.NOT_FOUND, () -> applicationService.save(student, roundId, otherTopic, null));
+        Admission admission = admit(apply(topicId));
+        quotaService.updateTeacherQuota(batchId, teacherId, 1, admin);
+        admissionService.decline(student, admission.getId());
+
+        assertThat(rowsOf(otherBatch)).isEqualTo(before);
+        assertThat(jdbcTemplate.queryForObject("SELECT match_status FROM batch_student WHERE batch_id = ?",
+                String.class, batchId)).isEqualTo("UNMATCHED");
+        reconciliation.verify();
+    }
+
+    private List<Map<String, Object>> rowsOf(long batch) {
+        return Stream.of("batch_student", "teacher_quota", "topic", "admission", "operation_log")
+                .flatMap(table -> jdbcTemplate.queryForList(
+                        "SELECT * FROM " + table + " WHERE batch_id = ?", batch).stream()).toList();
     }
 
     private void startNextRound() {

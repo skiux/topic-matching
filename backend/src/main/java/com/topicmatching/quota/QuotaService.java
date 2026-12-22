@@ -64,11 +64,11 @@ public class QuotaService {
 
     @WriteTransaction
     public void updateTeacherQuota(long batchId, long teacherId, int capacity, long actorId) {
-        batchGuard.lockShared(batchId);
-        TeacherQuota quota = quotaMapper.selectTeacherQuotaForUpdate(batchId, teacherId);
-        if (quota == null) {
+        if (quotaMapper.selectTeacherQuota(batchId, teacherId) == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
+        batchGuard.lockShared(batchId);
+        TeacherQuota quota = quotaMapper.selectTeacherQuotaForUpdate(batchId, teacherId);
         if (capacity == quota.getCapacity()) {
             return;
         }
@@ -111,19 +111,21 @@ public class QuotaService {
     /** @param override replaces the calculated quota; null returns to the calculated one */
     @WriteTransaction
     public void updateMajorQuotaOverride(long topicId, long majorId, Integer override, String reason, long actorId) {
-        long batchId = getTopic(topicId).getBatchId();
+        TopicCapacity topic = getTopic(topicId);
+        long batchId = topic.getBatchId();
+        if (getPlaces(batchId, topicId, majorId).getMajorPlaces() == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        // Checked twice: an invalid value is reported before a closed batch, but only the lock keeps the capacity
+        requireWithinCapacity(override, topic.getCapacity());
         batchGuard.lockShared(batchId);
-        TopicCapacity topic = lockValidTopic(topicId);
+        topic = lockValidTopic(topicId);
         MajorQuota quota = quotaMapper.selectMajorQuotasForUpdate(topicId).stream()
-                .filter(row -> row.getMajorId() == majorId).findFirst()
-                .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND));
+                .filter(row -> row.getMajorId() == majorId).findFirst().orElseThrow();
         if (Objects.equals(override, quota.getOverrideQuota())) {
             return;
         }
-        if (override != null && override > topic.getCapacity()) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED,
-                    "专业配额不能高于题目容量（" + topic.getCapacity() + "）");
-        }
+        requireWithinCapacity(override, topic.getCapacity());
         Map<String, Integer> before = quota.state();
         quota.setOverrideQuota(override);
         quota.setOverrideBy(override == null ? null : actorId);
@@ -183,6 +185,12 @@ public class QuotaService {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }
         return topic;
+    }
+
+    private static void requireWithinCapacity(Integer override, int capacity) {
+        if (override != null && override > capacity) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "专业配额不能高于题目容量（" + capacity + "）");
+        }
     }
 
     private static void requireNotBelowOccupied(String name, int value, int occupied) {

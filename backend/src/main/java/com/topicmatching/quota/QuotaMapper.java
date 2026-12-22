@@ -9,6 +9,8 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 interface QuotaMapper {
 
+    TeacherQuota selectTeacherQuota(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
+
     TeacherQuota selectTeacherQuotaForUpdate(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
 
     TopicCapacity selectTopic(long topicId);

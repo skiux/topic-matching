@@ -19,7 +19,7 @@ import com.topicmatching.support.TestData;
 
 /**
  * A batch in its second round: every state occurs and everything reconciles. Each case then breaks the
- * data with one statement. Students, topics and teachers are found by their number or title.
+ * data with one or two statements. Students, topics and teachers are found by their number or title.
  */
 @SpringBootTest
 @Transactional
@@ -97,35 +97,43 @@ class ReconciliationServiceTests {
     @ParameterizedTest(name = "{0}：{1}")
     @DisplayName("每项核对都能报出对应的违例")
     @CsvSource(delimiter = '|', textBlock = """
-            C1     | UPDATE batch_student SET match_status = 'UNMATCHED' WHERE student_id = {confirmed}
-            C1     | UPDATE batch_student SET match_status = 'MATCHED' WHERE student_id = {waiting}
-            C2     | UPDATE application SET status = 'CONFIRMED' WHERE status = 'ADMITTED'
-            C2     | UPDATE admission SET status = 'EFFECTIVE' WHERE status = 'PENDING'
-            C3     | UPDATE selection_round SET stage = 'FILLING' WHERE round_no = 2
-            C5     | UPDATE batch_student SET match_status = 'MANUAL' WHERE student_id = {waiting}
-            C5     | UPDATE selection_round SET status = 'CLOSED', stage = 'SKIPPED' WHERE round_no = 3
-            C6     | UPDATE teacher_quota SET occupied = 0 WHERE capacity = 1
-            C6     | UPDATE topic SET occupied = 2 WHERE title = 'A'
-            C6     | UPDATE topic_major_quota SET occupied = 0 WHERE topic_id = {A}
-            C6     | DELETE FROM topic_major_quota WHERE topic_id = {A}
-            C7     | UPDATE round_topic_limit SET active_count = 0 WHERE topic_id = {C}
-            C7     | DELETE FROM round_topic_limit WHERE topic_id = {C}
-            C8     | UPDATE selection_round SET preference_limit = 1 WHERE round_no = 2
-            C9     | UPDATE selection_round SET stage = 'CONFIRMING' WHERE round_no = 2
-            C3 C9  | UPDATE selection_round SET status = 'CLOSED', stage = 'CLOSED' WHERE round_no = 2
-            C11    | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'A'
-            C11    | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'C'
-            C12    | UPDATE batch_student SET match_status = 'EXCLUDED' WHERE student_id = {waiting}
-            C1 C12 | UPDATE batch_student SET match_status = 'EXCLUDED' WHERE student_id = {confirmed}
-            C13    | UPDATE application SET reason_code = NULL WHERE status = 'RETURNED'
-            C13    | UPDATE application SET reason_code = 'TEACHER' WHERE status = 'CANCELLED'
-            C14    | UPDATE teacher_quota SET capacity = 2 WHERE capacity = 3
-            C14    | UPDATE topic SET review_status = 'PENDING_REVIEW' WHERE title = 'W'
+            C1          | UPDATE batch_student SET match_status = 'UNMATCHED' WHERE student_id = {confirmed}
+            C1          | UPDATE batch_student SET match_status = 'MATCHED' WHERE student_id = {waiting}
+            C1          | DELETE FROM batch_student WHERE student_id = {confirmed}
+            C2          | UPDATE application SET status = 'CONFIRMED' WHERE status = 'ADMITTED'
+            C2          | UPDATE admission SET status = 'EFFECTIVE' WHERE status = 'PENDING'
+            C3          | UPDATE selection_round SET stage = 'FILLING' WHERE round_no = 2
+            C3          | UPDATE selection_round SET round_type = 'ALLOCATION' WHERE round_no = 2
+            C5          | UPDATE batch_student SET match_status = 'MANUAL' WHERE student_id = {waiting}
+            C5 C5       | UPDATE selection_round SET status = 'CLOSED', stage = 'SKIPPED' WHERE round_no = 3
+            C5 C5       | UPDATE batch_student SET match_status = 'ALLOCATING' WHERE student_id = {waiting}; \
+                          UPDATE selection_round SET status = 'CLOSED', stage = 'COMMITTED' WHERE round_no = 3
+            C6          | UPDATE teacher_quota SET occupied = 0 WHERE capacity = 1
+            C6          | UPDATE topic SET occupied = 2 WHERE title = 'A'
+            C6          | UPDATE topic_major_quota SET occupied = 0 WHERE topic_id = {A}
+            C6          | DELETE FROM topic_major_quota WHERE topic_id = {A}
+            C7          | UPDATE round_topic_limit SET active_count = 0 WHERE topic_id = {C}
+            C7          | DELETE FROM round_topic_limit WHERE topic_id = {C}
+            C8          | UPDATE selection_round SET preference_limit = 1 WHERE round_no = 2
+            C8          | UPDATE application SET student_id = {admitted} WHERE topic_id = {C}; \
+                          UPDATE selection_round SET preference_limit = 1 WHERE round_no = 2
+            C9 C9 C9    | UPDATE selection_round SET stage = 'CONFIRMING' WHERE round_no = 2
+            C3 C9 C9 C9 C9 | UPDATE selection_round SET status = 'CLOSED', stage = 'CLOSED' WHERE round_no = 2
+            C11 C11     | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'A'
+            C11         | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'C'
+            C12         | UPDATE batch_student SET match_status = 'EXCLUDED' WHERE student_id = {waiting}
+            C1 C12      | UPDATE batch_student SET match_status = 'EXCLUDED' WHERE student_id = {confirmed}
+            C13         | UPDATE application SET reason_code = NULL WHERE status = 'RETURNED'
+            C13 C13 C13 | UPDATE application SET reason_code = 'TEACHER' WHERE status = 'CANCELLED'
+            C14         | UPDATE teacher_quota SET capacity = 2 WHERE capacity = 3
+            C14         | UPDATE topic SET review_status = 'PENDING_REVIEW' WHERE title = 'W'
             """)
     void reportsEachViolation(String checks, String statement) {
-        assertThat(jdbcTemplate.update(withIds(statement))).isPositive();
+        for (String part : statement.split(";")) {
+            assertThat(jdbcTemplate.update(withIds(part))).isPositive();
+        }
 
-        assertThat(reconciliationService.listViolations(batchId).stream().map(Violation::check).distinct()
+        assertThat(reconciliationService.listViolations(batchId).stream().map(Violation::check)
                 .collect(Collectors.joining(" "))).isEqualTo(checks);
     }
 

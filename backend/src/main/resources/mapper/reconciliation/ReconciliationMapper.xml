@@ -4,14 +4,17 @@
      checked here, the CHECK constraints of the tables guarantee it. -->
 <mapper namespace="com.topicmatching.reconciliation.ReconciliationMapper">
 
+    <!-- An admission of somebody who is not on the list of participants shows as well -->
     <select id="selectC1" resultType="map">
-        SELECT bs.student_id, COUNT(ad.id) AS active_admissions
-        FROM batch_student bs
-        LEFT JOIN admission ad
-               ON ad.batch_id = bs.batch_id AND ad.student_id = bs.student_id AND ad.active_flag = 1
-        WHERE bs.batch_id = #{batchId}
-        GROUP BY bs.student_id, bs.match_status
-        HAVING COUNT(ad.id) != (bs.match_status = 'MATCHED')
+        SELECT student_id, SUM(matched) AS matched, SUM(admissions) AS active_admissions
+        FROM (
+            SELECT student_id, match_status = 'MATCHED' AS matched, 0 AS admissions
+            FROM batch_student WHERE batch_id = #{batchId}
+            UNION ALL
+            SELECT student_id, 0, 1 FROM admission WHERE batch_id = #{batchId} AND active_flag = 1
+        ) students
+        GROUP BY student_id
+        HAVING SUM(matched) != SUM(admissions)
     </select>
 
     <select id="selectC2" resultType="map">

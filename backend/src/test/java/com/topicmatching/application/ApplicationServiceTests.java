@@ -231,6 +231,21 @@ class ApplicationServiceTests {
     }
 
     @Test
+    @DisplayName("撤回和保存顺序的校验次序：重放先于阶段，阶段先于学生状态和志愿状态")
+    void checksTheStageBetweenRepetitionAndStatus() {
+        long withdrawn = applicationService.save(user, roundId, topic(), null).getId();
+        applicationService.withdraw(user, withdrawn);
+        long admitted = testData.application(roundId, studentId, topic(), 1, "ADMITTED", null);
+        jdbcTemplate.update("UPDATE batch_student SET match_status = 'MATCHED'");
+        testData.stage(roundId, "PROCESSING_1");
+
+        assertThat(applicationService.withdraw(user, withdrawn).getStatus()).isEqualTo(ApplicationStatus.WITHDRAWN);
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> applicationService.withdraw(user, admitted));
+        assertRejected(ErrorCode.STAGE_CLOSED,
+                () -> applicationService.updateOrder(user, roundId, List.of(admitted)));
+    }
+
+    @Test
     @DisplayName("只能操作本人的志愿：他人的 ACCESS_DENIED，不存在的 NOT_FOUND，教师账号 ACCESS_DENIED")
     void studentsChangeOnlyTheirOwnApplications() {
         long applicationId = applicationService.save(user, roundId, topic(), null).getId();
@@ -240,8 +255,11 @@ class ApplicationServiceTests {
 
         assertRejected(ErrorCode.ACCESS_DENIED, () -> applicationService.withdraw(otherUser, applicationId));
         assertRejected(ErrorCode.NOT_FOUND, () -> applicationService.withdraw(user, 0));
-        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+        assertRejected(ErrorCode.ACCESS_DENIED,
                 () -> applicationService.updateOrder(otherUser, roundId, List.of(applicationId)));
+        assertRejected(ErrorCode.NOT_FOUND, () -> applicationService.updateOrder(user, roundId, List.of(0L)));
+        long outsider = testData.studentUser(testData.student("S003", majorId));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> applicationService.updateOrder(outsider, roundId, List.of()));
         assertRejected(ErrorCode.ACCESS_DENIED,
                 () -> applicationService.save(testData.admin("root-admin"), roundId, topic(), null));
     }

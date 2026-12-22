@@ -1,5 +1,7 @@
 package com.topicmatching.person;
 
+import java.util.Optional;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,10 +30,9 @@ public class PersonService {
         return present(personMapper.selectTeacherId(userId));
     }
 
-    /** For a request of the student, who may only take part in batches with the student on the list. */
     @Transactional(readOnly = true)
-    public Participant getParticipant(long batchId, long studentId) {
-        return present(personMapper.selectParticipant(batchId, studentId));
+    public Optional<Participant> getParticipant(long batchId, long studentId) {
+        return Optional.ofNullable(personMapper.selectParticipant(batchId, studentId));
     }
 
     /**
@@ -54,11 +55,10 @@ public class PersonService {
         personMapper.updateMatchStatus(participant);
     }
 
-    /** The user asks for something that belongs to others if the user is not the person or not on the list. */
-    private static <T> T present(T value) {
-        if (value == null) {
+    private static long present(Long personId) {
+        if (personId == null) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
-        return value;
+        return personId;
     }
 }
