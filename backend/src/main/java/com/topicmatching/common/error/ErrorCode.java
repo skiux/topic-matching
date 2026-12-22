@@ -12,6 +12,7 @@ public enum ErrorCode {
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "没有权限执行此操作"),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "请求参数不合法"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
+    STAGE_CLOSED(HttpStatus.CONFLICT, "当前阶段不允许此操作"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 
     private final HttpStatus status;

@@ -24,6 +24,7 @@ public class BatchService {
     public Batch save(String name) {
         Batch batch = new Batch();
         batch.setName(name);
+        batch.setStatus(BatchStatus.DRAFT);
         batch.setCreatedAt(clock.instant());
         batchMapper.insert(batch);
         return batch;

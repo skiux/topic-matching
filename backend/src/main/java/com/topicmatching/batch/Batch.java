@@ -12,5 +12,6 @@ public class Batch {
 
     private Long id;
     private String name;
+    private BatchStatus status;
     private Instant createdAt;
 }
