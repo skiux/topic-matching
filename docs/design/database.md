@@ -80,7 +80,7 @@
 
 | 编号 | 查询（返回违规的行） | 对应 |
 | --- | --- | --- |
-| C1 | 学生的 PENDING、EFFECTIVE 录取数与 match_status 不符：为 MATCHED 而录取数不为 1，或不是 MATCHED 而录取数不为 0 | I1；§10.3 第 1、6 项 |
+| C1 | 学生的 PENDING、EFFECTIVE 录取数与 match_status 不符：为 MATCHED 而录取数不为 1，或不是 MATCHED（含不在参与名单中）而录取数不为 0 | I1；§10.3 第 1、6 项 |
 | C2 | ADMITTED 的志愿没有关联的 PENDING 录取，或 PENDING 的录取关联的志愿不是 ADMITTED | I2 |
 | C3 | PENDING 的录取所在轮次不是进行中的双选轮，或该轮阶段不在 PROCESSING_1 至 CONFIRMING 之间 | I3 |
 | C4 | ALLOCATING 的学生所在批次的调剂轮不处于 FROZEN，或该生不在该轮 PLANNED 运行记录的明细中 | I4（只查 ALLOCATING 一侧，见下文）；§10.3 第 8 项 |

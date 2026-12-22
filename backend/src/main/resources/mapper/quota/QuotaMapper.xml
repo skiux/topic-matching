@@ -2,10 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.quota.QuotaMapper">
 
-    <select id="selectTeacherQuotaForUpdate" resultType="com.topicmatching.quota.TeacherQuota">
+    <sql id="teacherQuota">
         SELECT capacity, occupied
         FROM teacher_quota
         WHERE batch_id = #{batchId} AND teacher_id = #{teacherId}
+    </sql>
+
+    <select id="selectTeacherQuota" resultType="com.topicmatching.quota.TeacherQuota">
+        <include refid="teacherQuota"/>
+    </select>
+
+    <select id="selectTeacherQuotaForUpdate" resultType="com.topicmatching.quota.TeacherQuota">
+        <include refid="teacherQuota"/>
         FOR UPDATE
     </select>
 

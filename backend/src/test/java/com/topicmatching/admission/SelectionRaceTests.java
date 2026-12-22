@@ -180,6 +180,42 @@ class SelectionRaceTests extends SelectionScenario {
         assertThat(results(outcomes)).containsExactlyInAnyOrder("ok", "QUOTA_SUM_EXCEEDED");
     }
 
+    @ConcurrentTest
+    @DisplayName("提交在等待选报计数时题目容量调增：按提交时的余量判断，提交成功")
+    void theCapacityGrowsWhileASubmissionWaits() throws Exception {
+        long topicId = topic();
+        testData.stage(roundId, "FILLING");
+        jdbcTemplate.update("UPDATE teacher_quota SET occupied = 1");
+        jdbcTemplate.update("UPDATE topic SET occupied = 1");
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = 1");
+
+        List<Outcome<Object>> outcomes = Race.run(List.of(
+                () -> {
+                    Thread.sleep(50);
+                    return applicationService.save(student, roundId, topicId, null);
+                },
+                () -> transaction.execute(status -> {
+                    jdbcTemplate.update("UPDATE round_topic_limit SET active_count = active_count");
+                    sleep(150);
+                    jdbcTemplate.update("UPDATE topic SET capacity = 2");
+                    jdbcTemplate.update("UPDATE topic_major_quota SET calculated_quota = 2");
+                    return null;
+                })));
+        jdbcTemplate.update("UPDATE teacher_quota SET occupied = 0");
+        jdbcTemplate.update("UPDATE topic SET occupied = 0");
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = 0");
+
+        assertThat(results(outcomes)).containsExactly("ok", "ok");
+    }
+
+    private static void sleep(long millis) {
+        try {
+            Thread.sleep(millis);
+        } catch (InterruptedException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Lets either request be the first one; otherwise it is always the one with fewer queries before its lock. */
     private static void pauseBriefly() throws InterruptedException {
         Thread.sleep(ThreadLocalRandom.current().nextInt(4));

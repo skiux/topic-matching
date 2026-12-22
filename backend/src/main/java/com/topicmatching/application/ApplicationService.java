@@ -57,7 +57,7 @@ public class ApplicationService {
     public Application save(long userId, long roundId, long topicId, String applyReason) {
         long studentId = personService.getStudentId(userId);
         long batchId = roundService.get(roundId).getBatchId();
-        getVisibleTopic(batchId, topicId, personService.getParticipant(batchId, studentId));
+        getVisibleTopic(batchId, topicId, getParticipation(batchId, studentId));
 
         batchGuard.lockShared(batchId);
         Round round = getFillingRound(roundId);
@@ -68,7 +68,8 @@ public class ApplicationService {
         TopicPlaces topic = getVisibleTopic(batchId, topicId, student);
         requireMayApply(topic, topicId, all, round);
         applicationLimitService.occupy(roundId, topicId);
-        requirePlaces(topic);
+        // Read again, because the capacity can have changed while the counter was locked by somebody else
+        requirePlaces(getVisibleTopic(batchId, topicId, student));
 
         Application application = withdrawn == null ? new Application() : withdrawn;
         application.setRoundId(roundId);
@@ -94,10 +95,7 @@ public class ApplicationService {
     @WriteTransaction
     public Application withdraw(long userId, long applicationId) {
         long studentId = personService.getStudentId(userId);
-        Application application = get(applicationId);
-        if (application.getStudentId() != studentId) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED);
-        }
+        Application application = getOwn(studentId, applicationId);
         long roundId = application.getRoundId();
         long batchId = roundService.get(roundId).getBatchId();
 
@@ -129,7 +127,8 @@ public class ApplicationService {
     public List<Application> updateOrder(long userId, long roundId, List<Long> applicationIds) {
         long studentId = personService.getStudentId(userId);
         long batchId = roundService.get(roundId).getBatchId();
-        personService.getParticipant(batchId, studentId);
+        getParticipation(batchId, studentId);
+        applicationIds.forEach(applicationId -> getOwn(studentId, applicationId));
         Set<Long> ids = new HashSet<>(applicationIds);
         if (ids.size() != applicationIds.size()) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "同一条志愿出现了多次");
@@ -242,6 +241,19 @@ public class ApplicationService {
         Application application = getAdmitted(applicationId);
         applicationLimitService.release(application.getRoundId(), application.getTopicId());
         changeStatus(application, ApplicationStatus.CANCELLED, reason);
+    }
+
+    private Application getOwn(long studentId, long applicationId) {
+        Application application = get(applicationId);
+        if (application.getStudentId() != studentId) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        return application;
+    }
+
+    private Participant getParticipation(long batchId, long studentId) {
+        return personService.getParticipant(batchId, studentId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.ACCESS_DENIED, "不在本批次的参与名单中"));
     }
 
     private Application getAdmitted(long applicationId) {

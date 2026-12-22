@@ -147,6 +147,33 @@ class AdmissionServiceTests {
     }
 
     @Test
+    @DisplayName("BR-09 多层都已满：按题目、专业、教师的顺序报告")
+    void reportsTheFullLevelInTheDocumentedOrder() {
+        long applicationId = apply(computingStudents.get(0), topic(2));
+        testData.stage(roundId, "PROCESSING_1");
+        jdbcTemplate.update("UPDATE teacher_quota SET occupied = capacity");
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota");
+        assertRejected(ErrorCode.MAJOR_QUOTA_EXHAUSTED, () -> admissionService.admit(teacher, applicationId));
+
+        jdbcTemplate.update("UPDATE topic SET occupied = capacity");
+        assertRejected(ErrorCode.TOPIC_QUOTA_EXHAUSTED, () -> admissionService.admit(teacher, applicationId));
+    }
+
+    @Test
+    @DisplayName("BR-14 流水记录批次、轮次、学生和题目，可以据此查询")
+    void theLogNamesTheStudentAndTheTopic() {
+        long student = computingStudents.get(0);
+        long topicId = topic(2);
+        admit(apply(student, topicId));
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT CONCAT_WS(' ', action, batch_id, round_id, student_id, topic_id) FROM operation_log ORDER BY id
+                """, String.class)).containsExactly(
+                        String.join(" ", "SUBMIT_APPLICATION", "" + batchId, "" + roundId, "" + student, "" + topicId),
+                        String.join(" ", "ADMIT", "" + batchId, "" + roundId, "" + student, "" + topicId));
+    }
+
+    @Test
     @DisplayName("AC-34 ① 网络专业的学生可以被录取到容量为 1、2、3 的题目中的任一道")
     void aSmallMajorHasAPlaceInEveryTopic() {
         List<Long> topics = List.of(topic(1), topic(2), topic(3));
