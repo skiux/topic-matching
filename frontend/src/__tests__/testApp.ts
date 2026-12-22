@@ -1,0 +1,97 @@
+import { DOMWrapper, flushPromises } from '@vue/test-utils'
+import { vi } from 'vitest'
+// Takes long to load; imported here so that it does not count towards the time limit of a test
+import 'element-plus'
+
+interface FakeRequest {
+  method: string
+  url: string
+  headers: Record<string, string>
+  body: string | null
+}
+
+export interface FakeResponse {
+  status: number
+  body?: unknown
+}
+
+/** Returning undefined stands for a network error */
+type Handler = (
+  request: FakeRequest,
+) => FakeResponse | undefined | Promise<FakeResponse | undefined>
+
+export function problem(status: number, code: string): FakeResponse {
+  return { status, body: { status, code, traceId: 'trace-1', errors: [] } }
+}
+
+export function csrfCookie() {
+  return /XSRF-TOKEN=([^;]*)/.exec(document.cookie)?.[1]
+}
+
+export function deleteCsrfCookie() {
+  document.cookie = 'XSRF-TOKEN=; max-age=0'
+}
+
+/**
+ * Stands in for the server by replacing XMLHttpRequest, so that the tests include axios. Like the
+ * server, it sets the CSRF cookie if there is none and rejects a POST without the matching header.
+ *
+ * @param handlers by method and path, for example 'GET /api/auth/me'
+ * @returns the requests received so far
+ */
+export function fakeServer(handlers: Record<string, Handler>) {
+  const requests: FakeRequest[] = []
+
+  class FakeXMLHttpRequest {
+    onloadend?: () => void
+    onerror?: () => void
+    status = 0
+    responseText = ''
+    private request: FakeRequest = { method: '', url: '', headers: {}, body: null }
+
+    open(method: string, url: string) {
+      Object.assign(this.request, { method, url })
+    }
+
+    setRequestHeader(name: string, value: string) {
+      this.request.headers[name] = value
+    }
+
+    getAllResponseHeaders() {
+      return ''
+    }
+
+    async send(body: string | null) {
+      const { method, url, headers } = this.request
+      this.request.body = body
+      requests.push(this.request)
+
+      const handler = handlers[`${method} ${url}`]
+      if (!handler) throw new Error(`Unexpected request: ${method} ${url}`)
+      // A redirect loop would otherwise block the test run for ever
+      if (requests.length > 20) throw new Error('Too many requests')
+      const token = csrfCookie()
+      const forbidden = method === 'POST' && (!token || headers['X-XSRF-TOKEN'] !== token)
+      const response = forbidden ? problem(403, 'ACCESS_DENIED') : await handler(this.request)
+
+      if (!response) return this.onerror?.()
+      if (!token) document.cookie = `XSRF-TOKEN=token-${requests.length}`
+      this.status = response.status
+      this.responseText = response.body === undefined ? '' : JSON.stringify(response.body)
+      this.onloadend?.()
+    }
+  }
+
+  vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
+  return requests
+}
+
+/** Loads the whole application anew, as if the address had been entered in the browser */
+export async function openApp(path: string) {
+  vi.resetModules()
+  window.history.replaceState(null, '', path)
+  document.body.innerHTML = '<div id="app"></div>'
+  await import('@/main')
+  await flushPromises()
+  return new DOMWrapper(document.body)
+}

@@ -1,11 +1,58 @@
-import { describe, it, expect } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
+import { csrfCookie, deleteCsrfCookie, fakeServer, openApp, problem } from './testApp'
 
-import { mount } from '@vue/test-utils'
-import App from '../App.vue'
+const admin = () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } })
 
-describe('App', () => {
-  it('renders the application title', () => {
-    const wrapper = mount(App, { global: { stubs: ['RouterView'] } })
-    expect(wrapper.text()).toContain('选题双选与调剂系统')
+describe('页头', () => {
+  beforeEach(deleteCsrfCookie)
+
+  it('未登录时只显示系统名称', async () => {
+    fakeServer({ 'GET /api/auth/me': () => problem(401, 'UNAUTHENTICATED') })
+
+    const page = await openApp('/login')
+
+    expect(page.get('header').text()).toBe('选题双选与调剂系统')
+  })
+
+  it('退出后转到登录页，并请求 /me 以取得新的 CSRF 令牌', async () => {
+    let loggedOut = false
+    const requests = fakeServer({
+      'GET /api/auth/me': () => (loggedOut ? problem(401, 'UNAUTHENTICATED') : admin()),
+      'POST /api/auth/logout': () => {
+        loggedOut = true
+        deleteCsrfCookie()
+        return { status: 204 }
+      },
+    })
+    const page = await openApp('/')
+    expect(page.get('header').text()).toContain('admin（管理员）')
+
+    await page.get('header button').trigger('click')
+    await flushPromises()
+
+    expect(requests.map(({ url }) => url)).toEqual([
+      '/api/auth/me',
+      '/api/auth/logout',
+      '/api/auth/me',
+    ])
+    expect(csrfCookie()).toBeDefined()
+    expect(location.pathname).toBe('/login')
+    expect(page.get('header').text()).toBe('选题双选与调剂系统')
+  })
+
+  it('退出失败时提示原因，仍是登录状态', async () => {
+    fakeServer({
+      'GET /api/auth/me': admin,
+      'POST /api/auth/logout': () => problem(500, 'INTERNAL_ERROR'),
+    })
+    const page = await openApp('/')
+
+    await page.get('header button').trigger('click')
+    await flushPromises()
+
+    expect(page.text()).toContain('操作失败，请稍后重试（追踪号：trace-1）')
+    expect(location.pathname).toBe('/')
+    expect(page.get('header').text()).toContain('admin（管理员）')
   })
 })
