@@ -46,7 +46,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler
     ResponseEntity<Object> handleBusinessException(BusinessException ex, WebRequest request) {
-        return respond(ex, ex.getCode(), ex.getMessage(), List.of(), new HttpHeaders(), request);
+        return respond(ex, ex.getCode(), ex.getMessage(), ex.getErrors(), new HttpHeaders(), request);
     }
 
     /** Leaves security exceptions to the Spring Security filter chain, which knows whether the user is logged in. */

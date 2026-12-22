@@ -8,5 +8,6 @@ public enum EntityType {
     MAJOR_QUOTA,
     ROUND,
     APPLICATION,
-    ADMISSION
+    ADMISSION,
+    ACCOUNT
 }

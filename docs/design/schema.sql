@@ -182,6 +182,7 @@ CREATE TABLE `sys_user` (
   `password_hash` varchar(255) NOT NULL,
   `role` varchar(20) NOT NULL,
   `enabled` tinyint(1) NOT NULL,
+  `disabled_by` bigint DEFAULT NULL,
   `created_at` datetime(3) NOT NULL,
   `updated_at` datetime(3) NOT NULL,
   PRIMARY KEY (`id`),

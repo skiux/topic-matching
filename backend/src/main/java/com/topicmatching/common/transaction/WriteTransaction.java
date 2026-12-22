@@ -17,7 +17,7 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
  * a lock wait timeout (ADR 0004). For public service methods that a controller calls. Services that take
  * part in the transaction of another service use {@code @Transactional(propagation = MANDATORY)}.
  *
- * <p>The first statement of the method locks the batch, see {@code BatchGuard}.
+ * <p>If the method changes data of a batch, its first statement locks the batch, see {@code BatchGuard}.
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)

@@ -25,7 +25,7 @@
 
 | 表 | 关键字段（示意） | 说明 |
 | --- | --- | --- |
-| `sys_user` | id, username, password_hash, role, enabled | 每个账号一个角色；只停用不删除（决策 0014） |
+| `sys_user` | id, username, password_hash, role, enabled, disabled_by | 每个账号一个角色；只停用不删除（决策 0014）；disabled_by 为停用它的管理员，用来判断重复请求是否由同一操作者发出（需求规格 §9.3） |
 | `major` | id, name | 专业 |
 | `student` | id, user_id, student_no, name, major_id, class_name, profile | profile 为个人简介和技能 |
 | `teacher` | id, user_id, teacher_no, name, title, research_area, contact | 职称、研究方向、联系方式（决策 0014） |

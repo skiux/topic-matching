@@ -33,9 +33,10 @@
 | 方法 | 路径 | 用途 | 对应 |
 | --- | --- | --- | --- |
 | POST | `/admin/imports/students`、`/admin/imports/teachers` | 导入人员（整份校验） | FR-15 |
-| POST | `/admin/users` | 创建管理员账号（学生和教师的账号随导入建立） | FR-15 |
-| POST | `/admin/users/{id}/reset-password` | 重置密码 | FR-15 |
-| POST | `/admin/users/{id}/disable` | 停用账号 | FR-15 |
+| GET | `/admin/users` | 查询账号；可按角色 `role` 和部分用户名 `username` 筛选，按用户名排序 | FR-15 |
+| POST | `/admin/users` | 创建管理员账号（学生和教师的账号随导入建立），返回账号和初始密码 | FR-15 |
+| POST | `/admin/users/{id}/reset-password` | 重置密码，返回账号和新密码；该账号的会话全部失效 | FR-15 |
+| POST | `/admin/users/{id}/disable` | 停用账号，该账号的会话全部失效；不能停用自己（403 ACCESS_DENIED） | FR-15 |
 | POST | `/admin/students/{id}/correct-major` | 更正人员的专业（须填原因），不改变参与名单中的专业快照 | FR-15 |
 | POST | `/admin/batches/{id}/participants/import` | 导入参与名单 | FR-15 |
 | POST | `/admin/batches/{id}/participants` | 补充参与学生（须填原因） | FR-15 |
@@ -97,7 +98,9 @@
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
 
-## 3. 错误与时间格式
+创建账号和重置密码的响应为 `{"user": {...}, "password": "..."}`。密码由系统随机生成，只在这个响应中出现一次；每次重置都生成新密码，不作为重复请求处理。
+
+## 3. 错误、时间与分页格式
 
 错误体、错误码和 HTTP 状态见需求规格 §9；时间格式见 ADR 0003。
 

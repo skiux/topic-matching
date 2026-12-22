@@ -7,11 +7,13 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.InternalAuthenticationServiceException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.session.SessionInformationExpiredEvent;
 import org.springframework.stereotype.Component;
 
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ProblemDetailWriter;
 import com.topicmatching.common.error.ProblemDetails;
+import com.topicmatching.user.UserService;
 
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -25,14 +27,24 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 class SecurityResponses {
 
+    private static final String WRONG_CREDENTIALS = "用户名或密码错误";
+    private static final String NOT_LOGGED_IN = "未登录或登录已失效";
+
+    private final UserService userService;
     private final JsonMapper jsonMapper;
     private final ProblemDetailWriter problemDetailWriter;
 
     void loginSucceeded(HttpServletRequest request, HttpServletResponse response, Authentication authentication)
             throws IOException {
+        CurrentUser user = (CurrentUser) authentication.getPrincipal();
+        // Reset or disabled after the password was checked: SessionService may have been too early for this session
+        if (!userService.get(user.getId()).getUpdatedAt().equals(user.getUpdatedAt())) {
+            request.getSession().invalidate();
+            reject(request, response, ErrorCode.UNAUTHENTICATED, WRONG_CREDENTIALS);
+            return;
+        }
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        jsonMapper.writeValue(response.getOutputStream(),
-                CurrentUserResponse.of((CurrentUser) authentication.getPrincipal()));
+        jsonMapper.writeValue(response.getOutputStream(), CurrentUserResponse.of(user));
     }
 
     /** The same answer for an unknown user name, a wrong password and a disabled account (AC-83). */
@@ -42,13 +54,18 @@ class SecurityResponses {
             // The account could not be read, for example because the database is down; the filter has logged the cause
             reject(request, response, ErrorCode.INTERNAL_ERROR, ErrorCode.INTERNAL_ERROR.title());
         } else {
-            reject(request, response, ErrorCode.UNAUTHENTICATED, "用户名或密码错误");
+            reject(request, response, ErrorCode.UNAUTHENTICATED, WRONG_CREDENTIALS);
         }
     }
 
     void notLoggedIn(HttpServletRequest request, HttpServletResponse response, AuthenticationException ex)
             throws IOException {
-        reject(request, response, ErrorCode.UNAUTHENTICATED, "未登录或登录已失效");
+        reject(request, response, ErrorCode.UNAUTHENTICATED, NOT_LOGGED_IN);
+    }
+
+    /** The first request of a session after {@link SessionService} has ended it. */
+    void sessionEnded(SessionInformationExpiredEvent event) throws IOException {
+        reject(event.getRequest(), event.getResponse(), ErrorCode.UNAUTHENTICATED, NOT_LOGGED_IN);
     }
 
     void accessDenied(HttpServletRequest request, HttpServletResponse response, AccessDeniedException ex)

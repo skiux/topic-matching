@@ -45,6 +45,12 @@ public class BrowserClient {
         return postForm("/api/auth/logout", "", csrfToken());
     }
 
+    /** Sends a JSON body with the CSRF token. */
+    public HttpResponse<String> post(String path, String json) {
+        return send(request(path, "Content-Type", "application/json", CSRF_HEADER, csrfToken())
+                .POST(BodyPublishers.ofString(json)));
+    }
+
     public HttpResponse<String> postForm(String path, String form, String csrfToken) {
         return sendForm("POST", path, form, csrfToken);
     }
