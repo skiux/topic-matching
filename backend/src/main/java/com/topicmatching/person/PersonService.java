@@ -9,7 +9,7 @@ import com.topicmatching.common.error.ErrorCode;
 
 import lombok.RequiredArgsConstructor;
 
-/** Students and their participation in batches. */
+/** Students, teachers and the participants of the batches. */
 @Service
 @RequiredArgsConstructor
 public class PersonService {
@@ -19,11 +19,13 @@ public class PersonService {
     /** The student behind an account. */
     @Transactional(readOnly = true)
     public long getStudentId(long userId) {
-        Long studentId = personMapper.selectStudentId(userId);
-        if (studentId == null) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED);
-        }
-        return studentId;
+        return present(personMapper.selectStudentId(userId));
+    }
+
+    /** The teacher behind an account. */
+    @Transactional(readOnly = true)
+    public long getTeacherId(long userId) {
+        return present(personMapper.selectTeacherId(userId));
     }
 
     @Transactional(readOnly = true)
@@ -40,10 +42,18 @@ public class PersonService {
         return present(personMapper.selectParticipantForUpdate(batchId, studentId));
     }
 
-    private static Participant present(Participant participant) {
-        if (participant == null) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED, "不在本批次的参与名单中");
+    /** Call it with a locked participant only. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void updateMatchStatus(Participant participant, MatchStatus matchStatus) {
+        participant.setMatchStatus(matchStatus);
+        personMapper.updateMatchStatus(participant);
+    }
+
+    /** An account without the person, or a student who is not on the list, asks for something of others. */
+    private static <T> T present(T value) {
+        if (value == null) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
-        return participant;
+        return value;
     }
 }

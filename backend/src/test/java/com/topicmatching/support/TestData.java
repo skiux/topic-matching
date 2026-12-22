@@ -1,7 +1,11 @@
 package com.topicmatching.support;
 
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
@@ -77,6 +81,11 @@ public class TestData {
         return jdbcClient.sql("SELECT user_id FROM student WHERE id = ?").param(studentId).query(Long.class).single();
     }
 
+    /** The account of a teacher. */
+    public long teacherUser(long teacherId) {
+        return jdbcClient.sql("SELECT user_id FROM teacher WHERE id = ?").param(teacherId).query(Long.class).single();
+    }
+
     /** Adds the student to the batch with the student's present major. */
     public void participant(long batchId, long studentId) {
         jdbcClient.sql("""
@@ -134,6 +143,14 @@ public class TestData {
                 JOIN batch_student bs ON bs.batch_id = t.batch_id AND bs.student_id = ap.student_id
                 WHERE ap.id = ?
                 """, status, applicationId);
+    }
+
+    /** All rows that business writes can change, to compare them before and after a rejected request. */
+    public Map<String, List<Map<String, Object>>> businessRows() {
+        return Stream.of("batch_student", "teacher_quota", "topic", "topic_major_quota", "round_topic_limit",
+                        "application", "admission", "operation_log")
+                .collect(Collectors.toMap(Function.identity(),
+                        table -> jdbcClient.sql("SELECT * FROM " + table).query().listOfRows()));
     }
 
     /**

@@ -47,6 +47,11 @@ public class QuotaService {
         quotaMapper.insertApplicationLimits(topicId);
     }
 
+    @Transactional(readOnly = true)
+    public long getTeacherId(long topicId) {
+        return getTopic(topicId).getTeacherId();
+    }
+
     /** Read without locks: an admission checks the places again when it takes them. */
     @Transactional(readOnly = true)
     public TopicPlaces getPlaces(long batchId, long topicId, long majorId) {

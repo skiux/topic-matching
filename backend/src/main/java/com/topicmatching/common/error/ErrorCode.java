@@ -21,6 +21,7 @@ public enum ErrorCode {
     TOPIC_NOT_ELIGIBLE(HttpStatus.CONFLICT, "该题目不面向学生的专业"),
     TOPIC_QUOTA_EXHAUSTED(HttpStatus.CONFLICT, "该题目已录满"),
     MAJOR_QUOTA_EXHAUSTED(HttpStatus.CONFLICT, "学生的专业在该题目的配额已满"),
+    TEACHER_QUOTA_EXHAUSTED(HttpStatus.CONFLICT, "教师名额已满"),
     STUDENT_ALREADY_ADMITTED(HttpStatus.CONFLICT, "学生在本批次已有录取"),
     STUDENT_EXCLUDED_FROM_BATCH(HttpStatus.CONFLICT, "学生已退出本批次"),
     CAPACITY_BELOW_OCCUPIED(HttpStatus.CONFLICT, "名额低于已占用的数量"),
