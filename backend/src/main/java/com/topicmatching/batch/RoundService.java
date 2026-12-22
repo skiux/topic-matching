@@ -23,4 +23,10 @@ public class RoundService {
         }
         return round;
     }
+
+    /** Afterwards the administrator assigns the remaining students by hand. */
+    @Transactional(readOnly = true)
+    public boolean isAllocationClosed(long batchId) {
+        return roundMapper.selectAllocationClosed(batchId);
+    }
 }

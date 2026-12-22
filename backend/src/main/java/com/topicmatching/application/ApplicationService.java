@@ -230,6 +230,28 @@ public class ApplicationService {
         }
     }
 
+    /** The student confirms the admission that the application led to (APP-12). Part of that change, like {@link #admit}. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirm(long applicationId) {
+        changeStatus(getAdmitted(applicationId), ApplicationStatus.CONFIRMED, null);
+    }
+
+    /** The pending admission that the application led to has ended (APP-13 to APP-15). Part of that change. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelAdmitted(long applicationId, ApplicationReason reason) {
+        Application application = getAdmitted(applicationId);
+        applicationLimitService.release(application.getRoundId(), application.getTopicId());
+        changeStatus(application, ApplicationStatus.CANCELLED, reason);
+    }
+
+    private Application getAdmitted(long applicationId) {
+        Application application = get(applicationId);
+        if (application.getStatus() != ApplicationStatus.ADMITTED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        return application;
+    }
+
     private Round getFillingRound(long roundId) {
         Round round = roundService.get(roundId);
         if (!round.isFilling()) {

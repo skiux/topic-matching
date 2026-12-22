@@ -1,0 +1,185 @@
+package com.topicmatching.admission;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+
+import com.topicmatching.common.error.ErrorCode;
+
+class AdmissionDecisionTests extends SelectionScenario {
+
+    @Test
+    @DisplayName("AC-13 确认录取：录取 EFFECTIVE、申请 CONFIRMED，已占用不变，学生仍为 MATCHED；下一轮不能再报")
+    void confirmsAnAdmission() {
+        long topicId = topic();
+        Admission admission = admit(apply(topicId));
+
+        confirm(admission.getId());
+
+        assertThat(admissions()).containsExactly("EFFECTIVE");
+        assertThat(applications()).containsExactly("CONFIRMED");
+        assertThat(matchStatus()).isEqualTo("MATCHED");
+        assertThat(countersOf(topicId)).containsExactly(1, 1, 1, 1);
+        assertThat(testData.operationLogs()).last().isEqualTo("CONFIRM_ADMISSION ADMISSION " + admission.getId()
+                + " by S001 {\"status\": \"PENDING\", \"application\": \"ADMITTED\"}"
+                + " -> {\"status\": \"EFFECTIVE\", \"application\": \"CONFIRMED\"}");
+        reconciliation.verify();
+
+        long otherTopic = topic();
+        startNextRound();
+        assertRejected(ErrorCode.STUDENT_ALREADY_ADMITTED,
+                () -> applicationService.save(student, roundId, otherTopic, null));
+    }
+
+    @Test
+    @DisplayName("AC-62 拒绝录取：录取和申请取消，释放三层名额，学生 UNMATCHED；该题以后不能再报，其他题可以")
+    void declinesAnAdmission() {
+        long topicId = topic();
+        Admission admission = admit(apply(topicId));
+        testData.stage(roundId, "CONFIRMING");
+
+        admissionService.decline(student, admission.getId());
+
+        assertThat(admissions()).containsExactly("CANCELLED");
+        assertThat(applications()).containsExactly("CANCELLED STUDENT_DECLINED");
+        assertThat(matchStatus()).isEqualTo("UNMATCHED");
+        assertThat(countersOf(topicId)).containsExactly(0, 0, 0, 0);
+        assertThat(testData.operationLogs()).last().isEqualTo("DECLINE_ADMISSION ADMISSION " + admission.getId()
+                + " by S001 {\"status\": \"PENDING\", \"student\": \"MATCHED\", \"application\": \"ADMITTED\"} -> "
+                + "{\"status\": \"CANCELLED\", \"student\": \"UNMATCHED\", \"application\": \"CANCELLED\"}"
+                + " STUDENT_DECLINED");
+        reconciliation.verify();
+
+        long otherTopic = topic();
+        startNextRound();
+        assertRejected(ErrorCode.REAPPLY_NOT_ALLOWED,
+                () -> applicationService.save(student, roundId, topicId, null));
+        applicationService.save(student, roundId, otherTopic, null);
+    }
+
+    @Test
+    @DisplayName("AC-70 ① 解除 PENDING 的录取：按录取行保存的专业释放名额，其余志愿不恢复，该题以后可以再报")
+    void revokesAPendingAdmission() {
+        long topicId = topic();
+        apply(topic());
+        Admission admission = admit(apply(topicId));
+        long otherMajor = testData.major("软件");
+        jdbcTemplate.update("UPDATE batch_student SET major_id = ?", otherMajor);
+
+        admissionService.revoke(admin, admission.getId(), "误操作");
+
+        assertThat(admissions()).containsExactly("REVOKED");
+        assertThat(applications()).containsExactly("CANCELLED STUDENT_ADMITTED", "CANCELLED ADMIN_REVOKED");
+        assertThat(matchStatus()).isEqualTo("UNMATCHED");
+        assertThat(countersOf(topicId)).containsExactly(0, 0, 0, 0);
+        assertThat(testData.operationLogs()).last().asString()
+                .startsWith("REVOKE_ADMISSION ADMISSION " + admission.getId() + " by root-admin ")
+                .endsWith(" ADMIN_REVOKED 误操作");
+        reconciliation.verify();
+
+        jdbcTemplate.update("UPDATE batch_student SET major_id = ?", majorId);
+        startNextRound();
+        applicationService.save(student, roundId, topicId, null);
+    }
+
+    @Test
+    @DisplayName("AC-70 ② 调剂轮关闭后解除 EFFECTIVE 的录取：申请保持 CONFIRMED，学生为 MANUAL")
+    void revokesAnEffectiveAdmissionAfterTheAllocation() {
+        long topicId = topic();
+        Admission admission = confirm(admit(apply(topicId)).getId());
+        leaveToTheAdministrator();
+
+        admissionService.revoke(admin, admission.getId(), "学生换题");
+
+        assertThat(admissions()).containsExactly("REVOKED");
+        assertThat(applications()).containsExactly("CONFIRMED");
+        assertThat(matchStatus()).isEqualTo("MANUAL");
+        assertThat(countersOf(topicId)).containsExactly(0, 0, 0, 1);
+        assertThat(testData.operationLogs()).last().isEqualTo("REVOKE_ADMISSION ADMISSION " + admission.getId()
+                + " by root-admin {\"status\": \"EFFECTIVE\", \"student\": \"MATCHED\"}"
+                + " -> {\"status\": \"REVOKED\", \"student\": \"MANUAL\"} ADMIN_REVOKED 学生换题");
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-74 ③ 解除后学生再确认：INVALID_STATE_TRANSITION；另一名管理员再解除同样被拒绝")
+    void nobodyElseCanDecideAgain() {
+        Admission admission = admit(apply(topic()));
+        admissionService.revoke(admin, admission.getId(), "原因");
+        long otherAdmin = testData.admin("other-admin");
+
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> admissionService.confirm(student, admission.getId()));
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> admissionService.revoke(otherAdmin, admission.getId(), "原因"));
+    }
+
+    @Test
+    @DisplayName("只能确认和拒绝本人的录取：他人的 ACCESS_DENIED，不存在的 NOT_FOUND")
+    void studentsDecideOnTheirOwnAdmissionsOnly() {
+        long admissionId = admit(apply(topic())).getId();
+        long otherStudent = testData.studentUser(testData.student("S002", majorId));
+
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> admissionService.confirm(otherStudent, admissionId));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> admissionService.decline(otherStudent, admissionId));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> admissionService.confirm(teacher, admissionId));
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.confirm(student, 0));
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.revoke(admin, 0, "原因"));
+    }
+
+    @Test
+    @DisplayName("人工指派：MANUAL 的学生直接得到 EFFECTIVE 的录取，占用三层名额；学生不能确认或拒绝")
+    void assignsAStudentByHand() {
+        long topicId = topic();
+        leaveToTheAdministrator();
+
+        Admission admission = admissionService.assign(admin, batchId, studentId, topicId, "调剂未分到题目");
+
+        assertThat(admissions()).containsExactly("EFFECTIVE");
+        assertThat(admission.getSource()).isEqualTo(AdmissionSource.MANUAL);
+        assertThat(matchStatus()).isEqualTo("MATCHED");
+        assertThat(countersOf(topicId)).containsExactly(1, 1, 1, 0);
+        assertThat(testData.operationLogs()).containsExactly("ASSIGN_MANUALLY ADMISSION " + admission.getId()
+                + " by root-admin {\"student\": \"MANUAL\"} -> {\"status\": \"EFFECTIVE\", \"student\": \"MATCHED\"}"
+                + " 调剂未分到题目");
+        reconciliation.verify();
+
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> admissionService.confirm(student, admission.getId()));
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> admissionService.decline(student, admission.getId()));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource(delimiter = '|', textBlock = """
+            UPDATE batch_student SET match_status = 'EXCLUDED'              | STUDENT_EXCLUDED_FROM_BATCH
+            UPDATE batch_student SET match_status = 'MATCHED'               | STUDENT_ALREADY_ADMITTED
+            UPDATE batch_student SET match_status = 'UNMATCHED'             | INVALID_STATE_TRANSITION
+            UPDATE topic SET review_status = 'WITHDRAWN'                    | INVALID_STATE_TRANSITION
+            DELETE FROM topic_major_quota                                   | TOPIC_NOT_ELIGIBLE
+            UPDATE topic SET occupied = capacity                            | TOPIC_QUOTA_EXHAUSTED
+            UPDATE topic_major_quota SET occupied = effective_quota         | MAJOR_QUOTA_EXHAUSTED
+            UPDATE teacher_quota SET occupied = capacity                    | TEACHER_QUOTA_EXHAUSTED
+            DELETE FROM batch_student                                       | NOT_FOUND
+            """)
+    @DisplayName("人工指派的条件不满足：返回对应的错误码，数据不变")
+    void assignsOnlyWhereThereIsAPlace(String obstacle, ErrorCode code) {
+        long topicId = topic();
+        leaveToTheAdministrator();
+        jdbcTemplate.update(obstacle);
+
+        assertRejected(code, () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"));
+    }
+
+    private void startNextRound() {
+        testData.stage(roundId, "CLOSED");
+        roundId = testData.dualSelectionRound(batchId, 2);
+        jdbcTemplate.update("""
+                INSERT INTO round_topic_limit (round_id, topic_id, application_limit) SELECT ?, id, 6 FROM topic
+                """, roundId);
+        testData.stage(roundId, "FILLING");
+    }
+}

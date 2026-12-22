@@ -6,6 +6,7 @@ import java.util.Map;
 import org.springframework.stereotype.Service;
 
 import com.topicmatching.application.Application;
+import com.topicmatching.application.ApplicationReason;
 import com.topicmatching.application.ApplicationService;
 import com.topicmatching.application.ApplicationStatus;
 import com.topicmatching.batch.BatchGuard;
@@ -22,6 +23,7 @@ import com.topicmatching.person.Participant;
 import com.topicmatching.person.PersonService;
 import com.topicmatching.quota.PlaceService;
 import com.topicmatching.quota.QuotaService;
+import com.topicmatching.quota.TopicPlaces;
 
 import lombok.RequiredArgsConstructor;
 
@@ -65,15 +67,8 @@ public class AdmissionService {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }
 
-        placeService.occupy(batchId, teacherId, topicId, student.getMajorId());
-        applicationService.admit(batchId, application);
-        Admission admission = newAdmission(student, teacherId, topicId);
-        admission.setSource(AdmissionSource.DUAL_SELECTION);
-        admission.setStatus(AdmissionStatus.PENDING);
-        admission.setApplicationId(applicationId);
-        admission.setRoundId(application.getRoundId());
-        admissionMapper.insert(admission);
-        personService.updateMatchStatus(student, MatchStatus.MATCHED);
+        Admission admission = create(student, teacherId, topicId, AdmissionSource.DUAL_SELECTION,
+                AdmissionStatus.PENDING, application);
         operationLogService.save(log(admission).actorId(userId).action(OperationType.ADMIT)
                 .before(Map.of("application", ApplicationStatus.SUBMITTED, "student", MatchStatus.UNMATCHED))
                 .after(Map.of("status", AdmissionStatus.PENDING, "application", ApplicationStatus.ADMITTED,
@@ -82,15 +77,168 @@ public class AdmissionService {
         return admission;
     }
 
-    private Admission newAdmission(Participant student, long teacherId, long topicId) {
+    /** The student accepts a pending admission (APP-12, ADM-6). The places have been taken before. */
+    @WriteTransaction
+    public Admission confirm(long userId, long admissionId) {
+        lock(getOwn(userId, admissionId));
+        Admission admission = admissionMapper.selectById(admissionId);
+        if (admission.hasBeenDecidedBy(userId, AdmissionStatus.EFFECTIVE)) {
+            return admission;
+        }
+        requirePending(admission);
+
+        applicationService.confirm(admission.getApplicationId());
+        decide(admission, AdmissionStatus.EFFECTIVE, userId);
+        operationLogService.save(log(admission).actorId(userId).action(OperationType.CONFIRM_ADMISSION)
+                .before(Map.of("status", AdmissionStatus.PENDING, "application", ApplicationStatus.ADMITTED))
+                .after(Map.of("status", AdmissionStatus.EFFECTIVE, "application", ApplicationStatus.CONFIRMED))
+                .build());
+        return admission;
+    }
+
+    /** The student turns a pending admission down (APP-13, ADM-7). */
+    @WriteTransaction
+    public Admission decline(long userId, long admissionId) {
+        Participant student = lock(getOwn(userId, admissionId));
+        Admission admission = admissionMapper.selectById(admissionId);
+        if (admission.hasBeenDecidedBy(userId, AdmissionStatus.CANCELLED)) {
+            return admission;
+        }
+        requirePending(admission);
+
+        end(admission, student, AdmissionStatus.CANCELLED, userId, OperationType.DECLINE_ADMISSION,
+                ApplicationReason.STUDENT_DECLINED, null);
+        return admission;
+    }
+
+    /** The administrator ends a pending or effective admission (ADM-8, ADM-9). */
+    @WriteTransaction
+    public Admission revoke(long userId, long admissionId, String reason) {
+        Participant student = lock(get(admissionId));
+        Admission admission = admissionMapper.selectById(admissionId);
+        if (admission.hasBeenDecidedBy(userId, AdmissionStatus.REVOKED)) {
+            return admission;
+        }
+        if (admission.getStatus() != AdmissionStatus.EFFECTIVE) {
+            requirePending(admission);
+        }
+
+        end(admission, student, AdmissionStatus.REVOKED, userId, OperationType.REVOKE_ADMISSION,
+                ApplicationReason.ADMIN_REVOKED, reason);
+        return admission;
+    }
+
+    /** The administrator admits a student who was left over by the allocation (ADM-4); it is effective at once. */
+    @WriteTransaction
+    public Admission assign(long userId, long batchId, long studentId, long topicId, String reason) {
+        batchGuard.lockShared(batchId);
+        Participant student = personService.lockParticipant(batchId, studentId);
+        TopicPlaces topic = quotaService.getPlaces(batchId, topicId, student.getMajorId());
+        student.requireStatus(MatchStatus.MANUAL);
+        if (!topic.isApproved()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        if (topic.getMajorPlaces() == null) {
+            throw new BusinessException(ErrorCode.TOPIC_NOT_ELIGIBLE);
+        }
+
+        Admission admission = create(student, topic.getTeacherId(), topicId, AdmissionSource.MANUAL,
+                AdmissionStatus.EFFECTIVE, null);
+        operationLogService.save(log(admission).actorId(userId).action(OperationType.ASSIGN_MANUALLY)
+                .before(Map.of("student", MatchStatus.MANUAL))
+                .after(Map.of("status", AdmissionStatus.EFFECTIVE, "student", MatchStatus.MATCHED))
+                .reason(reason).build());
+        return admission;
+    }
+
+    /** @param application the application that is admitted; null if there is none */
+    private Admission create(Participant student, long teacherId, long topicId, AdmissionSource source,
+            AdmissionStatus status, Application application) {
+        long batchId = student.getBatchId();
+        placeService.occupy(batchId, teacherId, topicId, student.getMajorId());
         Admission admission = new Admission();
-        admission.setBatchId(student.getBatchId());
+        if (application != null) {
+            applicationService.admit(batchId, application);
+            admission.setApplicationId(application.getId());
+            admission.setRoundId(application.getRoundId());
+        }
+        admission.setBatchId(batchId);
         admission.setStudentId(student.getStudentId());
         admission.setMajorId(student.getMajorId());
         admission.setTeacherId(teacherId);
         admission.setTopicId(topicId);
+        admission.setSource(source);
+        admission.setStatus(status);
         admission.setCreatedAt(clock.instant());
+        admissionMapper.insert(admission);
+        personService.updateMatchStatus(student, MatchStatus.MATCHED);
         return admission;
+    }
+
+    /** Gives the places back; an application that is still waiting for the student's answer is cancelled. */
+    private void end(Admission admission, Participant student, AdmissionStatus status, long userId,
+            OperationType action, ApplicationReason reasonCode, String reason) {
+        AdmissionStatus before = admission.getStatus();
+        boolean pending = before == AdmissionStatus.PENDING;
+        placeService.release(admission.getBatchId(), admission.getTeacherId(), admission.getTopicId(),
+                admission.getMajorId());
+        if (pending) {
+            applicationService.cancelAdmitted(admission.getApplicationId(), reasonCode);
+        }
+        decide(admission, status, userId);
+        MatchStatus matchStatus = roundService.isAllocationClosed(admission.getBatchId())
+                ? MatchStatus.MANUAL
+                : MatchStatus.UNMATCHED;
+        personService.updateMatchStatus(student, matchStatus);
+        operationLogService.save(log(admission).actorId(userId).action(action)
+                .before(state(before, MatchStatus.MATCHED, pending ? ApplicationStatus.ADMITTED : null))
+                .after(state(status, matchStatus, pending ? ApplicationStatus.CANCELLED : null))
+                .reasonCode(reasonCode.name()).reason(reason).build());
+    }
+
+    private void decide(Admission admission, AdmissionStatus status, long userId) {
+        AdmissionStatus before = admission.getStatus();
+        admission.setStatus(status);
+        admission.setDecidedAt(clock.instant());
+        admission.setDecidedBy(userId);
+        if (admissionMapper.updateDecision(admission, before) != 1) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+    }
+
+    private Admission get(long admissionId) {
+        Admission admission = admissionMapper.selectById(admissionId);
+        if (admission == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return admission;
+    }
+
+    private Admission getOwn(long userId, long admissionId) {
+        Admission admission = get(admissionId);
+        if (admission.getStudentId() != personService.getStudentId(userId)) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        return admission;
+    }
+
+    private Participant lock(Admission admission) {
+        batchGuard.lockShared(admission.getBatchId());
+        return personService.lockParticipant(admission.getBatchId(), admission.getStudentId());
+    }
+
+    private static void requirePending(Admission admission) {
+        if (admission.getStatus() != AdmissionStatus.PENDING) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+    }
+
+    /** For the business log; the application only if it changes too. */
+    private static Map<String, Object> state(AdmissionStatus status, MatchStatus student,
+            ApplicationStatus application) {
+        return application == null
+                ? Map.of("status", status, "student", student)
+                : Map.of("status", status, "student", student, "application", application);
     }
 
     private static OperationLog.OperationLogBuilder log(Admission admission) {
