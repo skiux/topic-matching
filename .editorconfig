@@ -16,3 +16,8 @@ trim_trailing_whitespace = false
 
 [*.{cmd,bat}]
 end_of_line = crlf
+
+# Golden files of the allocation algorithm, compared byte for byte
+[backend/src/test/resources/allocation/*.{json,tsv}]
+insert_final_newline = unset
+trim_trailing_whitespace = unset
