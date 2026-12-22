@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- The checks of docs/design/database.md, section 5. That a counter stays within its limit is not
+     checked here, the CHECK constraints of the tables guarantee it. -->
+<mapper namespace="com.topicmatching.reconciliation.ReconciliationMapper">
+
+    <select id="selectC1" resultType="map">
+        SELECT bs.student_id, COUNT(ad.id) AS active_admissions
+        FROM batch_student bs
+        LEFT JOIN admission ad
+               ON ad.batch_id = bs.batch_id AND ad.student_id = bs.student_id AND ad.active_flag = 1
+        WHERE bs.batch_id = #{batchId}
+        GROUP BY bs.student_id, bs.match_status
+        HAVING COUNT(ad.id) != (bs.match_status = 'MATCHED')
+    </select>
+
+    <select id="selectC2" resultType="map">
+        SELECT ap.id AS application_id, NULL AS admission_id
+        FROM application ap
+        JOIN selection_round r ON r.id = ap.round_id
+        WHERE r.batch_id = #{batchId}
+          AND ap.status = 'ADMITTED'
+          AND NOT EXISTS (
+              SELECT 1 FROM admission ad
+              WHERE ad.batch_id = r.batch_id AND ad.student_id = ap.student_id
+                AND ad.application_id = ap.id AND ad.status = 'PENDING')
+        UNION ALL
+        SELECT ad.application_id, ad.id
+        FROM admission ad
+        LEFT JOIN application ap ON ap.id = ad.application_id
+        WHERE ad.batch_id = #{batchId}
+          AND ad.status = 'PENDING'
+          AND (ap.id IS NULL OR ap.status != 'ADMITTED')
+    </select>
+
+    <select id="selectC3" resultType="map">
+        SELECT ad.id AS admission_id, ad.round_id
+        FROM admission ad
+        LEFT JOIN selection_round r ON r.id = ad.round_id AND r.batch_id = ad.batch_id
+        WHERE ad.batch_id = #{batchId}
+          AND ad.status = 'PENDING'
+          AND (r.id IS NULL
+               OR r.round_type != 'DUAL_SELECTION'
+               OR r.status != 'IN_PROGRESS'
+               OR r.stage NOT IN ('PROCESSING_1', 'PROCESSING_2', 'PROCESSING_3', 'CONFIRMING'))
+    </select>
+
+    <select id="selectC5" resultType="map">
+        SELECT bs.student_id
+        FROM batch_student bs
+        WHERE bs.batch_id = #{batchId}
+          AND CASE
+              WHEN EXISTS (
+                  SELECT 1 FROM selection_round r
+                  WHERE r.batch_id = bs.batch_id AND r.round_type = 'ALLOCATION' AND r.status = 'CLOSED')
+              THEN bs.match_status IN ('UNMATCHED', 'ALLOCATING')
+              ELSE bs.match_status = 'MANUAL'
+          END
+    </select>
+
+    <!-- Every counter and every active admission is one row, so both missing and surplus ones show -->
+    <select id="selectC6" resultType="map">
+        SELECT teacher_id, NULL AS topic_id, NULL AS major_id,
+               SUM(occupied) AS occupied, SUM(admissions) AS active_admissions
+        FROM (
+            SELECT teacher_id, occupied, 0 AS admissions FROM teacher_quota WHERE batch_id = #{batchId}
+            UNION ALL
+            SELECT teacher_id, 0, 1 FROM admission WHERE batch_id = #{batchId} AND active_flag = 1
+        ) teachers
+        GROUP BY teacher_id
+        HAVING SUM(occupied) != SUM(admissions)
+        UNION ALL
+        SELECT NULL, topic_id, NULL, SUM(occupied), SUM(admissions)
+        FROM (
+            SELECT id AS topic_id, occupied, 0 AS admissions FROM topic WHERE batch_id = #{batchId}
+            UNION ALL
+            SELECT topic_id, 0, 1 FROM admission WHERE batch_id = #{batchId} AND active_flag = 1
+        ) topics
+        GROUP BY topic_id
+        HAVING SUM(occupied) != SUM(admissions)
+        UNION ALL
+        SELECT NULL, topic_id, major_id, SUM(occupied), SUM(admissions)
+        FROM (
+            SELECT q.topic_id, q.major_id, q.occupied, 0 AS admissions
+            FROM topic_major_quota q
+            JOIN topic t ON t.id = q.topic_id
+            WHERE t.batch_id = #{batchId}
+            UNION ALL
+            SELECT topic_id, major_id, 0, 1 FROM admission WHERE batch_id = #{batchId} AND active_flag = 1
+        ) majors
+        GROUP BY topic_id, major_id
+        HAVING SUM(occupied) != SUM(admissions)
+    </select>
+
+    <select id="selectC7" resultType="map">
+        SELECT round_id, topic_id, SUM(active_count) AS active_count, SUM(applications) AS active_applications
+        FROM (
+            SELECT l.round_id, l.topic_id, l.active_count, 0 AS applications
+            FROM round_topic_limit l
+            JOIN selection_round r ON r.id = l.round_id
+            WHERE r.batch_id = #{batchId}
+            UNION ALL
+            SELECT ap.round_id, ap.topic_id, 0, 1
+            FROM application ap
+            JOIN selection_round r ON r.id = ap.round_id
+            WHERE r.batch_id = #{batchId} AND ap.status IN ('SUBMITTED', 'ADMITTED', 'CONFIRMED')
+        ) limits
+        GROUP BY round_id, topic_id
+        HAVING SUM(active_count) != SUM(applications)
+    </select>
+
+    <select id="selectC8" resultType="map">
+        SELECT ap.round_id, ap.student_id, COUNT(*) AS active_applications, r.preference_limit
+        FROM application ap
+        JOIN selection_round r ON r.id = ap.round_id
+        WHERE r.batch_id = #{batchId} AND ap.status IN ('SUBMITTED', 'ADMITTED', 'CONFIRMED')
+        GROUP BY ap.round_id, ap.student_id, r.preference_limit
+        HAVING COUNT(*) > r.preference_limit
+    </select>
+
+    <select id="selectC9" resultType="map">
+        SELECT ap.round_id, ap.id AS application_id
+        FROM application ap
+        JOIN selection_round r ON r.id = ap.round_id
+        WHERE r.batch_id = #{batchId}
+          AND (ap.status = 'SUBMITTED' AND (r.stage = 'CONFIRMING' OR r.status = 'CLOSED')
+               OR ap.status = 'ADMITTED' AND r.status = 'CLOSED')
+    </select>
+
+    <select id="selectC11" resultType="map">
+        SELECT t.id AS topic_id, ap.id AS application_id, NULL AS admission_id
+        FROM application ap
+        JOIN selection_round r ON r.id = ap.round_id
+        JOIN topic t ON t.id = ap.topic_id
+        WHERE r.batch_id = #{batchId} AND ap.status = 'SUBMITTED' AND t.review_status = 'WITHDRAWN'
+        UNION ALL
+        SELECT t.id, NULL, ad.id
+        FROM admission ad
+        JOIN topic t ON t.id = ad.topic_id
+        WHERE ad.batch_id = #{batchId} AND ad.active_flag = 1 AND t.review_status = 'WITHDRAWN'
+    </select>
+
+    <select id="selectC12" resultType="map">
+        SELECT bs.student_id, ap.id AS application_id, NULL AS admission_id
+        FROM batch_student bs
+        JOIN selection_round r ON r.batch_id = bs.batch_id
+        JOIN application ap ON ap.round_id = r.id AND ap.student_id = bs.student_id
+        WHERE bs.batch_id = #{batchId} AND bs.match_status = 'EXCLUDED' AND ap.status = 'SUBMITTED'
+        UNION ALL
+        SELECT bs.student_id, NULL, ad.id
+        FROM batch_student bs
+        JOIN admission ad ON ad.batch_id = bs.batch_id AND ad.student_id = bs.student_id
+        WHERE bs.batch_id = #{batchId} AND bs.match_status = 'EXCLUDED' AND ad.active_flag = 1
+    </select>
+
+    <select id="selectC13" resultType="map">
+        SELECT ap.id AS application_id
+        FROM application ap
+        JOIN selection_round r ON r.id = ap.round_id
+        WHERE r.batch_id = #{batchId}
+          AND (ap.status = 'RETURNED'
+                   AND COALESCE(ap.reason_code, '') NOT IN ('TEACHER', 'PHASE_TIMEOUT')
+               OR ap.status = 'CANCELLED'
+                   AND COALESCE(ap.reason_code, '') NOT IN (
+                       'STUDENT_DECLINED', 'CONFIRM_TIMEOUT', 'STUDENT_ADMITTED', 'TOPIC_WITHDRAWN',
+                       'ADMIN_REVOKED', 'ALLOCATION_CLOSED', 'STUDENT_EXCLUDED'))
+    </select>
+
+    <select id="selectC14" resultType="map">
+        SELECT t.teacher_id, SUM(t.capacity) AS topic_capacity, COALESCE(MAX(q.capacity), 0) AS teacher_capacity
+        FROM topic t
+        LEFT JOIN teacher_quota q ON q.batch_id = t.batch_id AND q.teacher_id = t.teacher_id
+        WHERE t.batch_id = #{batchId} AND t.review_status IN ('PENDING_REVIEW', 'APPROVED')
+        GROUP BY t.teacher_id
+        HAVING SUM(t.capacity) > COALESCE(MAX(q.capacity), 0)
+    </select>
+</mapper>
