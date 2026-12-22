@@ -41,11 +41,11 @@ class AccountCreatorTests {
     }
 
     @Test
-    @DisplayName("没有管理员时，用配置的用户名和密码创建一个")
+    @DisplayName("没有管理员时，用配置的用户名和密码创建一个，用户名去掉首尾空格")
     void createsTheInitialAdministrator(CapturedOutput output) {
         userService.save("20260001", "password", Role.STUDENT);
 
-        runInitialAdminCreator("root-admin", "first-password");
+        runInitialAdminCreator(" root-admin ", "first-password");
 
         SysUser admin = userService.getByUsername("root-admin").orElseThrow();
         assertThat(admin.getRole()).isEqualTo(Role.ADMIN);

@@ -45,11 +45,15 @@ public class BrowserClient {
         return postForm("/api/auth/logout", "", csrfToken());
     }
 
-    /** @param csrfToken value of the header; null to leave it out */
     public HttpResponse<String> postForm(String path, String form, String csrfToken) {
+        return sendForm("POST", path, form, csrfToken);
+    }
+
+    /** @param csrfToken value of the header; null to leave it out */
+    public HttpResponse<String> sendForm(String method, String path, String form, String csrfToken) {
         HttpRequest.Builder request = request(path)
                 .header("Content-Type", "application/x-www-form-urlencoded")
-                .POST(BodyPublishers.ofString(form));
+                .method(method, BodyPublishers.ofString(form));
         if (csrfToken != null) {
             request.header(CSRF_HEADER, csrfToken);
         }

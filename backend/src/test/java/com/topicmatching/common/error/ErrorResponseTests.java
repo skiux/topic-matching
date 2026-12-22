@@ -83,14 +83,28 @@ class ErrorResponseTests {
         assertThat(errorsOf(result)).isEmpty();
     }
 
-    @ParameterizedTest(name = "size={0}")
-    @CsvSource(nullValues = "-", value = {"-,缺少参数", "abc,格式不正确", "101,最大不能超过100"})
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"/page, 缺少参数", "/page?size=abc, 格式不正确", "/page?size=101, 最大不能超过100",
+            "/search?size=abc, 格式不正确", "/search?size=101, 最大不能超过100"})
     @DisplayName("查询参数缺失、类型错误或超出范围：errors 指出参数")
-    void invalidQueryParameter(String size, String reason) {
-        MvcTestResult result = mvc.get().uri("/api/probe/page" + (size == null ? "" : "?size=" + size)).exchange();
+    void invalidQueryParameter(String uri, String reason) {
+        MvcTestResult result = mvc.get().uri("/api/probe" + uri).exchange();
 
         assertProblem(result, ErrorCode.VALIDATION_FAILED);
         assertThat(errorsOf(result)).containsExactly(Map.of("field", "size", "reason", reason));
+    }
+
+    @Test
+    @DisplayName("请求体或参数本身是列表：errors 指出是第几个元素")
+    void invalidListElement() {
+        MvcTestResult body = mvc.post().uri("/api/probe/rounds").with(csrf()).contentType(MediaType.APPLICATION_JSON)
+                .content("[{\"title\": \"A\"}, {\"title\": \"\"}]").exchange();
+        MvcTestResult parameter = mvc.get().uri("/api/probe/ids?ids=1,101").exchange();
+
+        assertProblem(body, ErrorCode.VALIDATION_FAILED);
+        assertThat(errorsOf(body)).containsExactly(Map.of("field", "[1].title", "reason", "不能为空"));
+        assertProblem(parameter, ErrorCode.VALIDATION_FAILED);
+        assertThat(errorsOf(parameter)).containsExactly(Map.of("field", "ids[1]", "reason", "最大不能超过100"));
     }
 
     @Test
@@ -101,6 +115,13 @@ class ErrorResponseTests {
         assertProblem(result, ErrorCode.NOT_FOUND);
         assertThat(result).bodyJson().extractingPath("$.detail").isEqualTo("题目不存在");
         assertThat(errorsOf(result)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("Accept 头无法解析：错误体仍然完整")
+    void unreadableAcceptHeader() {
+        assertProblem(mvc.get().uri("/api/probe/business").header(HttpHeaders.ACCEPT, "garbage").exchange(),
+                ErrorCode.NOT_FOUND);
     }
 
     @Test
@@ -144,13 +165,14 @@ class ErrorResponseTests {
     void errorDispatch(CapturedOutput output) {
         MvcTestResult result = mvc.get().uri("/error")
                 .requestAttr(RequestDispatcher.ERROR_STATUS_CODE, 500)
+                .requestAttr(RequestDispatcher.ERROR_METHOD, "PUT")
                 .requestAttr(RequestDispatcher.ERROR_REQUEST_URI, "/api/batches")
                 .requestAttr(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("filter failed"))
                 .exchange();
 
         assertProblem(result, ErrorCode.INTERNAL_ERROR);
         assertThat(bodyOf(result)).doesNotContain("filter failed");
-        assertThat(output).contains("[" + traceIdOf(result) + "] ", "GET /api/batches failed", "filter failed");
+        assertThat(output).contains("[" + traceIdOf(result) + "] ", "PUT /api/batches failed", "filter failed");
     }
 
     @Test
@@ -211,8 +233,23 @@ class ErrorResponseTests {
         void create(@Valid @RequestBody Batch batch) {
         }
 
+        record Search(@Max(100) Integer size) {
+        }
+
+        @PostMapping("/rounds")
+        void createRounds(@RequestBody List<@Valid Round> rounds) {
+        }
+
         @GetMapping("/page")
         void page(@RequestParam @Max(100) int size) {
+        }
+
+        @GetMapping("/search")
+        void search(@Valid Search search) {
+        }
+
+        @GetMapping("/ids")
+        void ids(@RequestParam List<@Max(100) Long> ids) {
         }
 
         @GetMapping("/business")

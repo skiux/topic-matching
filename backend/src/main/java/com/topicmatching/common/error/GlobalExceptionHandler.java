@@ -3,14 +3,17 @@ package com.topicmatching.common.error;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.apache.tomcat.util.http.InvalidParameterException;
 import org.springframework.beans.TypeMismatchException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.validation.Errors;
 import org.springframework.validation.FieldError;
 import org.springframework.validation.method.ParameterErrors;
@@ -50,6 +53,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler({AuthenticationException.class, AccessDeniedException.class})
     void rethrowSecurityException(RuntimeException ex) {
         throw ex;
+    }
+
+    /** A parameter that cannot be decoded or has a control character in its name; noticed when parameters are read. */
+    @ExceptionHandler({InvalidParameterException.class, RequestRejectedException.class})
+    ResponseEntity<Object> handleUnreadableParameter(RuntimeException ex, WebRequest request) {
+        return respond(ex, ErrorCode.VALIDATION_FAILED, new HttpHeaders(), request);
     }
 
     @ExceptionHandler
@@ -122,18 +131,24 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         } else {
             log.info("{} {} rejected: {}", servletRequest.getMethod(), servletRequest.getRequestURI(), code);
         }
-        return super.handleExceptionInternal(ex, ProblemDetails.of(code, detail, errors), headers, code.status(),
-                request);
+        // Without a content type Spring MVC drops the body if it cannot parse the client's Accept header
+        HttpHeaders problemHeaders = HttpHeaders.copyOf(headers);
+        problemHeaders.setContentType(MediaType.APPLICATION_PROBLEM_JSON);
+        return super.handleExceptionInternal(ex, ProblemDetails.of(code, detail, errors), problemHeaders,
+                code.status(), request);
     }
 
+    /** For an element of a list the field contains its position, for example {@code [1].title} or {@code ids[1]}. */
     private static Stream<ErrorItem> parameterErrors(ParameterValidationResult result) {
+        String position = result.getContainerIndex() == null ? "" : "[" + result.getContainerIndex() + "]";
         if (result instanceof ParameterErrors errors) {
-            return bindingErrors(errors);
+            return bindingErrors(errors).map(item -> position.isEmpty() ? item : new ErrorItem(
+                    item.field() == null ? position : position + "." + item.field(), item.reason()));
         }
         String name = result.getMethodParameter().getParameterName();
         return result.getResolvableErrors().stream()
                 .map(MessageSourceResolvable::getDefaultMessage)
-                .map(message -> new ErrorItem(name, message));
+                .map(message -> new ErrorItem(name + position, message));
     }
 
     /** An error about the object as a whole has no field. */
