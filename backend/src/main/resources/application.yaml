@@ -23,6 +23,14 @@ spring:
     locale: zh_CN
     locale-resolver: fixed
 
+server:
+  servlet:
+    session:
+      timeout: 30m
+      cookie:
+        http-only: true
+        same-site: lax
+
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
   configuration:

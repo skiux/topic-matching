@@ -5,6 +5,14 @@ spring:
     username: ${DB_USERNAME}
     password: ${DB_PASSWORD}
 
+server:
+  # Nginx terminates TLS and passes the original scheme and client address (ADR 0002, item 7)
+  forward-headers-strategy: native
+  servlet:
+    session:
+      cookie:
+        secure: true
+
 logging:
   structured:
     format:
