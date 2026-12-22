@@ -1,6 +1,6 @@
 # 数据库设计
 
-> 状态：初版（2026-12-20）。由需求文档 v1.2 §8.3、§8.4 迁出，按评审意见 3.3 节和决策记录修订。M2 编写 DDL 时细化，字段类型和索引以迁移脚本为准。
+> 状态：初版（2026-12-20）。由需求文档 v1.2 §8.3、§8.4 迁出，按评审意见 3.3 节和决策记录修订。各列的类型、默认值和索引见 `docs/design/schema.sql`：它由 `SchemaDocumentTests` 从迁移后的数据库生成，并在每次构建时核对。
 > 依据：需求规格 §5–§7；ADR 0003–0005；决策记录 0006–0019。
 
 ## 1. 约定
@@ -10,7 +10,15 @@
 - 时间列用 `DATETIME(3)`，存 UTC（ADR 0003）。
 - 计数器（occupied、active_count）用 UNSIGNED，加 `CHECK (occupied <= capacity)` 一类约束；计数器与明细在同一事务内更新，并提供核对 SQL（评审意见 DAT-05）。
 - application、admission、operation_log 等热点子表不建物理外键，由应用层校验（评审意见 3.3 节“外键”）。
-- 表结构只通过 Flyway 迁移修改（ADR 0005）。
+- 表结构只通过 Flyway 迁移修改（ADR 0005）。新增迁移后运行 `./mvnw test -Dtest=SchemaDocumentTests -Dschema.write=true` 重新生成 `schema.sql`。
+- 配置类的表建外键；外键检查会对父行加共享锁，这些父行（批次、人员、专业、轮次、题目）要么已按全局顺序先加锁，要么不会被业务事务加排他锁。
+- 取值固定的代码列用 VARCHAR 加 CHECK，不用 ENUM。需求规格只给出中文名称的状态，代码如下：
+
+| 列 | 代码 |
+| --- | --- |
+| `selection_batch.status` | DRAFT 草稿、IN_PROGRESS 进行中、CLOSED 已结束 |
+| `selection_round.status` | NOT_STARTED 未开始、IN_PROGRESS 进行中、CLOSED 已关闭 |
+| `selection_round.round_type` | DUAL_SELECTION 双选轮、ALLOCATION 调剂轮 |
 
 ## 2. 实体
 
@@ -22,9 +30,9 @@
 | `teacher` | id, user_id, teacher_no, name, title, research_area, contact | 职称、研究方向、联系方式（决策 0014） |
 | `selection_batch` | id, name, status, random_seed, created_at | random_seed 在首次冻结时写入，之后不可修改（决策 0010） |
 | `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
-| `batch_student` | batch_id, student_id, major_id, match_status, joined_at | 参与名单；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
+| `batch_student` | batch_id, student_id, major_id, match_status, joined_at | 参与名单，主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
 | `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
-| `selection_round` | id, batch_id, round_no, round_type, status, stage, preference_limit | preference_limit 即 K（决策 0008） |
+| `selection_round` | id, batch_id, round_no, round_type, status, stage, preference_limit, default_application_limit | preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取调剂池人数（决策 0009） |
 | `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
 | `teacher_quota` | batch_id, teacher_id, capacity, occupied | |
 | `topic` | id, batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity, occupied, review_status, review_comment | 发布后内容锁定（决策 0013） |
@@ -45,8 +53,8 @@
 | 表 | 约束 | 用途 |
 | --- | --- | --- |
 | `selection_round` | UNIQUE (batch_id, round_no) | |
-| `batch_student` | UNIQUE (batch_id, student_id) | |
-| `batch_major_count` | UNIQUE (batch_id, major_id) | |
+| `batch_student` | 主键 (batch_id, student_id) | |
+| `batch_major_count` | 主键 (batch_id, major_id) | |
 | `teacher_quota` | UNIQUE (batch_id, teacher_id) | |
 | `topic_major_quota` | UNIQUE (topic_id, major_id) | |
 | `round_topic_limit` | UNIQUE (round_id, topic_id) | |
@@ -90,6 +98,5 @@ C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属�
 
 ## 6. 留待 M2 确定
 
-- 各列的精确类型、默认值和二级索引；
 - operation_log 的分区或归档方式（数据量预计不大，可能不需要）；
 - 版本号列或乐观锁是否需要（目前以守护行加锁为主）。
