@@ -14,7 +14,7 @@
 
 ## 当前状态
 
-M0（需求基线）收尾中：需求规格 v2.0 合并后打 tag `req-v2.0`。M1 的工程骨架已合并，其余 M1 任务与 M0 并行推进。
+M0（需求基线）已完成，基线见 tag `req-v2.0`。正在进行 M1（最小端到端链路），任务见 GitHub 的 [M1 里程碑](https://github.com/skiux/topic-matching/milestone/2)。
 
 ## 本地开发
 
