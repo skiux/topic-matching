@@ -1,0 +1,39 @@
+name: Start MySQL
+description: Starts the MySQL version used in production with the same configuration files and waits until it accepts connections.
+inputs:
+  database:
+    description: Name of the test database; must end with _test
+    required: true
+  username:
+    required: true
+    description: Account of the application
+  password:
+    required: true
+    description: Password of the account
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      env:
+        # Same patch version as local development and production (ADR 0005)
+        MYSQL_IMAGE: mysql:8.4.13
+        DATABASE: ${{ inputs.database }}
+        USERNAME: ${{ inputs.username }}
+        PASSWORD: ${{ inputs.password }}
+      run: |
+        docker run --detach --name mysql --publish 127.0.0.1:3306:3306 \
+          --env MYSQL_RANDOM_ROOT_PASSWORD=yes \
+          --env MYSQL_DATABASE="$DATABASE" \
+          --env MYSQL_USER="$USERNAME" \
+          --env MYSQL_PASSWORD="$PASSWORD" \
+          --volume "$GITHUB_WORKSPACE/deploy/mysql/conf.d:/etc/mysql/conf.d:ro" \
+          "$MYSQL_IMAGE"
+        # The image's first-start initialisation runs without TCP, so a TCP ping succeeds only once it is done.
+        for attempt in $(seq 1 60); do
+          if docker exec mysql mysqladmin ping --host=127.0.0.1 --silent; then
+            exit 0
+          fi
+          sleep 2
+        done
+        docker logs mysql
+        exit 1

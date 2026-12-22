@@ -51,5 +51,6 @@
 ## 4. 测试
 
 - 并发测试使用真实 MySQL（ADR 0005）。竞争用例用 CountDownLatch 或 CyclicBarrier 让线程同时起跑，重复执行；测试类不加 `@Transactional`；每轮结束后执行核对 SQL（`docs/design/database.md` 第 5 节）。
+- 工具在 `backend/src/test/java/com/topicmatching/support/`：`Race` 让一组任务同时起跑并收集各自的结果或异常；`@ConcurrentTest` 标记并发用例，按 `-Dconcurrency.repetitions` 重复，每轮结束后执行全部 `InvariantCheck`；`DatabaseCleaner` 清空测试库。
 - 做一次反向验证：去掉 `FOR UPDATE` 后，用例应当失败。
 - 重复次数：本地 20–50 次起步，里程碑验收前 50–100 次（评审意见第 9 节）。

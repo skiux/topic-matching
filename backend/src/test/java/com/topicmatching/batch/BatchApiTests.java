@@ -17,6 +17,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 
+import com.topicmatching.support.DatabaseCleaner;
+
 @SpringBootTest
 @AutoConfigureMockMvc
 class BatchApiTests {
@@ -28,11 +30,14 @@ class BatchApiTests {
     private BatchMapper batchMapper;
 
     @Autowired
+    private DatabaseCleaner databaseCleaner;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void deleteBatches() {
-        jdbcTemplate.update("DELETE FROM selection_batch");
+    void emptyDatabase() {
+        databaseCleaner.clean();
     }
 
     @Test

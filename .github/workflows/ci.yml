@@ -18,41 +18,23 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     env:
-      # Same patch version as local development and production (ADR 0005)
-      MYSQL_IMAGE: mysql:8.4.13
       TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/topic_matching_test
       TEST_DB_USERNAME: topic_matching
       TEST_DB_PASSWORD: topic_matching
     steps:
       - uses: actions/checkout@v7
 
-      - name: Start MySQL
-        run: |
-          docker run --detach --name mysql --publish 127.0.0.1:3306:3306 \
-            --env MYSQL_RANDOM_ROOT_PASSWORD=yes \
-            --env MYSQL_DATABASE=topic_matching_test \
-            --env MYSQL_USER="$TEST_DB_USERNAME" \
-            --env MYSQL_PASSWORD="$TEST_DB_PASSWORD" \
-            --volume "$GITHUB_WORKSPACE/deploy/mysql/conf.d:/etc/mysql/conf.d:ro" \
-            "$MYSQL_IMAGE"
+      - uses: ./.github/actions/start-mysql
+        with:
+          database: topic_matching_test
+          username: ${{ env.TEST_DB_USERNAME }}
+          password: ${{ env.TEST_DB_PASSWORD }}
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
           cache: maven
-
-      - name: Wait for MySQL
-        run: |
-          # The image's first-start initialisation runs without TCP, so a TCP ping succeeds only once it is done.
-          for attempt in $(seq 1 60); do
-            if docker exec mysql mysqladmin ping --host=127.0.0.1 --silent; then
-              exit 0
-            fi
-            sleep 2
-          done
-          docker logs mysql
-          exit 1
 
       - name: Build and test
         working-directory: backend
