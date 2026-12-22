@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-M0（需求基线）和 M1（最小端到端链路）已完成，见 tag `req-v2.0`、`v0.1.0` 和 [CHANGELOG.md](CHANGELOG.md)。正在进行 M2（核心风险验证），任务见 GitHub 的 [M2 里程碑](https://github.com/skiux/topic-matching/milestone/3)。
+M0（需求基线）、M1（最小端到端链路）和 M2（核心风险验证）已完成，见 tag `req-v2.0`、`v0.1.0`、`v0.2.0` 和 [CHANGELOG.md](CHANGELOG.md)。正在进行 M3（批次、人员、名额与题目），任务见 GitHub 的 [M3 里程碑](https://github.com/skiux/topic-matching/milestone/4)。
 
 ## 本地开发
 

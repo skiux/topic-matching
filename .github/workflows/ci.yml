@@ -10,7 +10,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # On main every commit keeps its result
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend:
@@ -88,10 +89,14 @@ jobs:
           sed -E 's/^(.+)=$/\1=ci-\1/' .env.example > .env
           ./create-certificate.sh localhost
 
-      - name: Build and start
+      - name: Build
+        # Maven Central now and then refuses the requests of GitHub's runners; finished layers are kept
+        run: docker compose build || { sleep 60; docker compose build; }
+
+      - name: Start
         # Compose itself waits without a limit while a container keeps restarting
         timeout-minutes: 6
-        run: docker compose up --detach --build --wait
+        run: docker compose up --detach --wait
 
       - name: Smoke test
         run: |
