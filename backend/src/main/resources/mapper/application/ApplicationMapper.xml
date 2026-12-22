@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.application.ApplicationMapper">
+
+    <sql id="columns">
+        a.id, a.round_id, a.student_id, a.topic_id, a.preference_rank, a.status, a.reason_code, a.reason_text,
+        a.apply_reason, a.submitted_at, a.updated_at
+    </sql>
+
+    <select id="selectById" resultType="com.topicmatching.application.Application">
+        SELECT <include refid="columns"/>
+        FROM application a
+        WHERE a.id = #{id}
+    </select>
+
+    <select id="selectByStudent" resultType="com.topicmatching.application.Application">
+        SELECT <include refid="columns"/>
+        FROM selection_round r
+        JOIN application a ON a.round_id = r.id
+        WHERE r.batch_id = #{batchId} AND a.student_id = #{studentId}
+        ORDER BY r.round_no, a.preference_rank, a.id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO application (round_id, student_id, topic_id, preference_rank, status, apply_reason,
+                                 submitted_at, updated_at)
+        VALUES (#{roundId}, #{studentId}, #{topicId}, #{preferenceRank}, #{status}, #{applyReason},
+                #{submittedAt}, #{updatedAt})
+    </insert>
+
+    <update id="update">
+        UPDATE application
+        SET preference_rank = #{application.preferenceRank}, status = #{application.status},
+            reason_code = #{application.reasonCode}, reason_text = #{application.reasonText},
+            apply_reason = #{application.applyReason}, submitted_at = #{application.submittedAt},
+            updated_at = #{application.updatedAt}
+        WHERE id = #{application.id} AND status = #{expected}
+    </update>
+</mapper>

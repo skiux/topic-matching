@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.person.PersonMapper">
+
+    <select id="selectStudentId" resultType="long">
+        SELECT id FROM student WHERE user_id = #{userId}
+    </select>
+
+    <sql id="participant">
+        SELECT batch_id, student_id, major_id, match_status
+        FROM batch_student
+        WHERE batch_id = #{batchId} AND student_id = #{studentId}
+    </sql>
+
+    <select id="selectParticipant" resultType="com.topicmatching.person.Participant">
+        <include refid="participant"/>
+    </select>
+
+    <select id="selectParticipantForUpdate" resultType="com.topicmatching.person.Participant">
+        <include refid="participant"/>
+        FOR UPDATE
+    </select>
+</mapper>
