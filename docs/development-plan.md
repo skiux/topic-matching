@@ -364,6 +364,7 @@ topic-matching/
 ├─ db/local/                 本机开发库、测试库和账号的创建脚本
 ├─ deploy/                   docker-compose.yml、nginx.conf、备份脚本
 ├─ perf/                     k6 压测脚本
+├─ scripts/                  check-rules.py：静态规则检查（4.5 节）
 ├─ docs/
 │  ├─ development-plan.md    本计划
 │  ├─ requirements/

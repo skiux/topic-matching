@@ -55,4 +55,5 @@ M0（需求基线）已完成，基线见 tag `req-v2.0`。正在进行 M1（最
   - 覆盖率报告在 `backend/target/site/jacoco/index.html`；只有 admission、allocation 包设了门槛（行覆盖 80%）。
   - 并发测试（标签 `concurrency`）默认各执行 1 次。重复执行：`./mvnw test -Dgroups=concurrency -Dconcurrency.repetitions=50`，或在 GitHub 上手动运行 workflow “Concurrency”。
 - 前端：`cd frontend && npm run check:lint && npm run check:format && npm run type-check && npm run test:unit -- --run && npm run build-only`，与 CI 的检查相同。
+- 静态规则：`python3 scripts/check-rules.py`，`.vue` 中使用 `v-html`、MyBatis SQL 中出现白名单以外的 `${}`、Compose 文件发布 MySQL 端口时失败（决策 0019 第 9 条）。
 - CI：GitHub Actions 在推送到 main 和每个 PR 上运行，配置见 `.github/workflows/ci.yml`。CI 用容器启动 `mysql:8.4.13`，挂载 `deploy/mysql/conf.d/` 中的配置。
