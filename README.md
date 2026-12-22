@@ -8,6 +8,7 @@
 - 规则参数表：[docs/requirements/rule-parameters.md](docs/requirements/rule-parameters.md)
 - 决策记录：[docs/decisions/](docs/decisions/README.md)
 - 设计文档：[docs/design/](docs/design/)
+- 部署与运维：[docs/ops/deployment.md](docs/ops/deployment.md)，包括备份、恢复和升级
 - 需求评审意见：[docs/requirements/review-v1.2.md](docs/requirements/review-v1.2.md)
 - 开发流程与计划：[docs/development-plan.md](docs/development-plan.md)
 - 项目初始化方案：[docs/project-setup.md](docs/project-setup.md)

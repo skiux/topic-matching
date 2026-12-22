@@ -75,7 +75,7 @@ jobs:
   deployment:
     name: Deployment
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: deploy
@@ -94,6 +94,26 @@ jobs:
         run: docker compose up --detach --build --wait
 
       - name: Smoke test
+        run: |
+          set -a
+          source .env
+          ./smoke-test.sh
+
+      # The drill described in docs/ops/deployment.md, section 7
+      - name: Lose the data and restore it from a backup
+        run: |
+          docker compose exec -T mysql sh -c \
+            'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysql --user=root --default-character-set=utf8mb4 topic_matching' <<< \
+            "INSERT INTO selection_batch (name, status, created_at) VALUES ('恢复演练', 'DRAFT', UTC_TIMESTAMP(3))"
+          before=$(./backup.sh)
+          docker compose down --volumes
+          docker compose up --detach --wait
+          time ./restore.sh "$before" <<< yes
+          after=$(./backup.sh)
+          gunzip -c "$before" | grep -c '恢复演练'
+          cmp <(gunzip -c "$before") <(gunzip -c "$after")
+
+      - name: Smoke test after the restore
         run: |
           set -a
           source .env
