@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "axios": "^1.22.0",
+    "dayjs": "^1.11.23",
     "element-plus": "^2.14.9",
     "pinia": "^4.1.0",
     "vue": "^3.5.47",

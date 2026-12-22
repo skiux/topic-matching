@@ -20,6 +20,11 @@ type Handler = (
   request: FakeRequest,
 ) => FakeResponse | undefined | Promise<FakeResponse | undefined>
 
+/** Loaded by every home page; tests of other things need not know about it */
+const DEFAULT_HANDLERS: Record<string, Handler> = {
+  'GET /api/batches': () => ({ status: 200, body: [] }),
+}
+
 export function problem(status: number, code: string): FakeResponse {
   return { status, body: { status, code, traceId: 'trace-1', errors: [] } }
 }
@@ -66,7 +71,7 @@ export function fakeServer(handlers: Record<string, Handler>) {
       this.request.body = body
       requests.push(this.request)
 
-      const handler = handlers[`${method} ${url}`]
+      const handler = { ...DEFAULT_HANDLERS, ...handlers }[`${method} ${url}`]
       if (!handler) throw new Error(`Unexpected request: ${method} ${url}`)
       // A redirect loop would otherwise block the test run for ever
       if (requests.length > 20) throw new Error('Too many requests')

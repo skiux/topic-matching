@@ -45,15 +45,33 @@ describe('登录页', () => {
       'GET /api/auth/me': unauthenticated,
       'POST /api/auth/login': student,
     })
-    const page = await openApp('/login?redirect=/?page=2')
+    const page = await openApp('/login?redirect=/student?page=2')
 
     await login(page)
 
-    expect(requests.map(({ url }) => url)).toEqual(['/api/auth/me', '/api/auth/login'])
+    expect(requests.map(({ url }) => url)).toEqual([
+      '/api/auth/me',
+      '/api/auth/login',
+      '/api/batches',
+    ])
     expect(requests[1]?.headers['Content-Type']).toContain('application/x-www-form-urlencoded')
     expect(requests[1]?.body).toBe('username=student1&password=a%26b+c')
-    expect(location.pathname + location.search).toBe('/?page=2')
+    expect(location.pathname + location.search).toBe('/student?page=2')
     expect(page.get('header').text()).toContain('student1（学生）')
+  })
+
+  it.each([
+    ['其他角色的页面', '/admin'],
+    ['不存在的页面', '/no-such-page'],
+    ['其他网站', 'https://evil.example/student'],
+    ['省略协议的其他网站', '//evil.example/student'],
+  ])('redirect 是%s时，登录后进入本角色首页', async (_, redirect) => {
+    fakeServer({ 'GET /api/auth/me': unauthenticated, 'POST /api/auth/login': student })
+    const page = await openApp(`/login?redirect=${encodeURIComponent(redirect)}`)
+
+    await login(page)
+
+    expect(location.pathname).toBe('/student')
   })
 
   it('请求返回前登录按钮不可用；用户名或密码错误时留在登录页并提示', async () => {
@@ -75,8 +93,8 @@ describe('登录页', () => {
     expect(page.get('form').text()).toContain('用户名或密码错误')
   })
 
-  it('登录请求出错时提示原因，按钮恢复可用', async () => {
-    fakeServer({
+  it('登录请求出错时提示原因，不重复发送，按钮恢复可用', async () => {
+    const requests = fakeServer({
       'GET /api/auth/me': unauthenticated,
       'POST /api/auth/login': () => problem(500, 'INTERNAL_ERROR'),
     })
@@ -86,6 +104,7 @@ describe('登录页', () => {
 
     expect(page.text()).toContain('操作失败，请稍后重试（追踪号：trace-1）')
     expect(page.text()).not.toContain('用户名或密码错误')
+    expect(requests.map(({ url }) => url)).toEqual(['/api/auth/me', '/api/auth/login'])
     expect(page.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
   })
 
@@ -114,8 +133,9 @@ describe('登录页', () => {
       '/api/auth/login',
       '/api/auth/me',
       '/api/auth/login',
+      '/api/batches',
     ])
-    expect(location.pathname).toBe('/')
+    expect(location.pathname).toBe('/student')
   })
 
   it('连不上服务器时提示原因并显示登录页，恢复后可以登录', async () => {
@@ -130,6 +150,6 @@ describe('登录页', () => {
     online = true
     await login(page)
 
-    expect(location.pathname).toBe('/')
+    expect(location.pathname).toBe('/student')
   })
 })

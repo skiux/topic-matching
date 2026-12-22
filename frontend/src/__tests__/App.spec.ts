@@ -1,6 +1,13 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { flushPromises } from '@vue/test-utils'
-import { csrfCookie, deleteCsrfCookie, fakeServer, openApp, problem } from './testApp'
+import {
+  csrfCookie,
+  deleteCsrfCookie,
+  fakeServer,
+  openApp,
+  problem,
+  type FakeResponse,
+} from './testApp'
 
 const admin = () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } })
 
@@ -25,7 +32,7 @@ describe('页头', () => {
         return { status: 204 }
       },
     })
-    const page = await openApp('/')
+    const page = await openApp('/admin')
     expect(page.get('header').text()).toContain('admin（管理员）')
 
     await page.get('header button').trigger('click')
@@ -33,6 +40,7 @@ describe('页头', () => {
 
     expect(requests.map(({ url }) => url)).toEqual([
       '/api/auth/me',
+      '/api/batches',
       '/api/auth/logout',
       '/api/auth/me',
     ])
@@ -41,18 +49,43 @@ describe('页头', () => {
     expect(page.get('header').text()).toBe('选题双选与调剂系统')
   })
 
+  it('CSRF 令牌失效时换新令牌再退出一次，返回前按钮不可用', async () => {
+    let respond = (_response: FakeResponse) => {}
+    const requests = fakeServer({
+      'GET /api/auth/me': admin,
+      'POST /api/auth/logout': () => new Promise((resolve) => (respond = resolve)),
+    })
+    const page = await openApp('/admin')
+    deleteCsrfCookie()
+
+    await page.get('header button').trigger('click')
+    await flushPromises()
+
+    expect(page.get<HTMLButtonElement>('header button').element.disabled).toBe(true)
+    respond({ status: 204 })
+    await flushPromises()
+    expect(requests.map(({ url }) => url)).toEqual([
+      '/api/auth/me',
+      '/api/batches',
+      '/api/auth/logout',
+      '/api/auth/me',
+      '/api/auth/logout',
+      '/api/auth/me',
+    ])
+  })
+
   it('退出失败时提示原因，仍是登录状态', async () => {
     fakeServer({
       'GET /api/auth/me': admin,
       'POST /api/auth/logout': () => problem(500, 'INTERNAL_ERROR'),
     })
-    const page = await openApp('/')
+    const page = await openApp('/admin')
 
     await page.get('header button').trigger('click')
     await flushPromises()
 
     expect(page.text()).toContain('操作失败，请稍后重试（追踪号：trace-1）')
-    expect(location.pathname).toBe('/')
+    expect(location.pathname).toBe('/admin')
     expect(page.get('header').text()).toContain('admin（管理员）')
   })
 })
