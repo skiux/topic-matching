@@ -68,7 +68,8 @@ public class ApplicationService {
         TopicPlaces topic = getVisibleTopic(batchId, topicId, student);
         requireMayApply(topic, topicId, all, round);
         applicationLimitService.occupy(roundId, topicId);
-        requirePlaces(topic);
+        // Read again, because the capacity can have changed while the counter was locked by somebody else
+        requirePlaces(getVisibleTopic(batchId, topicId, student));
 
         Application application = withdrawn == null ? new Application() : withdrawn;
         application.setRoundId(roundId);
