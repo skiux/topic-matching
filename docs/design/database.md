@@ -45,7 +45,7 @@
 | `allocation_run` | id, batch_id, round_id, run_no, status, algorithm_version, seed, snapshot_json, input_sha256, snapshot_sha256, pool_size, preference_count, random_count, unassigned_count, triggered_by, started_at, finished_at, committed_by, committed_at, voided_by, voided_at, void_reason, planned_flag, committed_flag | snapshot_json 为规范化 JSON，存 LONGTEXT；planned_flag、committed_flag 为生成列，状态为 PLANNED、COMMITTED 时分别为 1，否则为 NULL（`docs/design/allocation.md` 第 4.2 节） |
 | `allocation_detail` | run_id, sequence_no, student_id, major_id, match_type, topic_id, teacher_id, preference_rank, application_id, candidate_count, drawn_index, preference_misses, unmatched_reason_code, admission_id | 洗牌顺序与分配依据（`docs/design/allocation.md` 第 4.3 节） |
 | `publication` | id, batch_id, round_id, version_no, content_snapshot, published_at, publisher_id | round_id 为空表示最终公示；快照不可变（决策 0015） |
-| `operation_log` | id, batch_id, round_id, actor_id, action, entity_type, entity_id, student_id, topic_id, before_state, after_state, reason, created_at | 只追加不修改，按 id 排序；before/after 只记状态和 ID，不记个人信息；数值型配置（名额、容量、配额、选报上限、K、时间窗）记录前后的值，调剂的运行摘要、调剂池人数和输入差异按 `docs/design/allocation.md` 记录（决策 0007 第 5 条、0019 第 8 条） |
+| `operation_log` | id, batch_id, round_id, actor_id, action, entity_type, entity_id, student_id, topic_id, before_state, after_state, reason_code, reason, created_at | 只追加不修改，按 id 排序；actor_id 为空表示 SYSTEM；before_state、after_state 为 JSON 对象，例如 `{"status": "SUBMITTED"}`；没有单列主键的对象，entity_id 取主键中除批次、轮次、题目外的一列（教师名额为 teacher_id，参与记录为 student_id，专业配额为 major_id），选报限额取 topic_id；before/after 只记状态和 ID，不记个人信息；数值型配置（名额、容量、配额、选报上限、K、时间窗）记录前后的值，调剂的运行摘要、调剂池人数和输入差异按 `docs/design/allocation.md` 记录（决策 0007 第 5 条、0019 第 8 条） |
 
 需求文档 v1.2 的 `active_admission` 由 `admission` 单表取代：只保存当前占位会丢失取消历史，调剂明细和公示快照也无法稳定引用。
 
@@ -97,7 +97,7 @@
 
 C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属于快照不一致，由提交时的快照核对发现（`docs/design/allocation.md` 第 5.3 节第 5 步），返回 ALLOCATION_SNAPSHOT_MISMATCH，而不是 RECONCILIATION_FAILED（AC-67）。I4 的另一侧因此不列入核对。
 
-## 6. 留待 M2 确定
+## 6. M2 的结论
 
-- operation_log 的分区或归档方式（数据量预计不大，可能不需要）；
-- 版本号列或乐观锁是否需要（目前以守护行加锁为主）。
+- **operation_log 不分区、不归档**：按 1000 名学生、2 个双选轮和 1 个调剂轮估算，每人每轮至多 3 个志愿，每个志愿 2–4 次状态变更，一个批次约 3 万条。按批次、学生、题目各建一个二级索引；InnoDB 的二级索引末尾带主键，可以直接按写入顺序读取。
+- **不设版本号列，不用乐观锁**：名额、志愿、录取的并发写入都在守护行的锁内完成，状态迁移用带原状态的条件更新，阶段推进要求携带预期的当前阶段。配置类数据（批次配置、本人题目）很少有两人同时修改，后写的覆盖先写的，流水保留前后的值。
