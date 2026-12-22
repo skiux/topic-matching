@@ -6,10 +6,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.CsrfConfigurer;
 import org.springframework.security.config.annotation.web.configurers.RequestCacheConfigurer;
+import org.springframework.security.core.session.SessionRegistry;
+import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
+import org.springframework.security.web.session.HttpSessionEventPublisher;
 
 import com.topicmatching.user.Role;
 
@@ -20,7 +23,8 @@ import jakarta.servlet.DispatcherType;
 class SecurityConfig {
 
     @Bean
-    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityResponses responses) {
+    SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityResponses responses,
+            SessionRegistry sessionRegistry) {
         return http
                 .authorizeHttpRequests(requests -> requests
                         // The original request has been authorized already; otherwise its error would turn into a 401
@@ -37,6 +41,11 @@ class SecurityConfig {
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
+                // Any number of sessions per user; they are registered so that SessionService can end them
+                .sessionManagement(sessions -> sessions
+                        .maximumSessions(-1)
+                        .sessionRegistry(sessionRegistry)
+                        .expiredSessionStrategy(responses::sessionEnded))
                 .csrf(CsrfConfigurer::spa)
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(responses::notLoggedIn)
@@ -44,6 +53,17 @@ class SecurityConfig {
                 // Saving the rejected request for a later redirect would open a session for every anonymous request
                 .requestCache(RequestCacheConfigurer::disable)
                 .build();
+    }
+
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
+
+    /** Tells the registry about sessions that time out or are closed by a logout. */
+    @Bean
+    HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
     }
 
     /** Stored hashes name their algorithm, currently {bcrypt}, so it can be changed later (ADR 0002, item 5). */

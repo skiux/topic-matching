@@ -15,6 +15,8 @@ public class SysUser {
     private String passwordHash;
     private Role role;
     private boolean enabled;
+    /** The administrator who disabled the account. */
+    private Long disabledBy;
     private Instant createdAt;
     private Instant updatedAt;
 }

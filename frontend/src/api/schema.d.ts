@@ -4,6 +4,163 @@
  */
 
 export interface paths {
+    "/api/admin/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    query: components["schemas"]["UserQuery"];
+                    page: components["schemas"]["PageQuery"];
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultUserResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["SaveAdminRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewPasswordResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["UserResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/users/{id}/reset-password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["NewPasswordResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -240,6 +397,21 @@ export interface components {
             password: string;
             username: string;
         };
+        NewPasswordResponse: {
+            password: string;
+            user: components["schemas"]["UserResponse"];
+        };
+        PageQuery: {
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+        };
+        PageResultUserResponse: {
+            items: components["schemas"]["UserResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
         ProblemResponse: {
             /** @enum {string} */
             code: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "INTERNAL_ERROR";
@@ -250,12 +422,30 @@ export interface components {
             title: string;
             traceId: string;
         };
+        SaveAdminRequest: {
+            username: string;
+        };
         SubmitRequest: {
             applyReason?: string;
             /** Format: int64 */
             roundId: number;
             /** Format: int64 */
             topicId: number;
+        };
+        UserQuery: {
+            /** @enum {string} */
+            role?: "ADMIN" | "TEACHER" | "STUDENT";
+            username?: string;
+        };
+        UserResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            enabled: boolean;
+            /** Format: int64 */
+            id: number;
+            /** @enum {string} */
+            role: "ADMIN" | "TEACHER" | "STUDENT";
+            username: string;
         };
     };
     responses: {

@@ -37,6 +37,7 @@
 | 人工指派、预分配 | ① 共享 → ② → ③④⑤ 条件更新 occupied + 1（同教师录取）→ ⑧ INSERT EFFECTIVE（保存 teacher、topic、major 快照）→ 更新 match_status → ⑨。这两类学生（MANUAL；第一轮填报开始前的 UNMATCHED）没有 SUBMITTED 的志愿，不触碰 ⑥⑦ |
 | 标记或取消 EXCLUDED | ① 共享 → ② → ⑥（该生 SUBMITTED 志愿涉及的题目）→ ⑦ SUBMITTED → CANCELLED（STUDENT_EXCLUDED）→ 更新 match_status → ⑨ |
 | 结算、推进、撤题、调剂冻结与提交 | ① 排他 → 在同一事务内完成全部处理。此时其他写事务都在 ① 上等待，事务内部的加锁顺序不会引起死锁 |
+| 重置密码、停用账号 | 不属于任何批次，不取 ①；按 id 升序锁 `sys_user` 行 → 更新 → ⑨。停用时同时锁操作者本人的行，并校验其仍为启用：两名管理员同时停用对方时只有一个成功，总有一名管理员可用 |
 
 ## 3. 事务实现要点
 

@@ -29,8 +29,8 @@ flowchart LR
 | `common/web` | 请求追踪号（traceId）、分页的请求与响应对象 | M1 |
 | `common/config` | Clock、Jackson 与时间设置、接口文档（springdoc） | M1 |
 | `common/transaction` | 写事务的注解 `@WriteTransaction`：事务与死锁、锁等待超时后的整体重试 | M2 |
-| `auth` | 安全配置、登录与退出、当前用户、401/403 处理 | M1 |
-| `user` | 账号与角色 | M1 |
+| `auth` | 安全配置、登录与退出、当前用户、401/403 处理、结束某个账号的全部会话 | M1 |
+| `user` | 账号与角色、随机密码的生成 | M1 |
 | `batch` | 批次、轮次、阶段与推进 | M1 起 |
 | `person` | 学生、教师、专业、导入与参与名单 | M3 |
 | `topic` | 题目、审核、面向专业 | M3 |
@@ -48,6 +48,11 @@ flowchart LR
 - `@Transactional` 只放在 Service 的 public 方法上，不在同一个类内部调用事务方法（ADR 0004、`docs/design/concurrency.md`）。
 - 所有录取（教师录取、调剂提交、人工指派、预分配）都经过 AdmissionService，名额与占位的校验只实现一处（明确需求；决策 0010 第 4 条、0012 第 2 条）。
 - 有第二种实现之前，Service 使用具体类，不先抽接口。
+
+重置密码或停用账号后结束该账号的会话：
+
+- `SessionRegistry` 在内存中登记全部会话（单实例，NFR-06），不限制同一用户的会话数。事务提交后，`SessionService.endAll` 把该账号的会话标记为过期，每个会话的下一次请求返回 401。
+- 登录在校验密码之后才登记会话，其间提交的重置或停用找不到这个会话。因此登录成功后再读一次账号，`updated_at` 有变化时按登录失败处理。
 
 ## 3. 前端
 

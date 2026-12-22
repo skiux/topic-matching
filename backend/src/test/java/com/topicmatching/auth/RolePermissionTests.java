@@ -16,6 +16,7 @@ import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ProblemDetailWriter;
 import com.topicmatching.user.Role;
+import com.topicmatching.user.UserService;
 
 /**
  * The three role areas (section 2.3 of the requirements specification). The endpoints here only
@@ -36,6 +38,10 @@ class RolePermissionTests {
 
     @Autowired
     private MockMvcTester mvc;
+
+    /** Needed by the login only. */
+    @MockitoBean
+    private UserService userService;
 
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("rolesAndAreas")
