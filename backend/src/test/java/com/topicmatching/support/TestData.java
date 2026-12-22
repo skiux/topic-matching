@@ -96,6 +96,29 @@ public class TestData {
         return topicId;
     }
 
+    /** Inserts the application only; the counter of the round and topic stays as it is. */
+    public long application(long roundId, long studentId, long topicId, int rank, String status, String reasonCode) {
+        return insert("""
+                INSERT INTO application (round_id, student_id, topic_id, preference_rank, status, reason_code,
+                                         submitted_at, updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, NOW(3), NOW(3))
+                """, roundId, studentId, topicId, rank, status, reasonCode);
+    }
+
+    /** Inserts the admission that belongs to an application; the occupied counters stay as they are. */
+    public long admission(long applicationId, String status) {
+        return insert("""
+                INSERT INTO admission (batch_id, student_id, topic_id, teacher_id, major_id, source, status,
+                                       application_id, round_id, created_at)
+                SELECT t.batch_id, ap.student_id, t.id, t.teacher_id, bs.major_id, 'DUAL_SELECTION', ?,
+                       ap.id, ap.round_id, NOW(3)
+                FROM application ap
+                JOIN topic t ON t.id = ap.topic_id
+                JOIN batch_student bs ON bs.batch_id = t.batch_id AND bs.student_id = ap.student_id
+                WHERE ap.id = ?
+                """, status, applicationId);
+    }
+
     private long user(String username, String role) {
         return insert("""
                 INSERT INTO sys_user (username, password_hash, role, enabled, created_at, updated_at)

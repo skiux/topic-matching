@@ -40,6 +40,7 @@ flowchart LR
 | `allocation` | 调剂冻结、提交、作废；其中 `algorithm` 子包不依赖 Spring 和 MyBatis | M2–M5 |
 | `publication` | 公示与导出 | M4–M5 |
 | `oplog` | 业务流水 | M2 起 |
+| `reconciliation` | 核对计数器和状态与明细是否一致；只读，直接查询各表 | M2 |
 
 规则：
 

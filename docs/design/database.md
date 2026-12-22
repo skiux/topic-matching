@@ -85,8 +85,8 @@
 | C3 | PENDING 的录取所在轮次不是进行中的双选轮，或该轮阶段不在 PROCESSING_1 至 CONFIRMING 之间 | I3 |
 | C4 | ALLOCATING 的学生所在批次的调剂轮不处于 FROZEN，或该生不在该轮 PLANNED 运行记录的明细中 | I4（只查 ALLOCATING 一侧，见下文）；§10.3 第 8 项 |
 | C5 | 调剂轮关闭前有 MANUAL 的学生；调剂轮关闭后有 UNMATCHED 或 ALLOCATING 的学生 | I5；§10.3 第 8 项 |
-| C6 | teacher_quota、topic、topic_major_quota 的 occupied 不等于按录取行保存的 teacher_id、topic_id、(topic_id, major_id) 统计的 PENDING、EFFECTIVE 录取数，或超过 capacity、effective_quota | I6；§10.3 第 2、4 项 |
-| C7 | round_topic_limit.active_count 不等于该轮该题 SUBMITTED、ADMITTED、CONFIRMED 的志愿数，或超过 application_limit | I7；§10.3 第 4、5 项 |
+| C6 | teacher_quota、topic、topic_major_quota 的 occupied 不等于按录取行保存的 teacher_id、topic_id、(topic_id, major_id) 统计的 PENDING、EFFECTIVE 录取数 | I6；§10.3 第 2、4 项 |
+| C7 | round_topic_limit.active_count 不等于该轮该题 SUBMITTED、ADMITTED、CONFIRMED 的志愿数 | I7；§10.3 第 4、5 项 |
 | C8 | 学生本轮 SUBMITTED、ADMITTED、CONFIRMED 的志愿数超过本轮上限（双选轮为 K，调剂轮为调剂志愿个数上限）；统计口径同第 3 节 | I7；§10.3 第 5 项 |
 | C9 | 已进入 CONFIRMING 或 CLOSED 的双选轮有 SUBMITTED 的志愿；已关闭的轮次有 SUBMITTED 或 ADMITTED 的志愿 | I8；§10.3 第 7 项 |
 | C10 | 同一调剂轮的 PLANNED 或 COMMITTED 运行记录多于一条；调剂轮处于 FROZEN，而 PLANNED 的运行记录不是恰好一条，或不处于 FROZEN 而有 PLANNED 的运行记录 | I9 |
@@ -94,6 +94,8 @@
 | C12 | EXCLUDED 的学生有 SUBMITTED 的志愿，或有 PENDING、EFFECTIVE 的录取 | I11 |
 | C13 | RETURNED、CANCELLED 的志愿没有原因码，或原因码不属于该状态的取值（`docs/design/state-machines.md` 第 2.1 节） | I12 |
 | C14 | 同一教师名下有效题目（待审核、已通过）的容量之和超过该教师在本批次的名额 | BR-07；§10.3 第 3 项 |
+
+实现在 `reconciliation` 包（`ReconciliationMapper.xml`）；C4、C10 依赖调剂运行记录，在 M5 建表时补充。计数器不超过上限由第 3 节的 CHECK 约束保证，C6、C7 不再重复检查。
 
 C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属于快照不一致，由提交时的快照核对发现（`docs/design/allocation.md` 第 5.3 节第 5 步），返回 ALLOCATION_SNAPSHOT_MISMATCH，而不是 RECONCILIATION_FAILED（AC-67）。I4 的另一侧因此不列入核对。
 
