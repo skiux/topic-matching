@@ -2,6 +2,7 @@ package com.topicmatching.application;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -12,6 +13,8 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.Round;
@@ -91,10 +94,7 @@ public class ApplicationService {
     @WriteTransaction
     public Application withdraw(long userId, long applicationId) {
         long studentId = personService.getStudentId(userId);
-        Application application = applicationMapper.selectById(applicationId);
-        if (application == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND);
-        }
+        Application application = get(applicationId);
         if (application.getStudentId() != studentId) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
@@ -113,9 +113,7 @@ public class ApplicationService {
         }
 
         applicationLimitService.release(roundId, application.getTopicId());
-        application.setStatus(ApplicationStatus.WITHDRAWN);
-        application.setUpdatedAt(clock.instant());
-        update(application, ApplicationStatus.SUBMITTED);
+        changeStatus(application, ApplicationStatus.WITHDRAWN, null);
         operationLogService.save(log(batchId, application).actorId(userId).action(OperationType.WITHDRAW_APPLICATION)
                 .before(Map.of("status", ApplicationStatus.SUBMITTED))
                 .after(Map.of("status", ApplicationStatus.WITHDRAWN)).build());
@@ -200,6 +198,38 @@ public class ApplicationService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public Application get(long applicationId) {
+        Application application = applicationMapper.selectById(applicationId);
+        if (application == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return application;
+    }
+
+    /**
+     * Marks a submitted application as admitted and cancels the student's other submitted ones of the round
+     * (APP-4, APP-7). Part of an admission, which holds the lock on the student and logs it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void admit(long batchId, Application application) {
+        long roundId = application.getRoundId();
+        List<Application> others = submitted(
+                applicationMapper.selectByStudent(batchId, application.getStudentId()), roundId)
+                .filter(other -> !other.getId().equals(application.getId()))
+                .sorted(Comparator.comparingLong(Application::getTopicId)).toList();
+        others.forEach(other -> applicationLimitService.release(roundId, other.getTopicId()));
+
+        changeStatus(application, ApplicationStatus.ADMITTED, null);
+        for (Application other : others) {
+            changeStatus(other, ApplicationStatus.CANCELLED, ApplicationReason.STUDENT_ADMITTED);
+            operationLogService.save(log(batchId, other).action(OperationType.CANCEL_APPLICATION)
+                    .before(Map.of("status", ApplicationStatus.SUBMITTED))
+                    .after(Map.of("status", ApplicationStatus.CANCELLED))
+                    .reasonCode(ApplicationReason.STUDENT_ADMITTED.name()).build());
+        }
+    }
+
     private Round getFillingRound(long roundId) {
         Round round = roundService.get(roundId);
         if (!round.isFilling()) {
@@ -214,6 +244,14 @@ public class ApplicationService {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return topic;
+    }
+
+    private void changeStatus(Application application, ApplicationStatus status, ApplicationReason reason) {
+        ApplicationStatus before = application.getStatus();
+        application.setStatus(status);
+        application.setReasonCode(reason);
+        application.setUpdatedAt(clock.instant());
+        update(application, before);
     }
 
     private void update(Application application, ApplicationStatus expected) {

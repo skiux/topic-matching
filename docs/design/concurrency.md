@@ -28,13 +28,13 @@
 | 操作 | 步骤 |
 | --- | --- |
 | 提交志愿 | ① 共享，校验阶段与时间窗 → ② 校验在批次内、未被排除、未匹配 → 在 ② 的锁内查询该生本轮对该题的记录（已有 SUBMITTED：DUPLICATE_APPLICATION）→ 校验面向专业、不在不能重报的集合中、本轮有效志愿数小于上限（在 ② 的锁内统计，见 `docs/design/database.md` 第 3 节）→ ⑥ 条件更新 active_count + 1（影响行数为 0：APPLICATION_LIMIT_REACHED）→ 不加锁读取题目余量和该生专业在该题的余量，为 0 时抛出 TOPIC_QUOTA_EXHAUSTED 或 MAJOR_QUOTA_EXHAUSTED，⑥ 的更新随事务回滚；录取时由统一录取服务在 ③④⑤ 的锁内复查 → ⑦ INSERT，或 WITHDRAWN → SUBMITTED → ⑨ |
-| 撤回志愿、教师退回 | ① 共享 → ② → ⑥ → ⑦ SUBMITTED → WITHDRAWN 或 RETURNED → ⑥ 计数 − 1 → ⑨ |
-| 教师录取 | ① 共享 → ② → ③④⑤ 校验三层余量 → 锁定该生其余志愿涉及的 ⑥ → ⑦ 本申请 SUBMITTED → ADMITTED，其余 SUBMITTED → CANCELLED（STUDENT_ADMITTED）→ ⑧ INSERT PENDING（保存 teacher、topic、major 快照）→ ③④⑤ 计数 + 1 → ⑥ 扣减其余志愿 → ⑨ |
+| 撤回志愿、教师退回 | ① 共享 → ② → ⑥ 计数 − 1 → ⑦ SUBMITTED → WITHDRAWN 或 RETURNED → ⑨ |
+| 教师录取 | ① 共享 → ② → ③④⑤ 条件更新 occupied + 1（`WHERE occupied + 1 <= capacity`，影响行数为 0 表示该层已满；三层都执行后，按题目、专业、教师的顺序报告，已加的计数随事务回滚）→ ⑥ 扣减该生其余志愿的计数 → ⑦ 本申请 SUBMITTED → ADMITTED，其余 SUBMITTED → CANCELLED（STUDENT_ADMITTED）→ ⑧ INSERT PENDING（保存 teacher、topic、major 快照）→ 更新 match_status → ⑨ |
 | 学生确认 | ① 共享 → ② → ⑦ ADMITTED → CONFIRMED → ⑧ PENDING → EFFECTIVE → ⑨（不触碰名额行） |
-| 拒绝、解除 | ① 共享 → ② → ③④⑤（按录取行上保存的 id）→ ⑥（拒绝，或解除 PENDING 的录取时，锁定该志愿所在题目的行）→ ⑦、⑧ 条件更新 → 三层计数 − 1；拒绝或解除 PENDING 时 active_count − 1（ADMITTED → CANCELLED）；解除 EFFECTIVE 时志愿保持 CONFIRMED，不触碰 ⑥ → ⑨ |
+| 拒绝、解除 | ① 共享 → ② → ③④⑤ 计数 − 1（按录取行上保存的 id）→ 拒绝或解除 PENDING 时 ⑥ active_count − 1、⑦ ADMITTED → CANCELLED；解除 EFFECTIVE 时志愿保持 CONFIRMED，不触碰 ⑥⑦ → ⑧ 条件更新 → 更新 match_status → ⑨ |
 | 调额、改容量、覆盖配额 | ① 共享 → ③ → ④ → ⑤ → 校验 BR-07（容量之和 ≤ 教师名额）和 BR-15（各层 ≥ 已占用）→ 更新 → ⑨ |
 | 教师提交、修改题目，管理员审核通过 | ① 共享 → ③（该教师的名额行，作为 BR-07 合计的守护行）→ ④ → 校验 BR-07（同一教师名下有效题目的容量之和 ≤ 教师名额）→ 更新题目；审核通过时按 `docs/design/database.md` 第 4 节预生成该题的配额与限额行→ ⑨。同一教师的两个并发请求在 ③ 上串行，不会都通过合计校验 |
-| 人工指派、预分配 | ① 共享 → ② → ③④⑤ 校验三层余量 → ⑧ INSERT EFFECTIVE（保存 teacher、topic、major 快照）→ ③④⑤ 计数 + 1 → 更新 match_status → ⑨。这两类学生（MANUAL；第一轮填报开始前的 UNMATCHED）没有 SUBMITTED 的志愿，不触碰 ⑥⑦ |
+| 人工指派、预分配 | ① 共享 → ② → ③④⑤ 条件更新 occupied + 1（同教师录取）→ ⑧ INSERT EFFECTIVE（保存 teacher、topic、major 快照）→ 更新 match_status → ⑨。这两类学生（MANUAL；第一轮填报开始前的 UNMATCHED）没有 SUBMITTED 的志愿，不触碰 ⑥⑦ |
 | 标记或取消 EXCLUDED | ① 共享 → ② → ⑥（该生 SUBMITTED 志愿涉及的题目）→ ⑦ SUBMITTED → CANCELLED（STUDENT_EXCLUDED）→ 更新 match_status → ⑨ |
 | 结算、推进、撤题、调剂冻结与提交 | ① 排他 → 在同一事务内完成全部处理。此时其他写事务都在 ① 上等待，事务内部的加锁顺序不会引起死锁 |
 

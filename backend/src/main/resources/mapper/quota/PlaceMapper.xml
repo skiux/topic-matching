@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.quota.PlaceMapper">
+
+    <update id="updateTeacherOccupied">
+        UPDATE teacher_quota
+        SET occupied = occupied + #{change}
+        WHERE batch_id = #{batchId} AND teacher_id = #{teacherId} AND occupied + #{change} &lt;= capacity
+    </update>
+
+    <update id="updateTopicOccupied">
+        UPDATE topic
+        SET occupied = occupied + #{change}
+        WHERE id = #{topicId} AND occupied + #{change} &lt;= capacity
+    </update>
+
+    <update id="updateMajorOccupied">
+        UPDATE topic_major_quota
+        SET occupied = occupied + #{change}
+        WHERE topic_id = #{topicId} AND major_id = #{majorId} AND occupied + #{change} &lt;= effective_quota
+    </update>
+</mapper>

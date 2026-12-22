@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.admission.AdmissionMapper">
+
+    <sql id="admission">
+        SELECT id, batch_id, student_id, topic_id, teacher_id, major_id, source, status, application_id, round_id,
+               created_at
+        FROM admission
+    </sql>
+
+    <select id="selectPendingByApplication" resultType="com.topicmatching.admission.Admission">
+        <include refid="admission"/>
+        <!-- The student and the batch find the row through the unique key -->
+        WHERE (batch_id, student_id) = (
+            SELECT r.batch_id, a.student_id
+            FROM application a
+            JOIN selection_round r ON r.id = a.round_id
+            WHERE a.id = #{applicationId})
+          AND active_flag = 1 AND application_id = #{applicationId} AND status = 'PENDING'
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO admission (batch_id, student_id, topic_id, teacher_id, major_id, source, status, application_id,
+                               round_id, created_at)
+        VALUES (#{batchId}, #{studentId}, #{topicId}, #{teacherId}, #{majorId}, #{source}, #{status},
+                #{applicationId}, #{roundId}, #{createdAt})
+    </insert>
+</mapper>

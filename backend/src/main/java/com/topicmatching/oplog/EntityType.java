@@ -7,5 +7,6 @@ public enum EntityType {
     TOPIC,
     MAJOR_QUOTA,
     ROUND,
-    APPLICATION
+    APPLICATION,
+    ADMISSION
 }

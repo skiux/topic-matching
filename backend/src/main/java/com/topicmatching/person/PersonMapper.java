@@ -8,7 +8,11 @@ interface PersonMapper {
 
     Long selectStudentId(long userId);
 
+    Long selectTeacherId(long userId);
+
     Participant selectParticipant(@Param("batchId") long batchId, @Param("studentId") long studentId);
 
     Participant selectParticipantForUpdate(@Param("batchId") long batchId, @Param("studentId") long studentId);
+
+    int updateMatchStatus(Participant participant);
 }
