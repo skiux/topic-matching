@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import { fakeServer, problem } from '@/__tests__/testApp'
 import http from '../http'
 
@@ -22,5 +23,19 @@ describe('axios 实例', () => {
     await expect(http.get('/any', { onConflict: reload })).rejects.toMatchObject({ status })
 
     expect(reload).toHaveBeenCalledTimes(calls)
+  })
+
+  it('409 之后重新加载数据又失败时，也提示原因', async () => {
+    fakeServer({
+      'GET /api/any': () => problem(409, 'STAGE_CLOSED'),
+      'GET /api/list': () => problem(500, 'INTERNAL_ERROR'),
+    })
+
+    await expect(
+      http.get('/any', { onConflict: async () => void (await http.get('/list')) }),
+    ).rejects.toMatchObject({ status: 409 })
+    await flushPromises()
+
+    expect(document.body.textContent).toContain('操作失败，请稍后重试（追踪号：trace-1）')
   })
 })

@@ -1,10 +1,11 @@
 import axios, { isAxiosError } from 'axios'
+import { showError } from './errors'
 
 declare module 'axios' {
   // The type parameters have to repeat those of the original declaration
   interface AxiosRequestConfig<D, P> {
     /** Called when the server answers 409, to reload the data shown on the page */
-    onConflict?: () => void
+    onConflict?: () => void | Promise<void>
   }
 }
 
@@ -15,7 +16,10 @@ declare module 'axios' {
 const http = axios.create({ baseURL: '/api' })
 
 http.interceptors.response.use(undefined, (error: unknown) => {
-  if (isAxiosError(error) && error.response?.status === 409) error.config?.onConflict?.()
+  if (isAxiosError(error) && error.response?.status === 409) {
+    // Nobody else waits for the reload, so its error has to be shown here
+    Promise.resolve(error.config?.onConflict?.()).catch(showError)
+  }
   return Promise.reject(error)
 })
 

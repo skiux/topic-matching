@@ -26,6 +26,8 @@ async function submit() {
   }
 
   if (auth.user) {
+    // Any value is safe: the router never leaves this site, and its guard opens the user's home page
+    // if the address is not a page of the user's role
     const { redirect } = route.query
     await router.replace(typeof redirect === 'string' ? redirect : '/')
   } else {
