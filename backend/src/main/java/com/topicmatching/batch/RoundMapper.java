@@ -6,4 +6,6 @@ import org.apache.ibatis.annotations.Mapper;
 interface RoundMapper {
 
     Round selectById(long id);
+
+    boolean selectAllocationClosed(long batchId);
 }

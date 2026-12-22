@@ -23,4 +23,12 @@ public class Admission {
     private Long applicationId;
     private Long roundId;
     private Instant createdAt;
+    /** When and by whom it was confirmed, declined or revoked; nobody if the system did it. */
+    private Instant decidedAt;
+    private Long decidedBy;
+
+    /** Whether the user asks again for what the user has already done (section 9.3 of the requirements). */
+    boolean hasBeenDecidedBy(long userId, AdmissionStatus decision) {
+        return status == decision && decidedBy != null && decidedBy == userId;
+    }
 }

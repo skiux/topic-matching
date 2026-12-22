@@ -5,4 +5,10 @@
     <select id="selectById" resultType="com.topicmatching.batch.Round">
         SELECT id, batch_id, stage, preference_limit FROM selection_round WHERE id = #{id}
     </select>
+
+    <select id="selectAllocationClosed" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM selection_round
+            WHERE batch_id = #{batchId} AND round_type = 'ALLOCATION' AND status = 'CLOSED')
+    </select>
 </mapper>

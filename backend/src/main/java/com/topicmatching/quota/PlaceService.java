@@ -36,4 +36,12 @@ public class PlaceService {
             throw new BusinessException(ErrorCode.TEACHER_QUOTA_EXHAUSTED);
         }
     }
+
+    /** Gives back the place at each level that an admission has taken. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void release(long batchId, long teacherId, long topicId, long majorId) {
+        placeMapper.updateTeacherOccupied(batchId, teacherId, -1);
+        placeMapper.updateTopicOccupied(topicId, -1);
+        placeMapper.updateMajorOccupied(topicId, majorId, -1);
+    }
 }

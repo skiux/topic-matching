@@ -14,6 +14,7 @@ CREATE TABLE `admission` (
   `round_id` bigint DEFAULT NULL,
   `created_at` datetime(3) NOT NULL,
   `decided_at` datetime(3) DEFAULT NULL,
+  `decided_by` bigint DEFAULT NULL,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_admission_active` (`batch_id`,`student_id`,`active_flag`),
   KEY `idx_admission_topic` (`topic_id`),

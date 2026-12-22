@@ -28,6 +28,7 @@ public class PersonService {
         return present(personMapper.selectTeacherId(userId));
     }
 
+    /** For a request of the student, who may only take part in batches with the student on the list. */
     @Transactional(readOnly = true)
     public Participant getParticipant(long batchId, long studentId) {
         return present(personMapper.selectParticipant(batchId, studentId));
@@ -39,7 +40,11 @@ public class PersonService {
      */
     @Transactional(propagation = Propagation.MANDATORY)
     public Participant lockParticipant(long batchId, long studentId) {
-        return present(personMapper.selectParticipantForUpdate(batchId, studentId));
+        Participant participant = personMapper.selectParticipantForUpdate(batchId, studentId);
+        if (participant == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "学生不在本批次的参与名单中");
+        }
+        return participant;
     }
 
     /** Call it with a locked participant only. */
@@ -49,7 +54,7 @@ public class PersonService {
         personMapper.updateMatchStatus(participant);
     }
 
-    /** An account without the person, or a student who is not on the list, asks for something of others. */
+    /** The user asks for something that belongs to others if the user is not the person or not on the list. */
     private static <T> T present(T value) {
         if (value == null) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);

@@ -4,9 +4,14 @@
 
     <sql id="admission">
         SELECT id, batch_id, student_id, topic_id, teacher_id, major_id, source, status, application_id, round_id,
-               created_at
+               created_at, decided_at, decided_by
         FROM admission
     </sql>
+
+    <select id="selectById" resultType="com.topicmatching.admission.Admission">
+        <include refid="admission"/>
+        WHERE id = #{id}
+    </select>
 
     <select id="selectPendingByApplication" resultType="com.topicmatching.admission.Admission">
         <include refid="admission"/>
@@ -25,4 +30,10 @@
         VALUES (#{batchId}, #{studentId}, #{topicId}, #{teacherId}, #{majorId}, #{source}, #{status},
                 #{applicationId}, #{roundId}, #{createdAt})
     </insert>
+
+    <update id="updateDecision">
+        UPDATE admission
+        SET status = #{admission.status}, decided_at = #{admission.decidedAt}, decided_by = #{admission.decidedBy}
+        WHERE id = #{admission.id} AND status = #{expected}
+    </update>
 </mapper>
