@@ -65,6 +65,18 @@ public class TestData {
                 """, batchId, roundNo);
     }
 
+    /** Puts the round into the stage, without what the application does when a stage begins or ends. */
+    public void stage(long roundId, String stage) {
+        jdbcClient.sql("UPDATE selection_round SET status = ?, stage = ? WHERE id = ?")
+                .params(List.of("CLOSED", "COMMITTED", "SKIPPED").contains(stage) ? "CLOSED" : "IN_PROGRESS",
+                        stage, roundId).update();
+    }
+
+    /** The account of a student. */
+    public long studentUser(long studentId) {
+        return jdbcClient.sql("SELECT user_id FROM student WHERE id = ?").param(studentId).query(Long.class).single();
+    }
+
     /** Adds the student to the batch with the student's present major. */
     public void participant(long batchId, long studentId) {
         jdbcClient.sql("""

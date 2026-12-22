@@ -1,0 +1,31 @@
+package com.topicmatching.person;
+
+import com.topicmatching.common.error.BusinessException;
+import com.topicmatching.common.error.ErrorCode;
+
+import lombok.Getter;
+import lombok.Setter;
+
+/** A student on the list of participants of a batch. */
+@Getter
+@Setter
+public class Participant {
+
+    private long batchId;
+    private long studentId;
+    /** The major when the student was added; quotas and eligibility use it, not the student's present major. */
+    private long majorId;
+    private MatchStatus matchStatus;
+
+    /** Rejects a student who cannot get an admission or apply for one at present. */
+    public void requireStatus(MatchStatus expected) {
+        if (matchStatus == expected) {
+            return;
+        }
+        throw new BusinessException(switch (matchStatus) {
+            case EXCLUDED -> ErrorCode.STUDENT_EXCLUDED_FROM_BATCH;
+            case MATCHED -> ErrorCode.STUDENT_ALREADY_ADMITTED;
+            default -> ErrorCode.INVALID_STATE_TRANSITION;
+        });
+    }
+}

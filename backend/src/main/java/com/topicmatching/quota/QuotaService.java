@@ -47,6 +47,16 @@ public class QuotaService {
         quotaMapper.insertApplicationLimits(topicId);
     }
 
+    /** Read without locks: an admission checks the places again when it takes them. */
+    @Transactional(readOnly = true)
+    public TopicPlaces getPlaces(long batchId, long topicId, long majorId) {
+        TopicPlaces places = quotaMapper.selectPlaces(topicId, majorId);
+        if (places == null || places.getBatchId() != batchId) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return places;
+    }
+
     @WriteTransaction
     public void updateTeacherQuota(long batchId, long teacherId, int capacity, long actorId) {
         batchGuard.lockShared(batchId);

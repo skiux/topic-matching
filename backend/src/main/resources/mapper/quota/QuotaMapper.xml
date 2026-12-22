@@ -25,6 +25,14 @@
         FOR UPDATE
     </select>
 
+    <select id="selectPlaces" resultType="com.topicmatching.quota.TopicPlaces">
+        SELECT t.batch_id, t.teacher_id, t.review_status = 'APPROVED' AS approved,
+               t.capacity - t.occupied AS topic_places, q.effective_quota - q.occupied AS major_places
+        FROM topic t
+        LEFT JOIN topic_major_quota q ON q.topic_id = t.id AND q.major_id = #{majorId}
+        WHERE t.id = #{topicId}
+    </select>
+
     <select id="selectValidCapacitySum" resultType="int">
         SELECT COALESCE(SUM(capacity), 0)
         FROM topic
