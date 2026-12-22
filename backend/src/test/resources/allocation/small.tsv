@@ -1,0 +1,7 @@
+sequence_no	student_id	major_id	match_type	topic_id	teacher_id	preference_rank	application_id	candidate_count	drawn_index	preference_misses	unmatched_reason_code
+1	1002	11	ALLOCATION_PREFERENCE	301	501	1	9003				
+2	1003	11	ALLOCATION_RANDOM	303	502			1	0	1:TOPIC_FULL	
+3	1004	11	UNASSIGNED					0			NO_ASSIGNABLE_TOPIC
+4	1001	11	ALLOCATION_PREFERENCE	302	501	2	9002			1:TOPIC_FULL	
+5	1006	12	ALLOCATION_RANDOM	304	502			2	1	1:TOPIC_FULL	
+6	1005	12	ALLOCATION_RANDOM	302	501			1	0	1:TOPIC_FULL,2:TOPIC_FULL	
