@@ -1,0 +1,77 @@
+# Production on a single server. Before the first start, in this directory:
+#   install -m 600 .env.example .env          and fill in the passwords
+#   ./create-certificate.sh <host name>       or put a certificate into certs/
+# Start: docker compose up -d --build
+# Upgrade: back up the database, then use the same command. The backend migrates the tables when it starts.
+# After replacing the certificate: docker compose restart nginx
+name: topic-matching
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "5"
+
+services:
+  # The only service that publishes ports
+  nginx:
+    <<: *defaults
+    build:
+      context: ..
+      dockerfile: frontend/Dockerfile
+    environment:
+      TZ: UTC
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      # The long syntax, because the short one creates a missing directory instead of reporting it
+      - type: bind
+        source: ./certs
+        target: /etc/nginx/certs
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  backend:
+    <<: *defaults
+    build: ../backend
+    environment:
+      TZ: UTC
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: mysql
+      DB_NAME: topic_matching
+      DB_USERNAME: topic_matching
+      DB_PASSWORD: ${DB_PASSWORD:?set it in deploy/.env}
+      # Not needed any more once there is an administrator
+      INITIAL_ADMIN_USERNAME: ${INITIAL_ADMIN_USERNAME:-}
+      INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  mysql:
+    <<: *defaults
+    # Same patch version as local development and CI (ADR 0005)
+    image: mysql:8.4.13
+    environment:
+      TZ: UTC
+      MYSQL_DATABASE: topic_matching
+      MYSQL_USER: topic_matching
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set it in deploy/.env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?set it in deploy/.env}
+    volumes:
+      - ./mysql/conf.d:/etc/mysql/conf.d:ro
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # The image's first-start initialisation runs without TCP, so a TCP ping succeeds only once it is done
+      test: ["CMD", "mysqladmin", "ping", "--host=127.0.0.1", "--silent"]
+      start_period: 120s
+
+volumes:
+  mysql-data:

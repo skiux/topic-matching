@@ -70,3 +70,37 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - run: python3 scripts/check-rules.py
+
+  # Builds and starts the production setup, then checks it from outside
+  deployment:
+    name: Deployment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: deploy
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Create .env and a certificate
+        run: |
+          # Gives every empty value in the example a value of its own
+          sed -E 's/^(.+)=$/\1=ci-\1/' .env.example > .env
+          ./create-certificate.sh localhost
+
+      - name: Build and start
+        # Compose itself waits without a limit while a container keeps restarting
+        timeout-minutes: 6
+        run: docker compose up --detach --build --wait
+
+      - name: Smoke test
+        run: |
+          set -a
+          source .env
+          ./smoke-test.sh
+
+      - name: Show the containers and their logs
+        if: failure()
+        run: |
+          docker compose ps --all
+          docker compose logs --no-color
