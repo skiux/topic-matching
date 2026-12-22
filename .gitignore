@@ -10,6 +10,7 @@ target/
 *.class
 *.log
 hs_err_pid*
+.jqwik-database
 
 # Frontend
 node_modules/

@@ -28,6 +28,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.support.BrowserClient;
+import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.user.Role;
 import com.topicmatching.user.UserService;
 
@@ -46,13 +47,16 @@ class SessionAuthenticationTests {
     private UserService userService;
 
     @Autowired
+    private DatabaseCleaner databaseCleaner;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private BrowserClient browser;
 
     @BeforeEach
     void createAccount() {
-        jdbcTemplate.update("DELETE FROM sys_user");
+        databaseCleaner.clean();
         userService.save("T001", "right-password", Role.TEACHER);
         browser = new BrowserClient(port);
     }

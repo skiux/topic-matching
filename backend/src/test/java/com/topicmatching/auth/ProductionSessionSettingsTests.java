@@ -11,10 +11,10 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import com.topicmatching.support.BrowserClient;
+import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.user.Role;
 import com.topicmatching.user.UserService;
 
@@ -37,12 +37,12 @@ class ProductionSessionSettingsTests {
     private UserService userService;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private DatabaseCleaner databaseCleaner;
 
     @Test
     @DisplayName("AC-84 ① 生产配置：会话 cookie 带 Secure、HttpOnly 和 SameSite=Lax")
     void sessionCookieIsSecure() {
-        jdbcTemplate.update("DELETE FROM sys_user");
+        databaseCleaner.clean();
         userService.save("T001", "right-password", Role.TEACHER);
 
         HttpResponse<String> response = new BrowserClient(port).login("T001", "right-password");

@@ -17,6 +17,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.user.Role;
 import com.topicmatching.user.SysUser;
 import com.topicmatching.user.UserService;
@@ -34,11 +35,14 @@ class DbUserDetailsServiceTests {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private DatabaseCleaner databaseCleaner;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void deleteAccounts() {
-        jdbcTemplate.update("DELETE FROM sys_user");
+    void emptyDatabase() {
+        databaseCleaner.clean();
     }
 
     @Test

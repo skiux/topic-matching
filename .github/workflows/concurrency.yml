@@ -1,0 +1,45 @@
+name: Concurrency
+
+# Repeats the tests tagged "concurrency", before a milestone is accepted (development plan 4.5).
+# CI runs each of them once.
+on:
+  workflow_dispatch:
+    inputs:
+      repetitions:
+        description: Rounds per test
+        type: number
+        default: 50
+
+permissions:
+  contents: read
+
+jobs:
+  repeat:
+    name: Repeat concurrency tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TEST_DB_URL: jdbc:mysql://127.0.0.1:3306/topic_matching_test
+      TEST_DB_USERNAME: topic_matching
+      TEST_DB_PASSWORD: topic_matching
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/start-mysql
+        with:
+          database: topic_matching_test
+          username: ${{ env.TEST_DB_USERNAME }}
+          password: ${{ env.TEST_DB_PASSWORD }}
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Repeat the tests
+        working-directory: backend
+        env:
+          REPETITIONS: ${{ inputs.repetitions }}
+        # The coverage threshold is meant for the whole suite, so stop before the verify phase
+        run: ./mvnw -B -ntp test -Dgroups=concurrency -Dconcurrency.repetitions="$REPETITIONS"

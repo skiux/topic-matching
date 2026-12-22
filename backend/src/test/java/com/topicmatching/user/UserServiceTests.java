@@ -6,6 +6,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.Collections;
+import java.util.List;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -15,6 +17,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.topicmatching.support.ConcurrentTest;
+import com.topicmatching.support.DatabaseCleaner;
+import com.topicmatching.support.Race;
 
 @SpringBootTest
 class UserServiceTests {
@@ -29,11 +35,14 @@ class UserServiceTests {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private DatabaseCleaner databaseCleaner;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void deleteAccounts() {
-        jdbcTemplate.update("DELETE FROM sys_user");
+    void emptyDatabase() {
+        databaseCleaner.clean();
     }
 
     @Test
@@ -70,5 +79,17 @@ class UserServiceTests {
         assertThat(userService.getByUsername("t001")).isPresent();
         assertThatThrownBy(() -> userService.save("t001", "password", Role.STUDENT))
                 .isInstanceOf(DuplicateKeyException.class);
+    }
+
+    @ConcurrentTest
+    @DisplayName("并发创建同名账号：只有一个成功")
+    void concurrentCreationOfOneUsername() throws Exception {
+        List<Race.Outcome<SysUser>> outcomes =
+                Race.run(Collections.nCopies(8, () -> userService.save("T001", "password", Role.TEACHER)));
+
+        assertThat(outcomes).filteredOn(Race.Outcome::succeeded).hasSize(1);
+        assertThat(outcomes).filteredOn(outcome -> !outcome.succeeded()).hasSize(7)
+                .allSatisfy(outcome -> assertThat(outcome.error()).isInstanceOf(DuplicateKeyException.class));
+        assertThat(userService.countByRole(Role.TEACHER)).isEqualTo(1);
     }
 }

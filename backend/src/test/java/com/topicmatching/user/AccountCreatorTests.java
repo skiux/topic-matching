@@ -17,6 +17,8 @@ import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import com.topicmatching.support.DatabaseCleaner;
+
 @SpringBootTest
 @ExtendWith(OutputCaptureExtension.class)
 class AccountCreatorTests {
@@ -28,11 +30,14 @@ class AccountCreatorTests {
     private PasswordEncoder passwordEncoder;
 
     @Autowired
+    private DatabaseCleaner databaseCleaner;
+
+    @Autowired
     private JdbcTemplate jdbcTemplate;
 
     @BeforeEach
-    void deleteAccounts() {
-        jdbcTemplate.update("DELETE FROM sys_user");
+    void emptyDatabase() {
+        databaseCleaner.clean();
     }
 
     @Test
