@@ -23,6 +23,9 @@ spring:
     locale: zh_CN
     locale-resolver: fixed
 
+app:
+  business-zone: Asia/Shanghai
+
 server:
   servlet:
     session:

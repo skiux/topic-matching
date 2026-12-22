@@ -3,11 +3,13 @@ package com.topicmatching.common.config;
 import java.time.Clock;
 import java.time.ZoneOffset;
 
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 @Configuration(proxyBeanMethods = false)
-class ClockConfig {
+@EnableConfigurationProperties(AppProperties.class)
+class TimeConfig {
 
     /**
      * The only source of the current time (ADR 0003). It ticks in milliseconds, the precision of the

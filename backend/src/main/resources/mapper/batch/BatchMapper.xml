@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.batch.BatchMapper">
+
+    <select id="selectAll" resultType="com.topicmatching.batch.Batch">
+        SELECT id, name, created_at
+        FROM selection_batch
+        ORDER BY created_at DESC, id DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO selection_batch (name, created_at)
+        VALUES (#{name}, #{createdAt})
+    </insert>
+</mapper>
