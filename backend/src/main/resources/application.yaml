@@ -18,6 +18,10 @@ spring:
         preserveInstants: true
         characterEncoding: UTF-8
         connectionCollation: utf8mb4_0900_ai_ci
+  web:
+    # Validation messages are in Chinese whatever language the browser asks for
+    locale: zh_CN
+    locale-resolver: fixed
 
 mybatis:
   mapper-locations: classpath:mapper/**/*.xml
@@ -32,3 +36,7 @@ management:
   endpoint:
     health:
       show-details: when-authorized
+
+logging:
+  pattern:
+    correlation: "[%X{traceId:-}] "
