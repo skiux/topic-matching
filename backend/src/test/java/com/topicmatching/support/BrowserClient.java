@@ -1,0 +1,102 @@
+package com.topicmatching.support;
+
+import java.io.IOException;
+import java.net.CookieManager;
+import java.net.HttpCookie;
+import java.net.URI;
+import java.net.URLEncoder;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublishers;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+
+import com.jayway.jsonpath.JsonPath;
+
+/**
+ * Calls a running server the way the web client does: it keeps cookies and returns the CSRF token
+ * from the {@code XSRF-TOKEN} cookie in the {@code X-XSRF-TOKEN} header. Redirects are not followed.
+ */
+public class BrowserClient {
+
+    private static final String CSRF_HEADER = "X-XSRF-TOKEN";
+
+    private final CookieManager cookies = new CookieManager();
+    private final HttpClient http = HttpClient.newBuilder().cookieHandler(cookies).build();
+    private final String baseUrl;
+
+    public BrowserClient(int port) {
+        this.baseUrl = "http://localhost:" + port;
+    }
+
+    public HttpResponse<String> get(String path, String... headers) {
+        return send(request(path, headers).GET());
+    }
+
+    /** Fetches a CSRF token first, as the login page does. */
+    public HttpResponse<String> login(String username, String password) {
+        get("/api/auth/me");
+        return postForm("/api/auth/login", loginForm(username, password), csrfToken());
+    }
+
+    public HttpResponse<String> logout() {
+        return postForm("/api/auth/logout", "", csrfToken());
+    }
+
+    /** @param csrfToken value of the header; null to leave it out */
+    public HttpResponse<String> postForm(String path, String form, String csrfToken) {
+        HttpRequest.Builder request = request(path)
+                .header("Content-Type", "application/x-www-form-urlencoded")
+                .POST(BodyPublishers.ofString(form));
+        if (csrfToken != null) {
+            request.header(CSRF_HEADER, csrfToken);
+        }
+        return send(request);
+    }
+
+    public static String loginForm(String username, String password) {
+        return "username=" + URLEncoder.encode(username, StandardCharsets.UTF_8)
+                + "&password=" + URLEncoder.encode(password, StandardCharsets.UTF_8);
+    }
+
+    public String csrfToken() {
+        return cookie("XSRF-TOKEN");
+    }
+
+    /** The value of a stored cookie, or null. */
+    public String cookie(String name) {
+        return cookies.getCookieStore().getCookies().stream()
+                .filter(cookie -> cookie.getName().equals(name))
+                .map(HttpCookie::getValue)
+                .findFirst().orElse(null);
+    }
+
+    /** The {@code Set-Cookie} headers of a response for one cookie. */
+    public static List<String> setCookieHeaders(HttpResponse<?> response, String name) {
+        return response.headers().allValues("Set-Cookie").stream()
+                .filter(header -> header.startsWith(name + "="))
+                .toList();
+    }
+
+    public static <T> T json(HttpResponse<String> response, String path) {
+        return JsonPath.read(response.body(), path);
+    }
+
+    private HttpRequest.Builder request(String path, String... headers) {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create(baseUrl + path));
+        return headers.length == 0 ? request : request.headers(headers);
+    }
+
+    private HttpResponse<String> send(HttpRequest.Builder request) {
+        try {
+            return http.send(request.build(), BodyHandlers.ofString(StandardCharsets.UTF_8));
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+}
