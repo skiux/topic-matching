@@ -1,18 +1,39 @@
 package com.topicmatching.batch;
 
 import java.time.Clock;
+import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.topicmatching.common.error.BusinessException;
+import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.transaction.WriteTransaction;
+import com.topicmatching.oplog.EntityType;
+import com.topicmatching.oplog.OperationLog;
+import com.topicmatching.oplog.OperationLogService;
+import com.topicmatching.oplog.OperationType;
+import com.topicmatching.quota.ApplicationLimitService;
 
 import lombok.RequiredArgsConstructor;
 
+/** Batches and their configuration (FR-01). */
 @Service
 @RequiredArgsConstructor
 public class BatchService {
 
     private final BatchMapper batchMapper;
+    private final RoundMapper roundMapper;
+    private final BatchGuard batchGuard;
+    private final ApplicationLimitService applicationLimitService;
+    private final OperationLogService operationLogService;
     private final Clock clock;
 
     @Transactional(readOnly = true)
@@ -20,13 +41,109 @@ public class BatchService {
         return batchMapper.selectAll();
     }
 
-    @Transactional
-    public Batch save(String name) {
+    /** From one snapshot, because the batch, its rounds and its windows are read one after the other. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public BatchDetails get(long batchId) {
+        return load(batchId);
+    }
+
+    /**
+     * Creates a draft from the template.
+     *
+     * @param actorId null for the system
+     */
+    @WriteTransaction
+    public BatchDetails save(String name, int dualSelectionRounds, Instant topicReviewStartAt, Long actorId) {
+        BatchSchedule schedule = BatchSchedule.create(dualSelectionRounds, topicReviewStartAt);
         Batch batch = new Batch();
         batch.setName(name);
         batch.setStatus(BatchStatus.DRAFT);
         batch.setCreatedAt(clock.instant());
         batchMapper.insert(batch);
-        return batch;
+        store(batch.getId(), List.of(), schedule);
+
+        Map<String, Object> after = new HashMap<>(schedule.state());
+        after.put("status", BatchStatus.DRAFT);
+        operationLogService.save(log(batch.getId(), actorId, OperationType.CREATE_BATCH).after(after).build());
+        return new BatchDetails(batch, schedule);
+    }
+
+    /** @param windows see {@link BatchSchedule#change} */
+    @WriteTransaction
+    public BatchDetails updateRounds(long batchId, List<RoundSettings> dualSelection, RoundSettings allocation,
+            List<StageWindow> windows, long actorId) {
+        // Tried without the lock first, because invalid settings are reported before a closed batch
+        load(batchId).schedule().change(dualSelection, allocation, windows);
+        Batch batch = batchGuard.lockExclusive(batchId);
+        BatchSchedule before = load(batchId).schedule();
+        BatchSchedule after = before.change(dualSelection, allocation, windows);
+        before.requireMayBecome(after, batch.getStatus() != BatchStatus.DRAFT);
+
+        if (!after.state().equals(before.state())) {
+            store(batchId, before.rounds(), after);
+            operationLogService.save(log(batchId, actorId, OperationType.UPDATE_ROUNDS)
+                    .before(before.state()).after(after.state()).build());
+        }
+        return new BatchDetails(batch, after);
+    }
+
+    /** BAT-1: the review of the topics begins. */
+    @WriteTransaction
+    public BatchDetails start(long batchId, long actorId) {
+        Batch batch = batchGuard.lockExclusive(batchId);
+        BatchSchedule schedule = load(batchId).schedule();
+        if (batch.getStatus() == BatchStatus.IN_PROGRESS) {
+            if (!Objects.equals(batch.getStartedBy(), actorId)) {
+                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+            }
+            return new BatchDetails(batch, schedule);
+        }
+        schedule.check();
+
+        batch.setStatus(BatchStatus.IN_PROGRESS);
+        batch.setStartedBy(actorId);
+        batchMapper.updateStarted(batch);
+        operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
+                .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
+        return new BatchDetails(batch, schedule);
+    }
+
+    private BatchDetails load(long batchId) {
+        Batch batch = batchMapper.selectById(batchId);
+        if (batch == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return new BatchDetails(batch,
+                new BatchSchedule(roundMapper.selectByBatch(batchId), roundMapper.selectStages(batchId)));
+    }
+
+    /** Also sets the ids of new rounds and keeps the application limits of the topics in step with the rounds. */
+    private void store(long batchId, List<Round> present, BatchSchedule schedule) {
+        Map<Long, Round> old = present.stream().collect(Collectors.toMap(Round::getId, Function.identity()));
+        List<Long> kept = schedule.rounds().stream().map(Round::getId).toList();
+        roundMapper.deleteStages(batchId);
+        old.keySet().stream().filter(roundId -> !kept.contains(roundId)).forEach(roundId -> {
+            applicationLimitService.removeRound(roundId);
+            roundMapper.delete(roundId);
+        });
+
+        // From the last one, because the allocation round has to give its number to a new round
+        for (int index = kept.size() - 1; index >= 0; index--) {
+            Round round = schedule.rounds().get(index);
+            Integer oldLimit = null;
+            if (round.getId() == null) {
+                roundMapper.insert(batchId, round);
+            } else {
+                oldLimit = old.get(round.getId()).getDefaultApplicationLimit();
+                roundMapper.update(round);
+            }
+            applicationLimitService.updateDefault(round.getId(), oldLimit, round.getDefaultApplicationLimit());
+        }
+        schedule.stages().forEach(window -> roundMapper.insertStage(batchId, window));
+    }
+
+    private static OperationLog.OperationLogBuilder log(long batchId, Long actorId, OperationType action) {
+        return OperationLog.builder().batchId(batchId).actorId(actorId).action(action)
+                .entityType(EntityType.BATCH).entityId(batchId);
     }
 }

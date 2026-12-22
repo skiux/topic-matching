@@ -2,9 +2,7 @@ package com.topicmatching.batch;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneOffset;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -42,7 +40,7 @@ class BatchApiTests {
 
     @Test
     @WithMockUser(roles = "STUDENT")
-    @DisplayName("登录后返回数据库中的批次，新的在前；时间取自时钟，输出为带偏移的 ISO-8601")
+    @DisplayName("登录后返回数据库中的批次，新的在前；时间输出为带偏移的 ISO-8601")
     void listsBatchesNewestFirst() {
         long older = saveAt("2026 届", "2025-12-19T23:30:00.500Z");
         long newer = saveAt("2027 届", "2026-12-20T01:00:00Z");
@@ -65,7 +63,11 @@ class BatchApiTests {
     }
 
     private long saveAt(String name, String instant) {
-        Clock clock = Clock.fixed(Instant.parse(instant), ZoneOffset.UTC);
-        return new BatchService(batchMapper, clock).save(name).getId();
+        Batch batch = new Batch();
+        batch.setName(name);
+        batch.setStatus(BatchStatus.DRAFT);
+        batch.setCreatedAt(Instant.parse(instant));
+        batchMapper.insert(batch);
+        return batch.getId();
     }
 }

@@ -13,4 +13,27 @@
         SET active_count = active_count - 1
         WHERE round_id = #{roundId} AND topic_id = #{topicId}
     </update>
+
+    <insert id="insertMissing">
+        INSERT INTO round_topic_limit (round_id, topic_id, application_limit)
+        SELECT r.id, t.id, #{limit}
+        FROM selection_round r
+        JOIN topic t ON t.batch_id = r.batch_id AND t.review_status = 'APPROVED'
+        LEFT JOIN round_topic_limit l ON l.round_id = r.id AND l.topic_id = t.id
+        WHERE r.id = #{roundId} AND l.topic_id IS NULL
+    </insert>
+
+    <update id="updateLimit">
+        UPDATE round_topic_limit
+        SET application_limit = #{newLimit}
+        WHERE round_id = #{roundId} AND application_limit = #{oldLimit}
+    </update>
+
+    <delete id="deleteByLimit">
+        DELETE FROM round_topic_limit WHERE round_id = #{roundId} AND application_limit = #{limit}
+    </delete>
+
+    <delete id="deleteByRound">
+        DELETE FROM round_topic_limit WHERE round_id = #{roundId}
+    </delete>
 </mapper>

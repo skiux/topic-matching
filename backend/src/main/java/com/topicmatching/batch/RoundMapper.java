@@ -1,11 +1,38 @@
 package com.topicmatching.batch;
 
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 @Mapper
 interface RoundMapper {
 
     Round selectById(long id);
 
+    /** In their order. */
+    List<Round> selectByBatch(long batchId);
+
     boolean selectAllocationClosed(long batchId);
+
+    /** Inserts a round that has not started and sets its generated id. */
+    int insert(@Param("batchId") long batchId, @Param("round") Round round);
+
+    /** Stores the number and the settings, not the progress. */
+    int update(Round round);
+
+    int delete(long id);
+
+    /** The time windows of the batch and its rounds in the order of the stages. */
+    List<StageWindow> selectStages(long batchId);
+
+    /** Null if the batch is not in this stage: not started, or the first round has begun. */
+    StageWindow selectCurrentTopicReview(long batchId);
+
+    /** Null if the round is not in this stage. */
+    StageWindow selectCurrentStage(@Param("roundId") long roundId, @Param("stage") Stage stage);
+
+    int insertStage(@Param("batchId") long batchId, @Param("window") StageWindow window);
+
+    int deleteStages(long batchId);
 }

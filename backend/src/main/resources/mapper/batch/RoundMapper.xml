@@ -2,8 +2,17 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.batch.RoundMapper">
 
+    <sql id="round">
+        SELECT id, batch_id, round_no, round_type, status, stage, preference_limit, default_application_limit
+        FROM selection_round
+    </sql>
+
     <select id="selectById" resultType="com.topicmatching.batch.Round">
-        SELECT id, batch_id, stage, preference_limit FROM selection_round WHERE id = #{id}
+        <include refid="round"/> WHERE id = #{id}
+    </select>
+
+    <select id="selectByBatch" resultType="com.topicmatching.batch.Round">
+        <include refid="round"/> WHERE batch_id = #{batchId} ORDER BY round_no
     </select>
 
     <select id="selectAllocationClosed" resultType="boolean">
@@ -11,4 +20,74 @@
             SELECT 1 FROM selection_round
             WHERE batch_id = #{batchId} AND round_type = 'ALLOCATION' AND status = 'CLOSED')
     </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="round.id">
+        INSERT INTO selection_round (batch_id, round_no, round_type, preference_limit, default_application_limit)
+        VALUES (#{batchId}, #{round.roundNo}, #{round.roundType}, #{round.preferenceLimit},
+                #{round.defaultApplicationLimit})
+    </insert>
+
+    <update id="update">
+        UPDATE selection_round
+        SET round_no = #{roundNo}, preference_limit = #{preferenceLimit},
+            default_application_limit = #{defaultApplicationLimit}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM selection_round WHERE id = #{id}
+    </delete>
+
+    <!-- The columns of the windows are in the order of the record's components, which is how MyBatis maps them.
+         Sorted by the stage and not by the time, because a stage that was ended at its start has an empty window -->
+    <select id="selectStages" resultType="com.topicmatching.batch.StageWindow">
+        SELECT NULL AS round_no, stage_type, start_at, end_at
+        FROM batch_stage
+        WHERE batch_id = #{batchId}
+        UNION ALL
+        SELECT r.round_no, s.stage_type, s.start_at, s.end_at
+        FROM round_stage s
+        JOIN selection_round r ON r.id = s.round_id
+        WHERE r.batch_id = #{batchId}
+        ORDER BY round_no, FIELD(stage_type, 'FILLING', 'PROCESSING_1', 'PROCESSING_2', 'PROCESSING_3', 'CONFIRMING')
+    </select>
+
+    <select id="selectCurrentTopicReview" resultType="com.topicmatching.batch.StageWindow">
+        SELECT NULL AS round_no, s.stage_type, s.start_at, s.end_at
+        FROM batch_stage s
+        JOIN selection_batch b ON b.id = s.batch_id AND b.status = 'IN_PROGRESS'
+        WHERE s.batch_id = #{batchId} AND s.stage_type = 'TOPIC_REVIEW'
+          AND NOT EXISTS (SELECT 1 FROM selection_round r WHERE r.batch_id = b.id AND r.status != 'NOT_STARTED')
+    </select>
+
+    <select id="selectCurrentStage" resultType="com.topicmatching.batch.StageWindow">
+        SELECT r.round_no, s.stage_type, s.start_at, s.end_at
+        FROM round_stage s
+        JOIN selection_round r ON r.id = s.round_id AND r.stage = s.stage_type
+        WHERE s.round_id = #{roundId} AND s.stage_type = #{stage}
+    </select>
+
+    <insert id="insertStage">
+        <choose>
+            <when test="window.roundNo == null">
+                INSERT INTO batch_stage (batch_id, stage_type, start_at, end_at)
+                VALUES (#{batchId}, #{window.stage}, #{window.startAt}, #{window.endAt})
+            </when>
+            <otherwise>
+                INSERT INTO round_stage (round_id, stage_type, start_at, end_at)
+                SELECT id, #{window.stage}, #{window.startAt}, #{window.endAt}
+                FROM selection_round
+                WHERE batch_id = #{batchId} AND round_no = #{window.roundNo}
+            </otherwise>
+        </choose>
+    </insert>
+
+    <delete id="deleteStages">
+        DELETE bs, rs
+        FROM selection_batch b
+        LEFT JOIN batch_stage bs ON bs.batch_id = b.id
+        LEFT JOIN selection_round r ON r.batch_id = b.id
+        LEFT JOIN round_stage rs ON rs.round_id = r.id
+        WHERE b.id = #{batchId}
+    </delete>
 </mapper>
