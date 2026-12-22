@@ -45,6 +45,7 @@
 - 唯一键冲突（1062）、CHECK 违反（3819）、锁等待超时（1205）都只回滚当前语句。不要在 `@Transactional` 方法内捕获这些异常后正常返回，异常必须传出事务边界。
 - 业务异常继承 RuntimeException；不在同一个类内部调用事务方法；事务方法不能是 private。
 - 死锁（1213）和锁等待超时按整个事务重试，重试放在事务边界之外，最多 3 次；`innodb_lock_wait_timeout` 为 5 秒。
+- 由 Controller 调用的写方法标注 `@WriteTransaction`（`common/transaction`），它包含事务和上一条的重试；第一条语句是 `BatchGuard` 的加锁。在其他 Service 的事务内被调用的方法用 `@Transactional(propagation = MANDATORY)`，不能单独运行。写方法嵌套时只有最外层重试：死锁已经回滚了整个事务，在内层重试会丢掉外层先前的修改。
 - 批量事务中调用 REQUIRED 传播的子服务时，子服务抛出的异常会把整个事务标记为 rollback-only，外层捕获后继续执行，提交时会抛 UnexpectedRollbackException。调剂提交应先在锁内完成全部校验再写入，任何一条失败就整批回滚。
 - CI 和生产开启 `innodb_print_all_deadlocks`。统计死锁和锁等待超时次数时，用 `information_schema.INNODB_METRICS` 中 lock_deadlocks、lock_timeouts 两个计数器的差值。
 

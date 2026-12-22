@@ -28,6 +28,7 @@ flowchart LR
 | `common/error` | 错误码 enum、业务异常、全局异常处理（ProblemDetail） | M1 |
 | `common/web` | 请求追踪号（traceId）；M3 起加分页对象 | M1 |
 | `common/config` | Clock、Jackson 与时间设置 | M1 |
+| `common/transaction` | 写事务的注解 `@WriteTransaction`：事务与死锁、锁等待超时后的整体重试 | M2 |
 | `auth` | 安全配置、登录与退出、当前用户、401/403 处理 | M1 |
 | `user` | 账号与角色 | M1 |
 | `batch` | 批次、轮次、阶段与推进 | M1 起 |

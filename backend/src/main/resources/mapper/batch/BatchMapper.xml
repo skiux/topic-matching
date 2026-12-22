@@ -3,13 +3,21 @@
 <mapper namespace="com.topicmatching.batch.BatchMapper">
 
     <select id="selectAll" resultType="com.topicmatching.batch.Batch">
-        SELECT id, name, created_at
+        SELECT id, name, status, created_at
         FROM selection_batch
         ORDER BY created_at DESC, id DESC
     </select>
 
+    <select id="selectByIdForShare" resultType="com.topicmatching.batch.Batch">
+        SELECT id, name, status, created_at FROM selection_batch WHERE id = #{id} FOR SHARE
+    </select>
+
+    <select id="selectByIdForUpdate" resultType="com.topicmatching.batch.Batch">
+        SELECT id, name, status, created_at FROM selection_batch WHERE id = #{id} FOR UPDATE
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO selection_batch (name, created_at)
-        VALUES (#{name}, #{createdAt})
+        INSERT INTO selection_batch (name, status, created_at)
+        VALUES (#{name}, #{status}, #{createdAt})
     </insert>
 </mapper>
