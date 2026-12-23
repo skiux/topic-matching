@@ -52,6 +52,14 @@ public class TestData {
         return insert("INSERT INTO selection_batch (name, status, created_at) VALUES ('批次', 'IN_PROGRESS', NOW(3))");
     }
 
+    /** The window of the topic review, which began an hour ago and ends in an hour. */
+    public void topicReview(long batchId) {
+        jdbcClient.sql("""
+                INSERT INTO batch_stage (batch_id, stage_type, start_at, end_at)
+                VALUES (?, 'TOPIC_REVIEW', NOW(3) - INTERVAL 1 HOUR, NOW(3) + INTERVAL 1 HOUR)
+                """).param(batchId).update();
+    }
+
     /** A dual selection round that has not started, with three applications per student and six per topic. */
     public long dualSelectionRound(long batchId, int roundNo) {
         return insert("""
@@ -148,8 +156,8 @@ public class TestData {
     /** All rows that business writes can change, to compare them before and after a rejected request. */
     public Map<String, List<Map<String, Object>>> businessRows() {
         return Stream.of("selection_batch", "batch_stage", "selection_round", "round_stage", "batch_student",
-                        "teacher_quota", "topic", "topic_major_quota", "round_topic_limit", "application",
-                        "admission", "operation_log")
+                        "teacher_quota", "topic", "topic_eligible_major", "topic_major_quota", "round_topic_limit",
+                        "application", "admission", "operation_log")
                 .collect(Collectors.toMap(Function.identity(),
                         table -> jdbcClient.sql("SELECT * FROM " + table).query().listOfRows()));
     }

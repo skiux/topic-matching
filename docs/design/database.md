@@ -36,7 +36,7 @@
 | `selection_round` | id, batch_id, round_no, round_type, status, stage, preference_limit, default_application_limit | preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取调剂池人数（决策 0009） |
 | `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
 | `teacher_quota` | batch_id, teacher_id, capacity, occupied | |
-| `topic` | id, batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity, occupied, review_status, review_comment | 发布后内容锁定（决策 0013） |
+| `topic` | id, batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity, occupied, review_status, status_changed_by, review_comment | 发布后内容锁定（决策 0013）；草稿只须有名称，其余文本在提交审核时校验；status_changed_by 为造成当前状态的操作者，系统触发时为空，用来判断重复请求是否由同一操作者发出（需求规格 §9.3） |
 | `topic_eligible_major` | topic_id, major_id | 面向专业（决策 0007） |
 | `topic_major_quota` | topic_id, major_id, calculated_quota, override_quota, override_by, override_at, override_reason, effective_quota, occupied | effective_quota 为生成列 `COALESCE(override_quota, calculated_quota)`（评审意见 DAT-06） |
 | `round_topic_limit` | round_id, topic_id, application_limit, active_count | 每轮每题的选报上限与有效志愿数 |
@@ -72,6 +72,7 @@
 ## 4. 行预生成
 
 - `topic_major_quota` 的行在题目审核通过时一次性生成；`round_topic_limit` 的行在题目审核通过时按各轮的默认选报上限生成，没有默认值的调剂轮在轮次开放时按调剂池人数生成。0 表示不可选。
+- 这两张表的行只在题目为已通过时有效。已通过的题目被教师修改而回到待审核时，行保持不变；管理员此时调整容量也不改动它们。再次审核通过时按当时的容量、面向专业和轮次更新。
 - 第一轮填报开始前增加双选轮时，为已通过的题目补齐新一轮的限额行；减少时连同限额行一起删除。
 - 修改某轮的默认选报上限时，该轮中等于原默认值的限额一并修改，与原默认值不同的视为逐题调整过，保持不变。调剂轮的默认值改为空时，删除等于原默认值的行，轮次开放时再生成。
 - 运行期缺行按配置错误拒绝，不做懒创建：懒创建会引出间隙锁死锁（评审意见 DAT-09）。
@@ -104,4 +105,4 @@ C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属�
 ## 6. M2 的结论
 
 - **operation_log 不分区、不归档**：按 1000 名学生、2 个双选轮和 1 个调剂轮估算，每人每轮至多 3 个志愿，每个志愿 2–4 次状态变更，一个批次约 3 万条。按批次、学生、题目各建一个二级索引；InnoDB 的二级索引末尾带主键，可以直接按写入顺序读取。
-- **不设版本号列，不用乐观锁**：名额、志愿、录取的并发写入都在守护行的锁内完成，状态迁移用带原状态的条件更新，阶段推进要求携带预期的当前阶段。配置类数据（批次配置、本人题目）很少有两人同时修改，后写的覆盖先写的，流水保留前后的值。
+- **不设版本号列，不用乐观锁**：名额、志愿、录取的并发写入都在守护行的锁内完成，状态迁移用带原状态的条件更新，阶段推进要求携带预期的当前阶段。配置类数据（批次配置、本人题目）很少有两人同时修改，后写的覆盖先写的，流水保留数值型配置前后的值；题目的文本不写入流水（决策 0019 第 8 条）。

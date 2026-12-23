@@ -4,9 +4,11 @@ import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.batch.BatchGuard;
@@ -62,6 +64,34 @@ public class QuotaService {
         return places;
     }
 
+    /** Empty if the teacher does not belong to the batch (decision 0019, item 5). */
+    @Transactional(readOnly = true)
+    public Optional<TeacherQuota> getTeacherQuota(long batchId, long teacherId) {
+        return Optional.ofNullable(quotaMapper.selectTeacherQuota(batchId, teacherId));
+    }
+
+    /** The capacities of the teacher's topics that are pending review or approved. */
+    @Transactional(readOnly = true)
+    public long getValidCapacitySum(long batchId, long teacherId) {
+        return quotaMapper.selectValidCapacitySum(batchId, teacherId, null);
+    }
+
+    /** Guards the sum of the capacities of the teacher's topics; to be called before a topic is locked. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockTeacherQuota(long batchId, long teacherId) {
+        quotaMapper.selectTeacherQuotaForUpdate(batchId, teacherId);
+    }
+
+    /**
+     * Checks that the topic can be pending review or approved with this capacity (BR-07). Call it while the
+     * teacher's quota is locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireWithinTeacherQuota(long batchId, long teacherId, long topicId, int capacity) {
+        requireSumWithinQuota(quotaMapper.selectValidCapacitySum(batchId, teacherId, topicId) + capacity,
+                quotaMapper.selectTeacherQuota(batchId, teacherId).getCapacity());
+    }
+
     @WriteTransaction
     public void updateTeacherQuota(long batchId, long teacherId, int capacity, long actorId) {
         if (quotaMapper.selectTeacherQuota(batchId, teacherId) == null) {
@@ -73,7 +103,7 @@ public class QuotaService {
             return;
         }
         requireNotBelowOccupied("教师名额", capacity, quota.getOccupied());
-        requireSumWithinQuota(quotaMapper.selectValidCapacitySum(batchId, teacherId), capacity);
+        requireSumWithinQuota(quotaMapper.selectValidCapacitySum(batchId, teacherId, null), capacity);
 
         quotaMapper.updateTeacherCapacity(batchId, teacherId, capacity);
         operationLogService.save(OperationLog.builder()
@@ -83,7 +113,11 @@ public class QuotaService {
                 .build());
     }
 
-    /** Also recalculates the major quotas and lowers overrides to the new capacity (decision 0019, item 6). */
+    /**
+     * Also recalculates the major quotas and lowers overrides to the new capacity (decision 0019, item 6). The
+     * quotas of a topic under review stay as they are: its majors can have changed, and the approval brings
+     * them up to date.
+     */
     @WriteTransaction
     public void updateTopicCapacity(long topicId, int capacity, long actorId) {
         TopicCapacity topic = getTopic(topicId);
@@ -96,8 +130,10 @@ public class QuotaService {
             return;
         }
         requireNotBelowOccupied("题目容量", capacity, topic.getOccupied());
-        updateMajorQuotas(topicId, batchId, capacity);
-        int otherTopics = quotaMapper.selectValidCapacitySum(batchId, topic.getTeacherId()) - topic.getCapacity();
+        if (topic.isApproved()) {
+            updateMajorQuotas(topicId, batchId, capacity);
+        }
+        long otherTopics = quotaMapper.selectValidCapacitySum(batchId, topic.getTeacherId(), topicId);
         requireSumWithinQuota(otherTopics + capacity, teacherQuota.getCapacity());
 
         quotaMapper.updateTopicCapacity(topicId, capacity);
@@ -200,7 +236,7 @@ public class QuotaService {
         }
     }
 
-    private static void requireSumWithinQuota(int capacitySum, int teacherQuota) {
+    private static void requireSumWithinQuota(long capacitySum, int teacherQuota) {
         if (capacitySum > teacherQuota) {
             throw new BusinessException(ErrorCode.QUOTA_SUM_EXCEEDED,
                     "该教师题目的容量之和（" + capacitySum + "）将超过教师名额（" + teacherQuota + "）");

@@ -229,6 +229,7 @@ CREATE TABLE `topic` (
   `capacity` int unsigned NOT NULL DEFAULT '1',
   `occupied` int unsigned NOT NULL DEFAULT '0',
   `review_status` varchar(20) NOT NULL DEFAULT 'DRAFT',
+  `status_changed_by` bigint DEFAULT NULL,
   `review_comment` varchar(500) DEFAULT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_topic_batch_teacher` (`batch_id`,`teacher_id`),

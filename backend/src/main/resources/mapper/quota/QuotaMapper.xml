@@ -19,7 +19,8 @@
 
     <sql id="topic">
         SELECT batch_id, teacher_id, capacity, occupied,
-               review_status IN ('PENDING_REVIEW', 'APPROVED') AS valid
+               review_status IN ('PENDING_REVIEW', 'APPROVED') AS valid,
+               review_status = 'APPROVED' AS approved
         FROM topic
         WHERE id = #{topicId}
     </sql>
@@ -41,10 +42,11 @@
         WHERE t.id = #{topicId}
     </select>
 
-    <select id="selectValidCapacitySum" resultType="int">
+    <select id="selectValidCapacitySum" resultType="long">
         SELECT COALESCE(SUM(capacity), 0)
         FROM topic
         WHERE batch_id = #{batchId} AND teacher_id = #{teacherId}
+          <if test="exceptTopicId != null">AND id != #{exceptTopicId}</if>
           AND review_status IN ('PENDING_REVIEW', 'APPROVED')
     </select>
 

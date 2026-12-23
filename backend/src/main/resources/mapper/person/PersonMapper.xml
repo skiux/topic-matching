@@ -10,6 +10,20 @@
         SELECT id FROM teacher WHERE user_id = #{userId}
     </select>
 
+    <select id="selectParticipantMajors" resultType="com.topicmatching.person.Major">
+        SELECT id, name
+        FROM major
+        WHERE id IN (SELECT major_id FROM batch_student WHERE batch_id = #{batchId})
+        ORDER BY id
+    </select>
+
+    <select id="countMajors" resultType="int">
+        SELECT COUNT(*)
+        FROM major
+        WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <sql id="participant">
         SELECT batch_id, student_id, major_id, match_status
         FROM batch_student
