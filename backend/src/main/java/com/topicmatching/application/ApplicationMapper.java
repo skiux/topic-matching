@@ -1,5 +1,6 @@
 package com.topicmatching.application;
 
+import java.time.Instant;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
@@ -18,6 +19,12 @@ interface ApplicationMapper {
             @Param("studentId") long studentId);
 
     List<Application> selectSubmittedByTopic(@Param("batchId") long batchId, @Param("topicId") long topicId);
+
+    /** By topic, the order in which their counters are locked. */
+    List<Application> selectSubmittedByRank(@Param("roundId") long roundId, @Param("rank") int rank);
+
+    /** Numbers the submitted applications of every student without gaps. */
+    int updateRanks(@Param("roundId") long roundId, @Param("now") Instant now);
 
     /** Inserts the application and sets its generated id. */
     int insert(Application application);

@@ -52,6 +52,22 @@
         ORDER BY a.id
     </select>
 
+    <select id="selectSubmittedByRank" resultType="com.topicmatching.application.Application">
+        SELECT <include refid="columns"/>
+        FROM application a
+        WHERE a.round_id = #{roundId} AND a.preference_rank = #{rank} AND a.status = 'SUBMITTED'
+        ORDER BY a.topic_id, a.id
+    </select>
+
+    <update id="updateRanks">
+        UPDATE application a
+        JOIN (SELECT id, ROW_NUMBER() OVER (PARTITION BY student_id ORDER BY preference_rank, id) AS place
+              FROM application
+              WHERE round_id = #{roundId} AND status = 'SUBMITTED') s ON s.id = a.id
+        SET a.preference_rank = s.place, a.updated_at = #{now}
+        WHERE a.preference_rank != s.place
+    </update>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO application (round_id, student_id, topic_id, preference_rank, status, apply_reason,
                                  submitted_at, updated_at)

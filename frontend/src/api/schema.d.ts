@@ -2405,15 +2405,13 @@ export interface components {
             topicId: number;
         };
         AdvancePreviewResponse: {
+            /** Format: int32 */
+            applicationsToReturn: number;
             currentStage: components["schemas"]["StageRef"];
-            /** Format: int64 */
-            freePlaces: number;
-            majors: components["schemas"]["MajorPlacesResponse"][];
             nextStage: components["schemas"]["StageRef"];
+            supply: components["schemas"]["SupplyResponse"] | null;
             /** Format: int32 */
             topicsToWithdraw: number;
-            /** Format: int64 */
-            unmatched: number;
         };
         AdvanceRequest: {
             confirmationReason?: string | null;
@@ -2845,6 +2843,13 @@ export interface components {
             roundId: number;
             /** Format: int64 */
             topicId: number;
+        };
+        SupplyResponse: {
+            /** Format: int64 */
+            freePlaces: number;
+            majors: components["schemas"]["MajorPlacesResponse"][];
+            /** Format: int64 */
+            unmatched: number;
         };
         TeacherAdmissionResponse: {
             className: string;

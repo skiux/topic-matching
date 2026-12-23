@@ -17,6 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.topicmatching.batch.AdvancePreviewResponse.MajorPlacesResponse;
+import com.topicmatching.batch.AdvancePreviewResponse.SupplyResponse;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ErrorItem;
@@ -161,11 +163,8 @@ class AdvanceServiceTests {
         jdbcTemplate.update("DELETE FROM topic_major_quota WHERE major_id = ?", network);
         jdbcTemplate.update("DELETE FROM topic_eligible_major WHERE major_id = ?", network);
 
-        for (String reason : new String[] {null, " "}) {
-            assertRejected(ErrorCode.CONFIRMATION_REQUIRED,
-                    () -> advanceService.advance(roundId, TOPIC_REVIEW, reason, admin),
-                    "网络：可录名额 0 / 未匹配人数 1");
-        }
+        assertRejected(ErrorCode.CONFIRMATION_REQUIRED,
+                () -> advanceService.advance(roundId, TOPIC_REVIEW, null, admin), "网络：可录名额 0 / 未匹配人数 1");
 
         advanceService.advance(roundId, TOPIC_REVIEW, "人工兜底", admin);
         assertThat(testData.operationLogs()).last().asString().endsWith(" 人工兜底")
@@ -225,9 +224,9 @@ class AdvanceServiceTests {
 
         AdvancePreviewResponse preview = advanceService.getPreview(roundId);
 
-        assertThat(preview).isEqualTo(new AdvancePreviewResponse(TOPIC_REVIEW, FILLING, 1, 4, 4, List.of(
-                new AdvancePreviewResponse.MajorPlacesResponse(computing, "计算机", 3, 3),
-                new AdvancePreviewResponse.MajorPlacesResponse(network, "网络", 1, 1))));
+        assertThat(preview).isEqualTo(new AdvancePreviewResponse(TOPIC_REVIEW, FILLING, 1, 0,
+                new SupplyResponse(4, 4, List.of(new MajorPlacesResponse(computing, "计算机", 3, 3),
+                        new MajorPlacesResponse(network, "网络", 1, 1)))));
     }
 
     @ConcurrentTest

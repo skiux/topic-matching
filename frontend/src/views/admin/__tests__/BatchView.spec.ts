@@ -224,18 +224,22 @@ describe('推进到第一轮填报', () => {
   const ADVANCE = 'POST /api/admin/rounds/1/advance'
 
   async function openPreview(
-    fields: Partial<AdvancePreview>,
+    fields: Partial<NonNullable<AdvancePreview['supply']>>,
     respond: () => FakeResponse = () => ({ status: 200, body: inFirstRound('FILLING') }),
     get = started,
+    topicsToWithdraw = 0,
   ) {
     const preview: AdvancePreview = {
       currentStage: { roundNo: null, stage: 'TOPIC_REVIEW' },
       nextStage: { roundNo: 1, stage: 'FILLING' },
-      topicsToWithdraw: 0,
-      freePlaces: 4,
-      unmatched: 4,
-      majors: [{ majorId: 1, majorName: '网络', freePlaces: 1, unmatched: 1 }],
-      ...fields,
+      topicsToWithdraw,
+      applicationsToReturn: 0,
+      supply: {
+        freePlaces: 4,
+        unmatched: 4,
+        majors: [{ majorId: 1, majorName: '网络', freePlaces: 1, unmatched: 1 }],
+        ...fields,
+      },
     }
     const { page, writes } = await openBatch(get, {
       'GET /api/admin/rounds/1/advance-preview': () => ({ status: 200, body: preview }),
@@ -252,7 +256,7 @@ describe('推进到第一轮填报', () => {
   }
 
   it('显示将撤下的题目数和供需，确认后推进，页面显示新的阶段', async () => {
-    const { page, writes, dialog } = await openPreview({ topicsToWithdraw: 2 })
+    const { page, writes, dialog } = await openPreview({}, undefined, undefined, 2)
     expect(dialog.text()).toContain('2 道没有通过审核的题目会被撤下')
     expect(dialog.text()).toContain('可录名额 4 / 未匹配人数 4')
     expect(dialog.find('textarea').exists()).toBe(false)

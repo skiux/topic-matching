@@ -276,7 +276,8 @@ public class ApplicationService {
         others.forEach(other -> applicationLimitService.release(roundId, other.getTopicId()));
 
         changeStatus(application, ApplicationStatus.ADMITTED, null);
-        others.forEach(other -> cancelSubmitted(batchId, other, ApplicationReason.STUDENT_ADMITTED));
+        others.forEach(other -> endSubmitted(batchId, other, ApplicationStatus.CANCELLED,
+                ApplicationReason.STUDENT_ADMITTED));
     }
 
     /**
@@ -287,8 +288,41 @@ public class ApplicationService {
     public void cancelForWithdrawnTopic(long batchId, long topicId) {
         for (Application application : applicationMapper.selectSubmittedByTopic(batchId, topicId)) {
             applicationLimitService.release(application.getRoundId(), topicId);
-            cancelSubmitted(batchId, application, ApplicationReason.TOPIC_WITHDRAWN);
+            endSubmitted(batchId, application, ApplicationStatus.CANCELLED, ApplicationReason.TOPIC_WITHDRAWN);
         }
+    }
+
+    /**
+     * Numbers the submitted applications of every student from 1 on, when the filling stage ends (DS-2). Part of
+     * that change, which holds the exclusive lock on the batch.
+     *
+     * @return how many of them get another number
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int updateRanks(long roundId) {
+        return applicationMapper.updateRanks(roundId, clock.instant());
+    }
+
+    /** How many applications {@link #returnUndecided} would return. */
+    @Transactional(readOnly = true)
+    public int countUndecided(long roundId, int rank) {
+        return applicationMapper.selectSubmittedByRank(roundId, rank).size();
+    }
+
+    /**
+     * Returns what the teachers have not decided on when a processing stage ends (APP-6). Part of that change, like
+     * {@link #updateRanks}.
+     *
+     * @return how many applications have been returned
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int returnUndecided(long batchId, long roundId, int rank) {
+        List<Application> undecided = applicationMapper.selectSubmittedByRank(roundId, rank);
+        for (Application application : undecided) {
+            applicationLimitService.release(roundId, application.getTopicId());
+            endSubmitted(batchId, application, ApplicationStatus.RETURNED, ApplicationReason.PHASE_TIMEOUT);
+        }
+        return undecided.size();
     }
 
     /**
@@ -377,11 +411,14 @@ public class ApplicationService {
     }
 
     /** As a consequence of another change, so the system is the actor. The caller releases the counter. */
-    private void cancelSubmitted(long batchId, Application application, ApplicationReason reason) {
-        changeStatus(application, ApplicationStatus.CANCELLED, reason);
-        operationLogService.save(log(batchId, application).action(OperationType.CANCEL_APPLICATION)
-                .before(Map.of("status", ApplicationStatus.SUBMITTED))
-                .after(Map.of("status", ApplicationStatus.CANCELLED))
+    private void endSubmitted(long batchId, Application application, ApplicationStatus status,
+            ApplicationReason reason) {
+        changeStatus(application, status, reason);
+        operationLogService.save(log(batchId, application)
+                .action(status == ApplicationStatus.RETURNED
+                        ? OperationType.RETURN_APPLICATION
+                        : OperationType.CANCEL_APPLICATION)
+                .before(Map.of("status", ApplicationStatus.SUBMITTED)).after(Map.of("status", status))
                 .reasonCode(reason.name()).build());
     }
 

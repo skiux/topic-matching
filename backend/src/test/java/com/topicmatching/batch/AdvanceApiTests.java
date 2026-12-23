@@ -88,7 +88,7 @@ class AdvanceApiTests {
         }
 
         assertThat(send("root-admin", HttpMethod.GET, round + "/advance-preview", "")).hasStatusOk().bodyJson()
-                .isLenientlyEqualTo("{\"topicsToWithdraw\": 0, \"freePlaces\": 1, \"unmatched\": 1}");
+                .isLenientlyEqualTo("{\"topicsToWithdraw\": 0, \"supply\": {\"freePlaces\": 1, \"unmatched\": 1}}");
         assertThat(send("root-admin", HttpMethod.POST, round + "/advance", FROM_REVIEW)).hasStatusOk().bodyJson()
                 .isLenientlyEqualTo("{\"currentStage\": {\"roundNo\": 1, \"stage\": \"FILLING\"}}");
 
@@ -105,6 +105,10 @@ class AdvanceApiTests {
                 .containsExactly("合计：可录名额 0 / 未匹配人数 1");
 
         assertRejected(send("root-admin", HttpMethod.POST, round + "/advance", "{\"currentStage\": {}}"),
+                HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
+        // AC-54: confirmed without a reason
+        assertRejected(send("root-admin", HttpMethod.POST, round + "/advance",
+                "{\"currentStage\": {\"stage\": \"TOPIC_REVIEW\"}, \"confirmationReason\": \" \\n\"}"),
                 HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
         assertRejected(send("T001", HttpMethod.POST, round + "/advance", FROM_REVIEW),
                 HttpStatus.FORBIDDEN, "ACCESS_DENIED");
