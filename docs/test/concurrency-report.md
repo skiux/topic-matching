@@ -1,7 +1,7 @@
 # 并发测试报告
 
 > 依据：NFR-02；`docs/design/concurrency.md` 第 4 节；需求规格 §11.3
-> 用例：`SelectionRaceTests`（标签 `concurrency`）。重复执行：`./mvnw test -Dgroups=concurrency -Dconcurrency.repetitions=50`
+> 用例：第 1–5 节为 `SelectionRaceTests`（M2），第 6 节为 `RoundRaceTests`（M4），标签都是 `concurrency`。重复执行：`./mvnw test -Dgroups=concurrency -Dconcurrency.repetitions=50`
 
 ## 1. 环境
 
@@ -67,3 +67,16 @@ AC-37 和 AC-40 允许两种结果，两种都要出现才算测到了竞争。�
 2026-12-22，手动运行 workflow “Concurrency”，每个用例 100 轮（GitHub 的 ubuntu-24.04 虚拟机，MySQL 8.4.13 容器，配置与生产相同）。`SelectionRaceTests` 共 8 个用例、800 轮，没有失败，用时 59 秒：[运行记录](https://github.com/skiux/topic-matching/actions/runs/51101480077)。
 
 与第 2 节相比多出的一个用例是：提交志愿在等待选报计数的行锁时，题目容量被调增，须按等待之后的余量判断。它来自评审中发现的问题（#94）。
+
+## 6. 阶段结束时的竞争（M4）
+
+2026-12-23，环境同第 1 节。一个请求与管理员的推进同时到达：请求要么在推进之前完成、并由推进一并处理，要么被拒绝。双方各有 0–7 毫秒的随机延迟。每个用例连续 50 轮，共 200 轮，没有失败，lock_deadlocks 和 lock_timeouts 没有增加。
+
+| 用例 | 场景 | 请求先完成 | 推进先完成时请求的结果 |
+| --- | --- | --- | --- |
+| — | 学生提交志愿，同时推进到第 1 分段 | 34 轮，志愿被编入序号 | 16 轮，STAGE_CLOSED |
+| AC-39 | 教师录取，同时把最后一个分段推进到确认阶段 | 29 轮，录取进入确认阶段 | 21 轮，STAGE_CLOSED，申请已超时退回 |
+| AC-29 ② | 学生确认，同时结算 | 33 轮，录取生效 | 17 轮，CONFIRM_EXPIRED，录取已逾期取消 |
+| — | 管理员解除待确认的录取，同时结算 | 31 轮，录取已解除 | 19 轮，INVALID_STATE_TRANSITION，录取已逾期取消 |
+
+反向验证：去掉批次行的 `FOR SHARE` 后各重复 25 轮，四个用例都有失败（6、10、4、9 轮，共 29/100）。

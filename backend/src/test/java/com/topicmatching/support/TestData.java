@@ -129,6 +129,14 @@ public class TestData {
                 """).params(batchId, studentId).update();
     }
 
+    /** Takes a student without open applications and admissions out of all batches (MS-11). */
+    public void exclude(String studentNo) {
+        jdbcClient.sql("""
+                UPDATE batch_student SET match_status = 'EXCLUDED'
+                WHERE student_id = (SELECT id FROM student WHERE student_no = ?)
+                """).param(studentNo).update();
+    }
+
     /** Creates students of the major and adds them to the batch. */
     public List<Long> participants(long batchId, long majorId, int count) {
         return IntStream.range(0, count).mapToObj(number -> {
