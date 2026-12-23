@@ -356,6 +356,180 @@
         "tags" : [ "admin-quota-controller" ]
       }
     },
+    "/api/admin/imports/students" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-import-controller" ]
+      }
+    },
+    "/api/admin/imports/teachers" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-import-controller" ]
+      }
+    },
+    "/api/admin/majors" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/MajorResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-major-controller" ]
+      },
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SaveMajorRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MajorResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-major-controller" ]
+      }
+    },
     "/api/admin/rounds/{id}/topic-limits" : {
       "put" : {
         "parameters" : [ {
@@ -1480,7 +1654,7 @@
             }
           }
         },
-        "description" : "VALIDATION_FAILED：请求参数不合法"
+        "description" : "VALIDATION_FAILED：请求参数不合法；IMPORT_INVALID：导入文件没有通过校验"
       },
       "401" : {
         "content" : {
@@ -1708,7 +1882,7 @@
           },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
           }
         },
         "required" : [ "activeApplications", "id", "preferenceLimit", "roundNo", "stage", "unavailableReason" ]
@@ -1734,9 +1908,37 @@
           },
           "reason" : {
             "type" : "string"
+          },
+          "row" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
           }
         },
         "required" : [ "field", "reason" ]
+      },
+      "ImportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accounts" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/NewAccountResponse"
+            }
+          },
+          "created" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unchanged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "updated" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "accounts", "created", "unchanged", "updated" ]
       },
       "LoginRequest" : {
         "type" : "object",
@@ -1839,6 +2041,21 @@
         },
         "required" : [ "freePlaces", "majorId", "majorName", "occupied", "quota", "unmatched" ]
       },
+      "NewAccountResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "password" : {
+            "type" : "string"
+          },
+          "username" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "name", "password", "username" ]
+      },
       "NewPasswordResponse" : {
         "type" : "object",
         "properties" : {
@@ -1920,7 +2137,7 @@
         "properties" : {
           "code" : {
             "type" : "string",
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
           },
           "detail" : {
             "type" : "string"
@@ -2083,6 +2300,17 @@
         },
         "required" : [ "username" ]
       },
+      "SaveMajorRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
       "StageRef" : {
         "type" : "object",
         "properties" : {
@@ -2192,7 +2420,7 @@
           },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
           }
         },
         "required" : [ "activeApplications", "applicationLimit", "applied", "capacity", "id", "remainingPlaces", "teacherName", "title", "topicSource", "topicType", "unavailableReason" ]

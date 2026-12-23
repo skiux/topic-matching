@@ -39,6 +39,48 @@
         FOR UPDATE
     </select>
 
+    <select id="selectStudentsByNumber" resultType="com.topicmatching.person.Student">
+        SELECT id, user_id, student_no AS number, name, major_id, class_name
+        FROM student
+        WHERE student_no IN
+        <foreach collection="numbers" item="number" open="(" separator="," close=")">#{number}</foreach>
+    </select>
+
+    <select id="selectTeachersByNumber" resultType="com.topicmatching.person.Teacher">
+        SELECT id, user_id, teacher_no AS number, name, title, research_area
+        FROM teacher
+        WHERE teacher_no IN
+        <foreach collection="numbers" item="number" open="(" separator="," close=")">#{number}</foreach>
+    </select>
+
+    <insert id="insertStudents">
+        INSERT INTO student (user_id, student_no, name, major_id, class_name)
+        VALUES
+        <foreach collection="students" item="student" separator=",">
+            (#{student.userId}, #{student.number}, #{student.name}, #{student.majorId}, #{student.className})
+        </foreach>
+    </insert>
+
+    <insert id="insertTeachers">
+        INSERT INTO teacher (user_id, teacher_no, name, title, research_area)
+        VALUES
+        <foreach collection="teachers" item="teacher" separator=",">
+            (#{teacher.userId}, #{teacher.number}, #{teacher.name}, #{teacher.title}, #{teacher.researchArea})
+        </foreach>
+    </insert>
+
+    <update id="updateStudent">
+        UPDATE student
+        SET name = #{name}, class_name = #{className}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateTeacher">
+        UPDATE teacher
+        SET name = #{name}, title = COALESCE(#{title}, title), research_area = COALESCE(#{researchArea}, research_area)
+        WHERE id = #{id}
+    </update>
+
     <update id="updateMatchStatus">
         UPDATE batch_student
         SET match_status = #{matchStatus}

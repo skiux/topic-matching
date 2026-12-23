@@ -1,6 +1,7 @@
 package com.topicmatching.oplog;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
@@ -21,7 +22,17 @@ public class OperationLogService {
     /** Adds the entry in the transaction of the change, so that neither is stored without the other. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void save(OperationLog log) {
-        operationLogMapper.insert(log, json(log.before()), json(log.after()), clock.instant());
+        saveAll(List.of(log));
+    }
+
+    /** Like {@link #save}, with one statement for all entries. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveAll(List<OperationLog> logs) {
+        if (!logs.isEmpty()) {
+            operationLogMapper.insert(logs.stream()
+                    .map(log -> new OperationLogRow(log, json(log.before()), json(log.after()))).toList(),
+                    clock.instant());
+        }
     }
 
     private String json(Map<String, ?> state) {

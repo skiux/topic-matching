@@ -1,13 +1,17 @@
 package com.topicmatching.user;
 
 import java.time.Clock;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.common.error.BusinessException;
@@ -43,6 +47,12 @@ public class UserService {
         return Optional.ofNullable(userMapper.selectByUsername(username));
     }
 
+    /** Those of the user names that belong to an account, ignoring case like {@link #getByUsername}. */
+    @Transactional(readOnly = true)
+    public List<String> listTaken(Collection<String> usernames) {
+        return userMapper.selectUsernames(usernames);
+    }
+
     @Transactional(readOnly = true)
     public List<SysUser> list(UserQuery query, PageQuery page) {
         return userMapper.selectPage(query, page);
@@ -68,6 +78,37 @@ public class UserService {
     @WriteTransaction
     public SysUser save(String username, String password, Role role, long actorId) {
         return insert(username, password, role, actorId);
+    }
+
+    /**
+     * Generates a password for each account and hashes it. One hash takes up to 0.1 s of a processor by design, so
+     * all processors work on them, and the caller must not hold a transaction meanwhile.
+     */
+    @Transactional(propagation = Propagation.NEVER)
+    public List<NewAccount> generateAccounts(List<String> usernames) {
+        return usernames.parallelStream().map(username -> {
+            String password = PasswordGenerator.generate();
+            return new NewAccount(username, password, passwordEncoder.encode(password));
+        }).toList();
+    }
+
+    /** Creates enabled accounts and returns their ids by user name. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Map<String, Long> saveAll(List<NewAccount> accounts, Role role, long actorId) {
+        if (accounts.isEmpty()) {
+            return Map.of();
+        }
+        List<SysUser> users = accounts.stream()
+                .map(account -> enabledUser(account.username(), account.passwordHash(), role)).toList();
+        try {
+            userMapper.insertAll(users);
+        } catch (DuplicateKeyException ex) {
+            // Created by another transaction after the caller checked the user names. Reported as a lock failure,
+            // so that the whole transaction is repeated and the caller finds the account.
+            throw new PessimisticLockingFailureException("A user name has just been taken", ex);
+        }
+        operationLogService.saveAll(users.stream().map(user -> creationLog(user, actorId)).toList());
+        return users.stream().collect(Collectors.toMap(SysUser::getUsername, SysUser::getId));
     }
 
     /** The caller has to end the sessions of the account afterwards, see {@code SessionService}. */
@@ -111,22 +152,31 @@ public class UserService {
     }
 
     private SysUser insert(String username, String password, Role role, Long actorId) {
-        SysUser user = new SysUser();
-        user.setUsername(username);
-        user.setPasswordHash(passwordEncoder.encode(password));
-        user.setRole(role);
-        user.setEnabled(true);
-        user.setCreatedAt(clock.instant());
-        user.setUpdatedAt(user.getCreatedAt());
+        SysUser user = enabledUser(username, passwordEncoder.encode(password), role);
         try {
             userMapper.insert(user);
         } catch (DuplicateKeyException ex) {
             throw new BusinessException(ErrorCode.VALIDATION_FAILED, "用户名已被使用",
                     List.of(new ErrorItem("username", "与已有账号重复")));
         }
-        operationLogService.save(log(user, actorId, OperationType.CREATE_ACCOUNT)
-                .after(Map.of("role", role, "enabled", true)).build());
+        operationLogService.save(creationLog(user, actorId));
         return user;
+    }
+
+    private SysUser enabledUser(String username, String passwordHash, Role role) {
+        SysUser user = new SysUser();
+        user.setUsername(username);
+        user.setPasswordHash(passwordHash);
+        user.setRole(role);
+        user.setEnabled(true);
+        user.setCreatedAt(clock.instant());
+        user.setUpdatedAt(user.getCreatedAt());
+        return user;
+    }
+
+    private static OperationLog creationLog(SysUser user, Long actorId) {
+        return log(user, actorId, OperationType.CREATE_ACCOUNT)
+                .after(Map.of("role", user.getRole(), "enabled", true)).build();
     }
 
     /** The user name is a student or staff number, so the log gets the id only. */

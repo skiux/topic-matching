@@ -66,6 +66,8 @@ class OpenApiConfig {
                     schema.setRequired(new ArrayList<>(schema.getProperties().keySet()));
                 }
             });
+            // Except this one, which only the errors of an imported file have
+            document.getComponents().getSchemas().get("ErrorItem").getRequired().remove("row");
             ERROR_STATUSES.forEach(status -> document.getComponents()
                     .addResponses(String.valueOf(status.value()), errorResponse(status)));
 

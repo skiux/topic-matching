@@ -21,5 +21,19 @@ interface PersonMapper {
 
     Participant selectParticipantForUpdate(@Param("batchId") long batchId, @Param("studentId") long studentId);
 
+    List<Student> selectStudentsByNumber(@Param("numbers") Collection<String> numbers);
+
+    List<Teacher> selectTeachersByNumber(@Param("numbers") Collection<String> numbers);
+
+    int insertStudents(@Param("students") List<Student> students);
+
+    int insertTeachers(@Param("teachers") List<Teacher> teachers);
+
+    /** Updates the name and the class. */
+    int updateStudent(Student student);
+
+    /** Updates the name and, unless they are null, the title and the research area. */
+    int updateTeacher(Teacher teacher);
+
     int updateMatchStatus(Participant participant);
 }

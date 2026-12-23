@@ -42,7 +42,8 @@
 
 | 方法 | 路径 | 用途 | 对应 |
 | --- | --- | --- | --- |
-| POST | `/admin/imports/students`、`/admin/imports/teachers` | 导入人员（整份校验） | FR-15 |
+| POST | `/admin/imports/students`、`/admin/imports/teachers` | 导入人员（整份校验），见第 2.8 节 | FR-15 |
+| GET / POST | `/admin/majors` | 查询全部专业，或按名称新增（不区分大小写，重名返回 VALIDATION_FAILED）；不提供修改和删除 | FR-15 |
 | GET | `/admin/users` | 查询账号；可按角色 `role` 和部分用户名 `username` 筛选，按用户名排序 | FR-15 |
 | POST | `/admin/users` | 创建管理员账号（学生和教师的账号随导入建立），返回账号和初始密码 | FR-15 |
 | POST | `/admin/users/{id}/reset-password` | 重置密码，返回账号和新密码；该账号的会话全部失效 | FR-15 |
@@ -159,6 +160,20 @@
 - 选报上限只用于已通过的题目，其他状态返回 INVALID_STATE_TRANSITION；专业配额同样如此。
 - 响应为修改后的现状：两个批量接口返回所列教师或题目的数据，题目的两个接口返回与 `GET /admin/topics/{id}/quotas` 相同的内容。
 - 供需统计与推进时的供需检查用同一份计算（`QuotaOverviewService.getSupply`）：未匹配人数只计匹配状态为 UNMATCHED 的学生，题目只计已通过的。
+
+### 2.8 导入文件
+
+请求为 `multipart/form-data`，文件的字段名为 `file`；按扩展名区分 .xlsx（读取第一个工作表）和 .csv（UTF-8，可带 BOM）。
+
+| 导入 | 必有的列 | 可选的列 |
+| --- | --- | --- |
+| 学生 | 学号、姓名、专业、班级 | — |
+| 教师 | 工号、姓名 | 职称、研究方向 |
+
+- 第 1 行为表头，列的顺序不限，其他列忽略；上述各列都为空的行跳过。单元格去掉首尾空白，数字按 Excel 显示的内容读取。
+- 学号、工号只能包含字母、数字、`-` 和 `_`，最多 50 个字符；与专业名称一样，比较时不区分大小写。
+- 一个文件最多 5000 行、2 MB。文件过大返回 400 VALIDATION_FAILED，其余问题返回 400 IMPORT_INVALID，一次列出全部错误。`errors[]` 的每项为 `row`（行号，与 Excel 一致）、`field`（列名）和 `reason`；文件级错误没有 `row`，其他错误码的 `errors[]` 也没有 `row`。
+- 导入人员的响应为 `{"created": 1, "updated": 0, "unchanged": 0, "accounts": [{"username": "...", "name": "...", "password": "..."}]}`。`updated` 只计内容有变化的人员，`accounts` 是新建立的账号，密码只在这个响应中出现一次。
 
 ## 3. 错误、时间与分页格式
 
