@@ -25,7 +25,7 @@
 | POST | `/auth/login` | 表单登录，返回 JSON | ADR 0002 |
 | GET | `/auth/me` | 当前用户；未登录返回 401 并下发 CSRF cookie | ADR 0002 |
 | POST | `/auth/logout` | 退出，返回 204 | ADR 0002 |
-| GET | `/batches` | 有权访问的批次 | 支撑能力 |
+| GET | `/batches` | 有权访问的批次，带当前阶段和截止时间：管理员为全部批次；学生为参与名单中有本人的批次，教师为有本人名额的批次，都不含草稿 | 支撑能力 |
 | GET | `/publications` | 授权范围内已发布的公示 | FR-06 |
 
 ### 2.2 管理员

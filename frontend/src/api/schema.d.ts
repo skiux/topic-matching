@@ -569,9 +569,14 @@ export interface components {
         BatchResponse: {
             /** Format: date-time */
             createdAt: string;
+            currentStage: components["schemas"]["StageRef"] | null;
             /** Format: int64 */
             id: number;
             name: string;
+            /** Format: date-time */
+            stageEndAt: string | null;
+            /** @enum {string} */
+            status: "DRAFT" | "IN_PROGRESS" | "CLOSED";
         };
         CreateBatchRequest: {
             /** Format: int32 */

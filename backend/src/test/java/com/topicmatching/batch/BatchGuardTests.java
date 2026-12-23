@@ -27,7 +27,7 @@ class BatchGuardTests {
     private BatchGuard batchGuard;
 
     @Autowired
-    private BatchService batchService;
+    private BatchMapper batchMapper;
 
     @Autowired
     private TransactionTemplate transaction;
@@ -77,9 +77,9 @@ class BatchGuardTests {
     @DisplayName("同一事务内重复查询：读到其他事务刚提交的修改，不是缓存的对象")
     void repeatedQueriesReadThePresentState() {
         transaction.executeWithoutResult(status -> {
-            assertThat(batchService.list()).extracting(Batch::getName).containsExactly("批次");
+            assertThat(batchMapper.selectAll()).extracting(Batch::getName).containsExactly("批次");
             CompletableFuture.runAsync(() -> jdbcTemplate.update("UPDATE selection_batch SET name = '新名称'")).join();
-            assertThat(batchService.list()).extracting(Batch::getName).containsExactly("新名称");
+            assertThat(batchMapper.selectAll()).extracting(Batch::getName).containsExactly("新名称");
         });
     }
 

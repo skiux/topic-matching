@@ -40,6 +40,9 @@ class BatchServiceTests {
     private BatchService batchService;
 
     @Autowired
+    private BatchMapper batchMapper;
+
+    @Autowired
     private TestData testData;
 
     @Autowired
@@ -251,12 +254,12 @@ class BatchServiceTests {
     @DisplayName("开发环境的示例批次由模板生成，重复启动不重复创建")
     void createsTheDevelopmentBatchOnce() {
         databaseCleaner.clean();
-        DevBatchCreator creator = new DevBatchCreator(batchService, clock);
+        DevBatchCreator creator = new DevBatchCreator(batchMapper, batchService, clock);
 
         creator.run(null);
         creator.run(null);
 
-        assertThat(batchService.list()).singleElement().satisfies(batch ->
+        assertThat(batchMapper.selectAll()).singleElement().satisfies(batch ->
                 assertThat(batchService.get(batch.getId()).schedule().stages()).hasSize(12));
         assertThat(testData.operationLogs()).singleElement().asString().contains(" by SYSTEM ");
     }

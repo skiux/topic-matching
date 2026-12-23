@@ -15,12 +15,13 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class DevBatchCreator implements ApplicationRunner {
 
+    private final BatchMapper batchMapper;
     private final BatchService batchService;
     private final Clock clock;
 
     @Override
     public void run(ApplicationArguments args) {
-        if (batchService.list().isEmpty()) {
+        if (batchMapper.selectAll().isEmpty()) {
             batchService.save("开发示例批次", BatchSchedule.DEFAULT_DUAL_SELECTION_ROUNDS, clock.instant(), null);
         }
     }
