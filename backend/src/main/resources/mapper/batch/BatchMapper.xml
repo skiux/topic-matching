@@ -2,22 +2,33 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.batch.BatchMapper">
 
+    <sql id="batch">
+        SELECT id, name, status, started_by, created_at FROM selection_batch
+    </sql>
+
     <select id="selectAll" resultType="com.topicmatching.batch.Batch">
-        SELECT id, name, status, created_at
-        FROM selection_batch
+        <include refid="batch"/>
         ORDER BY created_at DESC, id DESC
     </select>
 
+    <select id="selectById" resultType="com.topicmatching.batch.Batch">
+        <include refid="batch"/> WHERE id = #{id}
+    </select>
+
     <select id="selectByIdForShare" resultType="com.topicmatching.batch.Batch">
-        SELECT id, name, status, created_at FROM selection_batch WHERE id = #{id} FOR SHARE
+        <include refid="batch"/> WHERE id = #{id} FOR SHARE
     </select>
 
     <select id="selectByIdForUpdate" resultType="com.topicmatching.batch.Batch">
-        SELECT id, name, status, created_at FROM selection_batch WHERE id = #{id} FOR UPDATE
+        <include refid="batch"/> WHERE id = #{id} FOR UPDATE
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO selection_batch (name, status, created_at)
         VALUES (#{name}, #{status}, #{createdAt})
     </insert>
+
+    <update id="updateStarted">
+        UPDATE selection_batch SET status = #{status}, started_by = #{startedBy} WHERE id = #{id}
+    </update>
 </mapper>

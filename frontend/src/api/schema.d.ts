@@ -4,6 +4,183 @@
  */
 
 export interface paths {
+    "/api/admin/batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CreateBatchRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{id}/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateRoundsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{id}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/users": {
         parameters: {
             query?: never;
@@ -377,12 +554,31 @@ export interface components {
             /** Format: int64 */
             topicId: number;
         };
+        BatchDetailsResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            currentStage: components["schemas"]["StageRef"] | null;
+            /** Format: int64 */
+            id: number;
+            name: string;
+            rounds: components["schemas"]["RoundResponse"][];
+            stages: components["schemas"]["StageWindow"][];
+            /** @enum {string} */
+            status: "DRAFT" | "IN_PROGRESS" | "CLOSED";
+        };
         BatchResponse: {
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        CreateBatchRequest: {
+            /** Format: int32 */
+            dualSelectionRoundCount?: number | null;
+            name: string;
+            /** Format: date-time */
+            topicReviewStartAt: string;
         };
         CurrentUserResponse: {
             /** @enum {string} */
@@ -422,8 +618,46 @@ export interface components {
             title: string;
             traceId: string;
         };
+        RoundResponse: {
+            /** Format: int32 */
+            defaultApplicationLimit: number | null;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            preferenceLimit: number;
+            /** Format: int32 */
+            roundNo: number;
+            /** @enum {string|null} */
+            stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED" | null;
+            /** @enum {string} */
+            status: "NOT_STARTED" | "IN_PROGRESS" | "CLOSED";
+            /** @enum {string} */
+            type: "DUAL_SELECTION" | "ALLOCATION";
+        };
+        RoundSettings: {
+            /** Format: int32 */
+            defaultApplicationLimit?: number | null;
+            /** Format: int32 */
+            preferenceLimit: number;
+        };
         SaveAdminRequest: {
             username: string;
+        };
+        StageRef: {
+            /** Format: int32 */
+            roundNo?: number | null;
+            /** @enum {string} */
+            stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED";
+        };
+        StageWindow: {
+            /** Format: date-time */
+            endAt: string;
+            /** Format: int32 */
+            roundNo?: number | null;
+            /** @enum {string} */
+            stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED";
+            /** Format: date-time */
+            startAt: string;
         };
         SubmitRequest: {
             applyReason?: string;
@@ -431,6 +665,11 @@ export interface components {
             roundId: number;
             /** Format: int64 */
             topicId: number;
+        };
+        UpdateRoundsRequest: {
+            allocationRound: components["schemas"]["RoundSettings"];
+            dualSelectionRounds: components["schemas"]["RoundSettings"][];
+            stages?: components["schemas"]["StageWindow"][] | null;
         };
         UserQuery: {
             /** @enum {string} */

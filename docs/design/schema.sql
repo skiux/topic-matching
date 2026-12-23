@@ -136,6 +136,7 @@ CREATE TABLE `selection_batch` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `name` varchar(100) NOT NULL,
   `status` varchar(20) NOT NULL DEFAULT 'DRAFT',
+  `started_by` bigint DEFAULT NULL,
   `random_seed` bigint unsigned DEFAULT NULL,
   `created_at` datetime(3) NOT NULL,
   PRIMARY KEY (`id`),

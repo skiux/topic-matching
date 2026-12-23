@@ -13,5 +13,7 @@ public class Batch {
     private Long id;
     private String name;
     private BatchStatus status;
+    /** The administrator who started the batch; null before that. */
+    private Long startedBy;
     private Instant createdAt;
 }

@@ -42,9 +42,10 @@
 | POST | `/admin/batches/{id}/participants` | 补充参与学生（须填原因） | FR-15 |
 | POST | `/admin/batches/{id}/participants/{studentId}/correct-major` | 更正专业快照（须填原因） | FR-15 |
 | DELETE | `/admin/batches/{id}/participants/{studentId}` | 从参与名单删除学生（只限第一轮填报开始前） | FR-15 |
-| POST | `/admin/batches` | 创建批次（按模板生成轮次和阶段） | FR-01 |
+| POST | `/admin/batches` | 创建批次（按模板生成轮次和阶段），给出名称、双选轮数（默认 2）和出题与审核期的开始时间 | FR-01 |
+| GET | `/admin/batches/{id}` | 批次、各轮次、各阶段的时间窗和当前阶段 | FR-01 |
 | POST | `/admin/batches/{id}/start` | 启动批次（校验批次结构和时间窗） | FR-01 |
-| PUT | `/admin/batches/{id}/rounds` | 配置轮次、K 和时间窗 | FR-01 |
+| PUT | `/admin/batches/{id}/rounds` | 配置双选轮数、K、默认选报上限、调剂志愿个数上限和时间窗，见第 2.5 节 | FR-01 |
 | PUT | `/admin/batches/{id}/teacher-quotas` | 配置教师名额 | FR-02 |
 | PUT | `/admin/rounds/{id}/topic-limits` | 配置选报上限 | FR-02 |
 | PUT | `/admin/topics/{id}/capacity` | 调整题目容量（发布后只限管理员） | FR-02 |
@@ -99,6 +100,18 @@
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
 
 创建账号和重置密码的响应为 `{"user": {...}, "password": "..."}`。密码由系统随机生成，只在这个响应中出现一次；每次重置都生成新密码，不作为重复请求处理。
+
+### 2.5 配置轮次与时间窗
+
+`PUT /admin/batches/{id}/rounds` 提交全部轮次的设置，返回与 `GET /admin/batches/{id}` 相同的内容：
+
+- `dualSelectionRounds`：1–3 项，按顺序对应各双选轮，每项为 `preferenceLimit`（K）和 `defaultApplicationLimit`；项数即双选轮数。
+- `allocationRound`：调剂轮的 `preferenceLimit`（调剂志愿个数上限）和 `defaultApplicationLimit`，后者为空表示取调剂池人数。
+- `stages`：各阶段的时间窗，每项为 `roundNo`（出题与审核期为空）、`stage`、`startAt`、`endAt`，格式与查询结果相同。
+  - 不填：沿用现有时间窗；双选轮数或 K 有变化时，由系统重新生成（`docs/design/state-machines.md` 第 7.3 节）。
+  - 填写：须与提交的轮数和 K 对应，每个阶段恰好一个时间窗，否则返回 VALIDATION_FAILED。
+
+页面先提交轮数和 K，再在返回的时间窗上逐项调整。修改已冻结的内容返回 STAGE_CLOSED：第一轮填报开始后的双选轮数，已开始的轮次的 K 和默认选报上限，已开始的阶段的时间窗。
 
 ## 3. 错误、时间与分页格式
 

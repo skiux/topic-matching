@@ -29,7 +29,7 @@
 | `major` | id, name | 专业 |
 | `student` | id, user_id, student_no, name, major_id, class_name, profile | profile 为个人简介和技能 |
 | `teacher` | id, user_id, teacher_no, name, title, research_area, contact | 职称、研究方向、联系方式（决策 0014） |
-| `selection_batch` | id, name, status, random_seed, created_at | random_seed 在首次冻结时写入，之后不可修改（决策 0010） |
+| `selection_batch` | id, name, status, started_by, random_seed, created_at | started_by 为启动批次的管理员，用来判断重复启动是否由同一人发出（需求规格 §9.3）；random_seed 在首次冻结时写入，之后不可修改（决策 0010） |
 | `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
 | `batch_student` | batch_id, student_id, major_id, match_status, joined_at | 参与名单，主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
 | `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
@@ -72,6 +72,8 @@
 ## 4. 行预生成
 
 - `topic_major_quota` 的行在题目审核通过时一次性生成；`round_topic_limit` 的行在题目审核通过时按各轮的默认选报上限生成，没有默认值的调剂轮在轮次开放时按调剂池人数生成。0 表示不可选。
+- 第一轮填报开始前增加双选轮时，为已通过的题目补齐新一轮的限额行；减少时连同限额行一起删除。
+- 修改某轮的默认选报上限时，该轮中等于原默认值的限额一并修改，与原默认值不同的视为逐题调整过，保持不变。调剂轮的默认值改为空时，删除等于原默认值的行，轮次开放时再生成。
 - 运行期缺行按配置错误拒绝，不做懒创建：懒创建会引出间隙锁死锁（评审意见 DAT-09）。
 
 ## 5. 核对 SQL

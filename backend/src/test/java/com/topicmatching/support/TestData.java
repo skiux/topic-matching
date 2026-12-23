@@ -147,8 +147,9 @@ public class TestData {
 
     /** All rows that business writes can change, to compare them before and after a rejected request. */
     public Map<String, List<Map<String, Object>>> businessRows() {
-        return Stream.of("batch_student", "teacher_quota", "topic", "topic_major_quota", "round_topic_limit",
-                        "application", "admission", "operation_log")
+        return Stream.of("selection_batch", "batch_stage", "selection_round", "round_stage", "batch_student",
+                        "teacher_quota", "topic", "topic_major_quota", "round_topic_limit", "application",
+                        "admission", "operation_log")
                 .collect(Collectors.toMap(Function.identity(),
                         table -> jdbcClient.sql("SELECT * FROM " + table).query().listOfRows()));
     }

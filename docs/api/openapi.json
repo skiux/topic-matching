@@ -9,6 +9,190 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/admin/batches" : {
+      "post" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CreateBatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
+    "/api/admin/batches/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
+    "/api/admin/batches/{id}/rounds" : {
+      "put" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateRoundsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
+    "/api/admin/batches/{id}/start" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
     "/api/admin/users" : {
       "get" : {
         "parameters" : [ {
@@ -431,6 +615,46 @@
         },
         "required" : [ "applyReason", "id", "preferenceRank", "roundId", "status", "submittedAt", "topicId" ]
       },
+      "BatchDetailsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "currentStage" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StageRef"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "rounds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoundResponse"
+            }
+          },
+          "stages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StageWindow"
+            }
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "IN_PROGRESS", "CLOSED" ]
+          }
+        },
+        "required" : [ "createdAt", "currentStage", "id", "name", "rounds", "stages", "status" ]
+      },
       "BatchResponse" : {
         "type" : "object",
         "properties" : {
@@ -447,6 +671,27 @@
           }
         },
         "required" : [ "createdAt", "id", "name" ]
+      },
+      "CreateBatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "dualSelectionRoundCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "maximum" : 3,
+            "minimum" : 1
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "topicReviewStartAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "name", "topicReviewStartAt" ]
       },
       "CurrentUserResponse" : {
         "type" : "object",
@@ -558,6 +803,57 @@
         },
         "required" : [ "code", "detail", "errors", "status", "title", "traceId" ]
       },
+      "RoundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "defaultApplicationLimit" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "preferenceLimit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stage" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "NOT_STARTED", "IN_PROGRESS", "CLOSED" ]
+          },
+          "type" : {
+            "type" : "string",
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION" ]
+          }
+        },
+        "required" : [ "defaultApplicationLimit", "id", "preferenceLimit", "roundNo", "stage", "status", "type" ]
+      },
+      "RoundSettings" : {
+        "type" : "object",
+        "properties" : {
+          "defaultApplicationLimit" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "minimum" : 1
+          },
+          "preferenceLimit" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 3,
+            "minimum" : 1
+          }
+        },
+        "required" : [ "preferenceLimit" ]
+      },
       "SaveAdminRequest" : {
         "type" : "object",
         "properties" : {
@@ -568,6 +864,42 @@
           }
         },
         "required" : [ "username" ]
+      },
+      "StageRef" : {
+        "type" : "object",
+        "properties" : {
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
+          }
+        },
+        "required" : [ "stage" ]
+      },
+      "StageWindow" : {
+        "type" : "object",
+        "properties" : {
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
+          },
+          "startAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "endAt", "stage", "startAt" ]
       },
       "SubmitRequest" : {
         "type" : "object",
@@ -587,6 +919,29 @@
           }
         },
         "required" : [ "roundId", "topicId" ]
+      },
+      "UpdateRoundsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "allocationRound" : {
+            "$ref" : "#/components/schemas/RoundSettings"
+          },
+          "dualSelectionRounds" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RoundSettings"
+            },
+            "maxItems" : 3,
+            "minItems" : 1
+          },
+          "stages" : {
+            "type" : [ "array", "null" ],
+            "items" : {
+              "$ref" : "#/components/schemas/StageWindow"
+            }
+          }
+        },
+        "required" : [ "allocationRound", "dualSelectionRounds" ]
       },
       "UserQuery" : {
         "type" : "object",
