@@ -21,6 +21,7 @@ import com.topicmatching.oplog.OperationLog;
 import com.topicmatching.oplog.OperationLogService;
 import com.topicmatching.oplog.OperationType;
 import com.topicmatching.quota.ApplicationLimitService;
+import com.topicmatching.user.Role;
 
 import lombok.RequiredArgsConstructor;
 
@@ -36,9 +37,15 @@ public class BatchService {
     private final OperationLogService operationLogService;
     private final Clock clock;
 
-    @Transactional(readOnly = true)
-    public List<Batch> list() {
-        return batchMapper.selectAll();
+    /** The batches that the user can open: all of them for administrators, otherwise those the user belongs to. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public List<BatchDetails> list(long userId, Role role) {
+        List<Batch> batches = switch (role) {
+            case ADMIN -> batchMapper.selectAll();
+            case TEACHER -> batchMapper.selectByTeacherUser(userId);
+            case STUDENT -> batchMapper.selectByStudentUser(userId);
+        };
+        return batches.stream().map(batch -> load(batch.getId())).toList();
     }
 
     /** From one snapshot, because the batch, its rounds and its windows are read one after the other. */

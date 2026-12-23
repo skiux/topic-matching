@@ -44,6 +44,9 @@ class AdminBatchApiTests {
     private BatchService batchService;
 
     @Autowired
+    private BatchMapper batchMapper;
+
+    @Autowired
     private TestData testData;
 
     @Autowired
@@ -108,7 +111,7 @@ class AdminBatchApiTests {
         assertRejected(result, HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
         assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray()
                 .containsExactly("dualSelectionRoundCount");
-        assertThat(batchService.list()).isEmpty();
+        assertThat(batchMapper.selectAll()).isEmpty();
     }
 
     @Test

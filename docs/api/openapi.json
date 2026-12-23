@@ -662,15 +662,30 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "currentStage" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/StageRef"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "id" : {
             "type" : "integer",
             "format" : "int64"
           },
           "name" : {
             "type" : "string"
+          },
+          "stageEndAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "IN_PROGRESS", "CLOSED" ]
           }
         },
-        "required" : [ "createdAt", "id", "name" ]
+        "required" : [ "createdAt", "currentStage", "id", "name", "stageEndAt", "status" ]
       },
       "CreateBatchRequest" : {
         "type" : "object",

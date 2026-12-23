@@ -7,8 +7,14 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 interface BatchMapper {
 
-    /** All batches, newest first. */
+    /** Newest first. */
     List<Batch> selectAll();
+
+    /** The started batches that the student takes part in, newest first. */
+    List<Batch> selectByStudentUser(long userId);
+
+    /** The started batches in which the teacher has a quota, newest first. */
+    List<Batch> selectByTeacherUser(long userId);
 
     Batch selectById(long id);
 
