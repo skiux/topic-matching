@@ -24,6 +24,27 @@
           AND active_flag = 1 AND application_id = #{applicationId} AND status = 'PENDING'
     </select>
 
+    <!-- The columns are in the order of the record's components, which is how MyBatis maps them. The reason is the
+         error of AdmissionService; pending admissions only exist until the round is settled. -->
+    <select id="selectForStudent" resultType="com.topicmatching.admission.StudentAdmissionResponse">
+        SELECT a.id, a.topic_id, t.title, p.name, p.contact, a.source, r.round_no, a.status, a.created_at,
+               a.decided_at,
+               IF(a.status = 'PENDING', c.start_at, NULL) AS confirm_start_at,
+               IF(a.status = 'PENDING', c.end_at, NULL) AS confirm_end_at,
+               CASE
+                   WHEN a.status != 'PENDING' THEN 'INVALID_STATE_TRANSITION'
+                   WHEN r.stage != 'CONFIRMING' THEN 'STAGE_CLOSED'
+                   WHEN #{now} >= c.end_at THEN 'CONFIRM_EXPIRED'
+               END AS unavailable_reason
+        FROM admission a
+        JOIN topic t ON t.id = a.topic_id
+        JOIN teacher p ON p.id = a.teacher_id
+        LEFT JOIN selection_round r ON r.id = a.round_id
+        LEFT JOIN round_stage c ON c.round_id = a.round_id AND c.stage_type = 'CONFIRMING'
+        WHERE a.batch_id = #{batchId} AND a.student_id = #{studentId}
+        ORDER BY a.id DESC
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO admission (batch_id, student_id, topic_id, teacher_id, major_id, source, status, application_id,
                                round_id, created_at)

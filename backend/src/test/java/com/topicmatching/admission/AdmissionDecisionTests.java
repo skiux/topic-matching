@@ -125,12 +125,52 @@ class AdmissionDecisionTests extends SelectionScenario {
     void nobodyElseCanDecideAgain() {
         Admission admission = admit(apply(topic()));
         admissionService.revoke(admin, admission.getId(), "原因");
+        testData.stage(roundId, "CONFIRMING");
         long otherAdmin = testData.admin("other-admin");
 
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
                 () -> admissionService.confirm(student, admission.getId()));
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
                 () -> admissionService.revoke(otherAdmin, admission.getId(), "原因"));
+    }
+
+    @ParameterizedTest(name = "{0} -> {1}")
+    @CsvSource({"PROCESSING_1, STAGE_CLOSED", "PROCESSING_3, STAGE_CLOSED", "CLOSED, CONFIRM_EXPIRED"})
+    @DisplayName("AC-62 确认阶段开始前确认或拒绝：STAGE_CLOSED；关闭后：CONFIRM_EXPIRED")
+    void answersInTheConfirmationStageOnly(String stage, ErrorCode code) {
+        long admissionId = admit(apply(topic())).getId();
+        testData.stage(roundId, stage);
+
+        assertRejected(code, () -> admissionService.confirm(student, admissionId));
+        assertRejected(code, () -> admissionService.decline(student, admissionId));
+    }
+
+    @Test
+    @DisplayName("AC-14 确认的时间窗已过、尚未推进：确认和拒绝都返回 CONFIRM_EXPIRED，已经作出的决定仍可以重复")
+    void answersInTheTimeOfTheStageOnly() {
+        long admissionId = admit(apply(topic())).getId();
+        testData.stage(roundId, "CONFIRMING");
+        testData.endTime(roundId);
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.confirm(student, admissionId));
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.decline(student, admissionId));
+
+        jdbcTemplate.update("UPDATE round_stage SET end_at = NOW(3) + INTERVAL 1 HOUR");
+        admissionService.confirm(student, admissionId);
+        testData.endTime(roundId);
+        assertThat(admissionService.confirm(student, admissionId).getStatus()).isEqualTo(AdmissionStatus.EFFECTIVE);
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.decline(student, admissionId));
+    }
+
+    @Test
+    @DisplayName("AC-29 ① 结算时被取消（CONFIRM_TIMEOUT）的录取，关闭后再确认：CONFIRM_EXPIRED")
+    void theSettlementIsFinal() {
+        long admissionId = admit(apply(topic())).getId();
+        testData.stage(roundId, "CLOSED");
+        jdbcTemplate.update("UPDATE admission SET status = 'CANCELLED'");
+        jdbcTemplate.update("UPDATE application SET status = 'CANCELLED', reason_code = 'CONFIRM_TIMEOUT'");
+
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.confirm(student, admissionId));
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.decline(student, admissionId));
     }
 
     @Test
@@ -234,6 +274,7 @@ class AdmissionDecisionTests extends SelectionScenario {
 
         assertRejected(ErrorCode.NOT_FOUND, () -> applicationService.save(student, roundId, otherTopic, null));
         Admission admission = admit(apply(topicId));
+        testData.stage(roundId, "CONFIRMING");
         updateTeacherQuota(teacherId, 6);
         admissionService.decline(student, admission.getId());
 
