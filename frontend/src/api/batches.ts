@@ -1,6 +1,8 @@
 import http from './http'
 import type { components } from './schema'
 
+export type AdvancePreview = components['schemas']['AdvancePreviewResponse']
+export type AdvanceRequest = components['schemas']['AdvanceRequest']
 export type Batch = components['schemas']['BatchResponse']
 export type BatchDetails = components['schemas']['BatchDetailsResponse']
 export type CreateBatchRequest = components['schemas']['CreateBatchRequest']
@@ -42,5 +44,22 @@ export async function startBatch(
   onConflict: () => Promise<void>,
 ): Promise<BatchDetails> {
   const { data } = await http.post<BatchDetails>(`/admin/batches/${id}/start`, null, { onConflict })
+  return data
+}
+
+/** @param roundId the round that begins or goes on */
+export async function fetchAdvancePreview(roundId: number): Promise<AdvancePreview> {
+  const { data } = await http.get<AdvancePreview>(`/admin/rounds/${roundId}/advance-preview`)
+  return data
+}
+
+export async function advanceRound(
+  roundId: number,
+  request: AdvanceRequest,
+  onConflict: () => void,
+): Promise<BatchDetails> {
+  const { data } = await http.post<BatchDetails>(`/admin/rounds/${roundId}/advance`, request, {
+    onConflict,
+  })
   return data
 }

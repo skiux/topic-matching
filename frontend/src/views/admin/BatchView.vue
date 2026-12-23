@@ -9,6 +9,7 @@ import {
   type UpdateRoundsRequest,
 } from '@/api/batches'
 import BatchHeader from '@/components/BatchHeader.vue'
+import AdvanceDialog from '@/components/AdvanceDialog.vue'
 import RoundFields from '@/components/RoundFields.vue'
 import StageTable from '@/components/StageTable.vue'
 import { settingsOf, stageText, statusText } from '@/utils/batch'
@@ -64,6 +65,19 @@ function findWindow(stage: string, roundNo?: number | null) {
   return batch.value?.stages.find((window) => window.stage === stage && window.roundNo === roundNo)
 }
 
+const advancing = ref(false)
+
+function advanced(data: BatchDetails) {
+  advancing.value = false
+  show(data)
+}
+
+/** The preview is out of date; the reason is shown as a message */
+function reloadAfterConflict() {
+  advancing.value = false
+  return load()
+}
+
 async function start() {
   const review = findWindow('TOPIC_REVIEW', null)
   const period = review && `（${formatTime(review.startAt)} 至 ${formatTime(review.endAt)}）`
@@ -77,8 +91,9 @@ async function start() {
     <BatchHeader :batch="batch" />
     <p>状态：{{ statusText(batch.status) }}</p>
     <p v-if="currentStage">当前阶段：{{ currentStage }}</p>
-    <p v-if="batch.status === 'DRAFT'">
+    <p v-if="batch.status === 'DRAFT' || batch.currentStage?.stage === 'TOPIC_REVIEW'">
       <el-button
+        v-if="batch.status === 'DRAFT'"
         type="primary"
         :disabled="settingsChanged || stagesChanged"
         :loading="submitting"
@@ -86,10 +101,27 @@ async function start() {
       >
         启动批次
       </el-button>
+      <el-button
+        v-else
+        type="primary"
+        :disabled="settingsChanged || stagesChanged"
+        @click="advancing = true"
+      >
+        推进到第一轮填报
+      </el-button>
       <span v-if="settingsChanged || stagesChanged" class="reason">
         有未保存的修改，请先保存或放弃
       </span>
     </p>
+
+    <AdvanceDialog
+      v-if="advancing"
+      :round-id="batch.rounds[0]!.id"
+      :review-end-at="findWindow('TOPIC_REVIEW', null)?.endAt"
+      @close="advancing = false"
+      @advanced="advanced"
+      @conflict="reloadAfterConflict"
+    />
 
     <h2>轮次设置</h2>
     <p v-if="stagesChanged" class="reason">时间窗有未保存的修改，请先保存或放弃</p>
