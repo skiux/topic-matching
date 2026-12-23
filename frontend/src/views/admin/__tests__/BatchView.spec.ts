@@ -1,6 +1,14 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
-import { button, fakeServer, openApp, problem, type FakeResponse } from '@/__tests__/testApp'
+import {
+  button,
+  click,
+  fakeServer,
+  field,
+  openApp,
+  problem,
+  type FakeResponse,
+} from '@/__tests__/testApp'
 import type { AdvancePreview, BatchDetails } from '@/api/batches'
 import { draft, inFirstRound, started } from './batchData'
 
@@ -38,6 +46,12 @@ async function submit(page: Page, form: number) {
   await page.findAll('form')[form]!.trigger('submit')
   await flushPromises()
 }
+
+// Before the stages of the test data end
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'], now: Date.parse('2026-12-30T00:00:00Z') })
+})
+afterEach(() => vi.useRealTimers())
 
 describe('批次页面', () => {
   afterEach(() => vi.unstubAllEnvs())
@@ -185,7 +199,9 @@ describe('批次页面', () => {
     await flushPromises()
 
     expect(page.text()).toContain('状态：进行中（IN_PROGRESS）')
-    expect(page.text()).toContain('当前阶段：出题与审核期（TOPIC_REVIEW），2027-01-01 09:00 截止')
+    expect(page.text()).toContain(
+      '当前阶段：出题与审核期（TOPIC_REVIEW），2027-01-01 09:00（北京时间）截止',
+    )
     expect(page.text()).not.toContain('启动批次')
   })
 
@@ -246,8 +262,7 @@ describe('推进到第一轮填报', () => {
       'GET /api/admin/rounds/1/advance-preview': () => ({ status: 200, body: preview }),
       [ADVANCE]: respond,
     })
-    await button(page, '推进到第一轮填报').trigger('click')
-    await flushPromises()
+    await click(button(page, '推进到下一阶段'))
     return { page, writes, dialog: page.get('[role="dialog"]') }
   }
 
@@ -258,6 +273,8 @@ describe('推进到第一轮填报', () => {
 
   it('显示将撤下的题目数和供需，确认后推进，页面显示新的阶段', async () => {
     const { page, writes, dialog } = await openPreview({}, undefined, undefined, 2)
+    expect(dialog.text()).toContain('推进到第 1 轮填报')
+    expect(dialog.text()).toContain('出题与审核期原定 2027-01-01 09:00（北京时间）结束')
     expect(dialog.text()).toContain('2 道没有通过审核的题目会被撤下')
     expect(dialog.text()).toContain('可录名额 4 / 未匹配人数 4')
     expect(dialog.find('textarea').exists()).toBe(false)
@@ -269,7 +286,7 @@ describe('推进到第一轮填报', () => {
       confirmationReason: null,
     })
     expect(page.text()).toContain('当前阶段：第 1 轮填报（FILLING）')
-    expect(page.text()).not.toContain('推进到第一轮填报')
+    expect(page.text()).not.toContain('确认推进')
   })
 
   it('某专业名额不足时标出该专业，填写原因后推进（AC-34 ②）', async () => {
@@ -309,6 +326,135 @@ describe('推进到第一轮填报', () => {
   })
 })
 
+describe('推进到之后的阶段', () => {
+  type Preview = Partial<AdvancePreview> & Pick<AdvancePreview, 'nextStage'>
+
+  /** From the present stage of the batch */
+  async function openPreview(batch: BatchDetails, preview: Preview, round = 1) {
+    const { page, writes } = await openBatch(() => batch, {
+      [`GET /api/admin/rounds/${round}/advance-preview`]: () => ({
+        status: 200,
+        body: {
+          currentStage: batch.currentStage,
+          topicsToWithdraw: 0,
+          applicationsToReturn: 0,
+          admissionsToCancel: 0,
+          supply: null,
+          ...preview,
+        },
+      }),
+      [`POST /api/admin/rounds/${round}/advance`]: () => ({ status: 200, body: batch }),
+    })
+    await click(button(page, '推进到下一阶段'))
+    return { page, writes, dialog: page.get('[role="dialog"]') }
+  }
+
+  it.each([
+    [
+      'FILLING',
+      { nextStage: { roundNo: 1, stage: 'PROCESSING_1' } },
+      '教师开始处理每名学生的第一志愿',
+    ],
+    [
+      'PROCESSING_1',
+      { nextStage: { roundNo: 1, stage: 'CONFIRMING' }, applicationsToReturn: 3 },
+      '3 份教师没有处理的申请会被退回',
+    ],
+    [
+      'CONFIRMING',
+      { nextStage: { roundNo: 1, stage: 'CLOSED' }, admissionsToCancel: 2 },
+      '2 名学生没有确认的录取会被取消',
+    ],
+  ] as const)('从 %s 推进时说明后果和影响的条数（AC-56 ②）', async (stage, preview, text) => {
+    const { page, writes, dialog } = await openPreview(inFirstRound(stage), preview)
+    expect(dialog.text()).toContain(text)
+    expect(dialog.find('table').exists()).toBe(false)
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      currentStage: { roundNo: 1, stage },
+      confirmationReason: null,
+    })
+    expect(page.text()).not.toContain('确认推进')
+  })
+
+  it('推进到后续轮次时，总量不足也可以填写原因后继续（AC-54 ③）', async () => {
+    const batch = inFirstRound('CLOSED')
+    batch.rounds[0]!.status = 'CLOSED'
+    batch.rounds.splice(1, 0, { ...draft().rounds[0]!, id: 5, roundNo: 2 })
+    const { dialog, writes } = await openPreview(
+      batch,
+      {
+        nextStage: { roundNo: 2, stage: 'FILLING' },
+        supply: { freePlaces: 1, unmatched: 2, majors: [] },
+      },
+      5,
+    )
+    expect(dialog.text()).toContain('可录名额 1 / 未匹配人数 2')
+    expect(button(dialog, '确认推进').element.disabled).toBe(false)
+
+    await dialog.get('textarea').setValue('由调剂处理')
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(JSON.parse(writes()[0]!.body!).confirmationReason).toBe('由调剂处理')
+  })
+
+  it('双选轮全部关闭后不能再推进', async () => {
+    const batch = inFirstRound('CLOSED')
+    batch.rounds[0]!.status = 'CLOSED'
+    const { page } = await openBatch(() => batch)
+
+    expect(page.text()).toContain('当前阶段：第 1 轮关闭（CLOSED），没有截止时间')
+    expect(page.text()).not.toContain('推进到下一阶段')
+  })
+})
+
+describe('延长当前阶段', () => {
+  const EXTEND = 'POST /api/admin/batches/7/extend-stage'
+
+  async function openDialog(respond: () => FakeResponse) {
+    vi.setSystemTime('2027-01-05T00:00:00Z')
+    const { page, writes } = await openBatch(() => inFirstRound('FILLING'), { [EXTEND]: respond })
+    expect(page.text()).toContain('已于 2027-01-04 09:00（北京时间）截止，等待管理员推进')
+    await click(button(page, '延长当前阶段'))
+    const dialog = page.get('[role="dialog"]')
+    await field(dialog, '新的截止时间（北京时间）').setValue('2027-01-06T09:00')
+    await field(dialog, '原因').setValue('系统故障')
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+    return { page, writes, dialog }
+  }
+
+  it('截止时间已过时可以延长，按北京时间填写并说明原因，页面显示新的时间窗（AC-55 ③）', async () => {
+    const extended = inFirstRound('FILLING')
+    extended.stages[1]!.endAt = '2027-01-06T01:00:00Z'
+    const { page, writes } = await openDialog(() => ({ status: 200, body: extended }))
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      stage: { roundNo: 1, stage: 'FILLING' },
+      endAt: '2027-01-06T01:00:00Z',
+      reason: '系统故障',
+    })
+    expect(page.text()).toContain(
+      '当前阶段：第 1 轮填报（FILLING），2027-01-06 09:00（北京时间）截止',
+    )
+    expect(page.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('被服务器拒绝时，原因显示在时间旁，输入保留', async () => {
+    const reason = '须晚于原来的截止时间和现在的时间'
+    const { dialog } = await openDialog(() =>
+      problem(400, 'VALIDATION_FAILED', { errors: [{ field: 'endAt', reason }] }),
+    )
+
+    await vi.waitFor(() => expect(dialog.text()).toContain(reason))
+    expect(field(dialog, '原因').element.value).toBe('系统故障')
+  })
+})
+
 describe('已冻结的内容不可修改，并说明原因', () => {
   const disabledTimes = (page: Page) =>
     page.findAll<HTMLInputElement>('table input').map(({ element }) => element.disabled)
@@ -328,7 +474,9 @@ describe('已冻结的内容不可修改，并说明原因', () => {
   it('第一轮进行中：双选轮数、本轮的设置和已开始的阶段', async () => {
     const { page } = await openBatch(() => inFirstRound('PROCESSING_1'))
 
-    expect(page.text()).toContain('第 1 轮第 1 处理分段（PROCESSING_1），2027-01-06 09:00 截止')
+    expect(page.text()).toContain(
+      '第 1 轮第 1 处理分段（PROCESSING_1），2027-01-06 09:00（北京时间）截止',
+    )
     expect(disabledTimes(page)).toEqual(firstStages(3))
     expect(radio(page, 0, 1).element.disabled).toBe(true)
     expect(page.text()).toContain('第一轮填报已经开始，不能再修改双选轮数')

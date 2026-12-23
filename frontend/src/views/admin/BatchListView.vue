@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { listBatches, type Batch } from '@/api/batches'
-import { stageText, statusText } from '@/utils/batch'
+import { deadline, stageText, statusText } from '@/utils/batch'
 import { formatTime } from '@/utils/time'
 
 const batches = ref<Batch[]>()
@@ -27,7 +27,7 @@ onMounted(async () => {
     />
     <el-table-column
       label="截止时间"
-      :formatter="(batch: Batch) => (batch.stageEndAt ? formatTime(batch.stageEndAt) : '—')"
+      :formatter="(batch: Batch) => (batch.stageEndAt ? deadline(batch.stageEndAt) : '—')"
     />
     <el-table-column label="创建时间" :formatter="(batch: Batch) => formatTime(batch.createdAt)" />
   </el-table>

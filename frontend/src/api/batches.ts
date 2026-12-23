@@ -5,6 +5,7 @@ export type AdvancePreview = components['schemas']['AdvancePreviewResponse']
 export type AdvanceRequest = components['schemas']['AdvanceRequest']
 export type Batch = components['schemas']['BatchResponse']
 export type BatchDetails = components['schemas']['BatchDetailsResponse']
+export type ExtendStageRequest = components['schemas']['ExtendStageRequest']
 export type CreateBatchRequest = components['schemas']['CreateBatchRequest']
 export type Round = components['schemas']['RoundResponse']
 export type RoundSettings = components['schemas']['RoundSettings']
@@ -44,6 +45,17 @@ export async function startBatch(
   onConflict: () => Promise<void>,
 ): Promise<BatchDetails> {
   const { data } = await http.post<BatchDetails>(`/admin/batches/${id}/start`, null, { onConflict })
+  return data
+}
+
+export async function extendStage(
+  id: number,
+  request: ExtendStageRequest,
+  onConflict: () => void,
+): Promise<BatchDetails> {
+  const { data } = await http.post<BatchDetails>(`/admin/batches/${id}/extend-stage`, request, {
+    onConflict,
+  })
   return data
 }
 

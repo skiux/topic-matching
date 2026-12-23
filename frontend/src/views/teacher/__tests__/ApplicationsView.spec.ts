@@ -239,7 +239,7 @@ describe('录取', () => {
     await click(button(page, '确定'))
 
     expect(writes()).toEqual([{ url: `${PATH}/1/admit`, body: null }])
-    expect(cells(rows(page)[0]!)[8]).toBe('已录取，待学生确认')
+    expect(cells(rows(page)[0]!)[8]).toBe('已录取，待确认')
     expect(actions(rows(page)[0]!)).toBe('')
     expect(main(page)).toContain('名额 3，已占用 2')
   })
