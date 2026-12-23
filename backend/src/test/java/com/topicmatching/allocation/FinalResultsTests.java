@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.topicmatching.admission.AdmissionService;
+import com.topicmatching.person.ParticipantService;
 import com.topicmatching.quota.QuotaService;
 
 /** After the allocation: the last student gets a topic by hand, the results are published and the batch is closed. */
@@ -42,6 +43,9 @@ class FinalResultsTests extends AllocationScenario {
     @Autowired
     private QuotaService quotaService;
 
+    @Autowired
+    private ParticipantService participantService;
+
     @Test
     @DisplayName("AC-72 ① 调剂轮没有关闭，或还有 MANUAL 的学生：不能发布最终公示，也不能结束批次")
     void needsEveryStudentToBeSettled() {
@@ -53,6 +57,22 @@ class FinalResultsTests extends AllocationScenario {
 
         assertRefused(publish());
         assertRefused(close());
+        jdbcTemplate.update("UPDATE selection_batch SET status = 'DRAFT'");
+        assertRefused(close());
+    }
+
+    @Test
+    @DisplayName("AC-65 调剂轮被跳过：可以导出、发布最终公示和结束批次，调剂运行次数为 0")
+    void needsNoAllocation() {
+        List.of("S1", "S2", "S3", "S4")
+                .forEach(student -> participantService.exclude(batchId, students.get(student), "休学", admin));
+        testData.stage(roundId, "SKIPPED");
+
+        assertThat(export()).hasStatusOk();
+        assertThat(publish()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"allocationRuns": 0, "admissions": [{"studentNo": "S5"}]}
+                """);
+        assertThat(close()).hasStatusOk();
     }
 
     @Test

@@ -21,17 +21,18 @@ import org.springframework.boot.test.web.server.LocalServerPort;
 
 import com.jayway.jsonpath.JsonPath;
 import com.topicmatching.support.BrowserClient;
+import com.topicmatching.support.BusinessLogCheck;
 import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.support.ReconciliationInvariant;
 import com.topicmatching.support.TableFiles;
 import com.topicmatching.support.TestData;
 
 /**
- * A batch from the import of the people to the end of the second dual selection round, only through the API and with
- * a session for everybody. The data are reconciled after every step.
+ * A batch from the import of the people to its end, only through the API and with a session for everybody. The data are
+ * reconciled after every step.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
-class TwoRoundsEndToEndTests {
+class WholeBatchEndToEndTests {
 
     @LocalServerPort
     private int port;
@@ -45,6 +46,11 @@ class TwoRoundsEndToEndTests {
     @Autowired
     private ReconciliationInvariant reconciliation;
 
+    @Autowired
+    private BusinessLogCheck businessLog;
+
+    private static final String CONFIRMED = "{\"confirmationReason\": \"其余由人工兜底\"}";
+
     /** By user name; the students are S1 to S5, the teachers T1 and T2. */
     private final Map<String, BrowserClient> browsers = new HashMap<>();
     private int batchId;
@@ -57,8 +63,8 @@ class TwoRoundsEndToEndTests {
     }
 
     @Test
-    @DisplayName("两轮双选：导入、出题、审核、填报、分段处理、确认、结算、公示，第二轮后全部匹配，调剂轮被跳过")
-    void runsTwoRounds() {
+    @DisplayName("导入、出题、审核、两轮双选、调剂、人工兜底、公示、导出、结束批次")
+    void runsAWholeBatch() {
         importPeople();
         createBatch();
         List<Integer> topics = List.of(createTopic("T1", "数据库"), createTopic("T1", "编译器"),
@@ -104,24 +110,89 @@ class TwoRoundsEndToEndTests {
         assertThat(codeOf(apply("S2", topics.get(0)))).isEqualTo("TOPIC_QUOTA_EXHAUSTED");
         submit("S2", topics.get(4));
         submit("S3", topics.get(2));
-        submit("S4", topics.get(3));
-        excludeS5();
         advance("PROCESSING_1");
         decide("T2", "S2", "admit");
-        decide("T2", "S3", "admit");
-        decide("T2", "S4", "admit");
         advance("PROCESSING_2");
         advance("PROCESSING_3");
         advance("CONFIRMING");
-        for (String student : List.of("S2", "S3", "S4")) {
-            answer(student, "confirm");
-        }
-        advance("SKIPPED");
-        publish(2, "S2", "S3", "S4");
+        answer("S2", "confirm");
+        advance("CLOSED");
+        publish(2, "S2");
         assertThat(this.<Integer>read("root-admin", "/api/admin/rounds/" + roundId(2) + "/statistics",
-                "$.participants.MATCHED")).isEqualTo(4);
-        assertThat(this.<List<String>>read("T2", "/api/teacher/admissions?batchId=" + batchId, "$[*].status"))
-                .containsExactly("EFFECTIVE", "EFFECTIVE", "EFFECTIVE");
+                "$.participants.UNMATCHED")).isEqualTo(3);
+
+        // The allocation: S5 has no preferences and cannot get the topic that T1 has returned
+        advance("PREF_FILLING");
+        assertThat(this.<List<Integer>>read("S5", "/api/student/topics?batchId=" + batchId, "$.topics.items[*].id"))
+                .containsExactly(topics.get(2), topics.get(3));
+        submit("S3", topics.get(1));
+        submit("S4", topics.get(3));
+        submit("S4", topics.get(2));
+        advance("PREF_CLOSED");
+        allocate(topics);
+        settle(topics.get(3));
+        finish();
+    }
+
+    /** Two topics are left for three students, so one student gets none. */
+    private void allocate(List<Integer> topics) {
+        ok(browser("root-admin").post("/api/admin/topics/" + topics.get(1) + "/withdraw", ""));
+        assertThat(statusesOf("S3")).startsWith("CANCELLED");
+        String allocation = "/api/admin/rounds/" + roundId(3) + "/allocation";
+        assertThat(codeOf(browser("root-admin").post(allocation + "/freeze", "{}"))).isEqualTo("CONFIRMATION_REQUIRED");
+        int first = json(ok(browser("root-admin").post(allocation + "/freeze", CONFIRMED)), "$.id");
+        assertThat(codeOf(browser("root-admin").put("/api/admin/topics/" + topics.get(3) + "/capacity",
+                "{\"capacity\": 2}"))).isEqualTo("ALLOCATION_FROZEN");
+        ok(browser("root-admin").post("/api/admin/allocation-runs/" + first + "/void",
+                "{\"reason\": \"核对名额\"}"));
+        reconciliation.verify();
+
+        int second = json(ok(browser("root-admin").post(allocation + "/freeze", CONFIRMED)), "$.id");
+        assertThat(browser("S4").get("/api/student/allocation-result?batchId=" + batchId).statusCode()).isEqualTo(404);
+        ok(browser("root-admin").post(allocation + "/commit", ""));
+        reconciliation.verify();
+        assertThat(this.<List<String>>read("root-admin", allocation, "$.runs[*].status"))
+                .containsExactly("COMMITTED", "VOIDED");
+        assertThat(this.<String>read("root-admin", "/api/admin/allocation-runs/" + second + "/verification",
+                "$.problem")).isNull();
+        // The student with the preferences comes first or finds one of the two topics free
+        assertThat(this.<String>read("S4", "/api/student/allocation-result?batchId=" + batchId, "$.matchType"))
+                .isIn("ALLOCATION_PREFERENCE", "UNASSIGNED");
+        assertThat(this.<Integer>read("T2", "/api/teacher/applications?batchId=" + batchId, "$.applications.total"))
+                .isEqualTo(4);
+    }
+
+    /** The student who is left gets a second place in the topic by hand. */
+    private void settle(int topic) {
+        String batch = "/api/admin/batches/" + batchId;
+        assertThat(codeOf(browser("root-admin").post(batch + "/publications", "")))
+                .isEqualTo("INVALID_STATE_TRANSITION");
+        List<Integer> left = read("root-admin", batch + "/participants?matchStatus=MANUAL", "$.items[*].studentId");
+        assertThat(left).hasSize(1);
+        String assignment = "{\"studentId\": %d, \"topicId\": %d, \"reason\": \"调剂未分到题目\"}"
+                .formatted(left.get(0), topic);
+        assertThat(codeOf(browser("root-admin").post(batch + "/manual-assignments", assignment)))
+                .isEqualTo("TOPIC_QUOTA_EXHAUSTED");
+        ok(browser("root-admin").put("/api/admin/topics/" + topic + "/capacity", "{\"capacity\": 2}"));
+        ok(browser("root-admin").post(batch + "/manual-assignments", assignment));
+        reconciliation.verify();
+    }
+
+    private void finish() {
+        String batch = "/api/admin/batches/" + batchId;
+        assertThat(codeOf(browser("root-admin").post(batch + "/close", ""))).isEqualTo("INVALID_STATE_TRANSITION");
+        HttpResponse<String> published = ok(browser("root-admin").post(batch + "/publications", ""));
+        assertThat(BrowserClient.<Integer>json(published, "$.allocationRuns")).isEqualTo(2);
+        assertThat(BrowserClient.<List<String>>json(published, "$.admissions[*].source")).containsExactlyInAnyOrder(
+                "DUAL_SELECTION", "DUAL_SELECTION", "ALLOCATION", "ALLOCATION", "MANUAL");
+        ok(browser("root-admin").post(batch + "/close", ""));
+        assertThat(codeOf(browser("root-admin").post(batch + "/close", ""))).isEqualTo("STAGE_CLOSED");
+        ok(browser("root-admin").get(batch + "/results/export"));
+        assertThat(this.<List<String>>read("root-admin", "/api/admin/operation-logs?studentNo=S1&batchId=" + batchId,
+                "$.items[*].action"))
+                .containsExactly("ADD_PARTICIPANT", "SUBMIT_APPLICATION", "ADMIT", "CONFIRM_ADMISSION");
+        reconciliation.verify();
+        businessLog.verify();
     }
 
     private void importPeople() {
@@ -147,7 +218,7 @@ class TwoRoundsEndToEndTests {
                 TableFiles.csv("学号", "S1", "S2", "S3", "S4", "S5")));
         List<Integer> teachers = read("root-admin", batch + "/teacher-quotas", "$.items[*].teacherId");
         ok(admin.put(batch + "/teacher-quotas", """
-                {"quotas": [{"teacherId": %d, "capacity": 3}, {"teacherId": %d, "capacity": 3}]}
+                {"quotas": [{"teacherId": %d, "capacity": 3}, {"teacherId": %d, "capacity": 4}]}
                 """.formatted(teachers.get(0), teachers.get(1))));
         ok(admin.post(batch + "/start", ""));
         reconciliation.verify();
@@ -226,12 +297,6 @@ class TwoRoundsEndToEndTests {
             assertThat(this.<List<String>> read(reader, "/api/publications/" + id, "$.admissions[*].studentNo"))
                     .containsExactly(students);
         }
-    }
-
-    /** Excluding a student has no page before milestone M5. */
-    private void excludeS5() {
-        testData.exclude("S5");
-        reconciliation.verify();
     }
 
     private int roundId(int roundNo) {
