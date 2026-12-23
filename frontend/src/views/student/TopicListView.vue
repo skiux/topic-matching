@@ -2,9 +2,11 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { listStudentTopics, type StudentTopic, type StudentTopics } from '@/api/studentTopics'
+import ApplyDialog from '@/components/ApplyDialog.vue'
+import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { stageName } from '@/utils/batch'
 import { useRefresh } from '@/utils/refresh'
-import { roundReason, topicReason } from '@/utils/studentTopic'
+import { isFilling, roundReason, topicReason } from '@/utils/studentTopic'
 
 const PAGE_SIZE = 20
 
@@ -18,6 +20,8 @@ const { id, keyword, availableOnly, page } = defineProps<{
 
 const router = useRouter()
 const data = ref<StudentTopics>()
+/** The topic that the dialog is open for */
+const chosen = ref<StudentTopic>()
 
 let latest = 0
 async function load() {
@@ -28,7 +32,7 @@ async function load() {
   if (request === latest) data.value = loaded
 }
 
-useRefresh(load, () => ['FILLING', 'PREF_FILLING'].includes(data.value?.round?.stage ?? ''))
+useRefresh(load, () => isFilling(data.value?.round))
 watch([() => id, () => keyword, () => availableOnly, () => page], load)
 
 /** What is being entered */
@@ -52,7 +56,7 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
 </script>
 
 <template>
-  <p><RouterLink to="/student">返回批次</RouterLink></p>
+  <UserBatchHeader :id="id" :stage="data?.round?.stage" />
   <template v-if="data">
     <h1>可选题目</h1>
     <p v-if="!data.round">题目尚未发布，第一轮填报开始后可以查看。</p>
@@ -115,6 +119,19 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
             {{ topicReason(row as StudentTopic) }}
           </template>
         </el-table-column>
+        <el-table-column label="操作" width="90">
+          <template #default="{ row }">
+            <el-button
+              v-if="!row.applied"
+              size="small"
+              type="primary"
+              :disabled="!!(row.unavailableReason || data.round.unavailableReason)"
+              @click="chosen = row as StudentTopic"
+            >
+              填报
+            </el-button>
+          </template>
+        </el-table-column>
       </el-table>
       <el-pagination
         class="pages"
@@ -123,6 +140,13 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
         :page-size="PAGE_SIZE"
         :total="data.topics.total"
         @update:current-page="show({ page: $event })"
+      />
+      <ApplyDialog
+        v-if="chosen"
+        :round-id="data.round.id"
+        :topic="chosen"
+        :reload="load"
+        @close="chosen = undefined"
       />
     </template>
   </template>

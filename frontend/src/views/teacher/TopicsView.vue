@@ -11,6 +11,7 @@ import {
   type TopicRequest,
 } from '@/api/teacherTopics'
 import TopicDialog from '@/components/TopicDialog.vue'
+import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { confirm, useSubmit } from '@/utils/submit'
 import { formatTime } from '@/utils/time'
 
@@ -86,7 +87,7 @@ async function withdraw(topic: Topic) {
 </script>
 
 <template>
-  <p><RouterLink to="/teacher">返回批次</RouterLink></p>
+  <UserBatchHeader :id="id" />
   <template v-if="data">
     <h1>我的题目</h1>
     <p>名额 {{ data.quota }}，已占用 {{ data.quotaOccupied }}</p>

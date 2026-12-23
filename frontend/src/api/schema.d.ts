@@ -3106,7 +3106,7 @@ export interface components {
             topics: components["schemas"]["PageResultStudentTopicResponse"];
         };
         SubmitRequest: {
-            applyReason?: string;
+            applyReason?: string | null;
             /** Format: int64 */
             roundId: number;
             /** Format: int64 */
