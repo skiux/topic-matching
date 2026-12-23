@@ -77,6 +77,14 @@ abstract class TopicScenario {
         return topicId;
     }
 
+    /** Submitted by the teacher and approved by the administrator, so with major quotas and application limits. */
+    protected long approvedTopic(int capacity) {
+        long topicId = draft(capacity);
+        topicService.submit(teacher, topicId);
+        topicService.review(admin, topicId, ReviewDecision.APPROVE, null);
+        return topicId;
+    }
+
     protected String statusOf(long topicId) {
         return jdbcTemplate.queryForObject("SELECT review_status FROM topic WHERE id = ?", String.class, topicId);
     }

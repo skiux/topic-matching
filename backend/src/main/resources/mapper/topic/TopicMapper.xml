@@ -11,10 +11,12 @@
     </resultMap>
 
     <sql id="topicWithMajors">
-        SELECT t.id, t.batch_id, t.teacher_id, t.title, t.requirements, t.topic_type, t.topic_source, t.content,
-               t.capacity, t.occupied, t.review_status, t.status_changed_by, t.review_comment,
+        SELECT t.id, t.batch_id, t.teacher_id, p.teacher_no, p.name AS teacher_name, t.title, t.requirements,
+               t.topic_type, t.topic_source, t.content, t.capacity, t.occupied, t.review_status,
+               t.status_changed_by, t.review_comment,
                m.id AS major_id, m.name AS major_name
         FROM topic t
+        JOIN teacher p ON p.id = t.teacher_id
         LEFT JOIN topic_eligible_major e ON e.topic_id = t.id
         LEFT JOIN major m ON m.id = e.major_id
     </sql>
@@ -33,6 +35,34 @@
         <include refid="topicWithMajors"/>
         WHERE t.batch_id = #{batchId} AND t.teacher_id = #{teacherId} AND t.review_status != 'WITHDRAWN'
         ORDER BY t.id, m.id
+    </select>
+
+    <sql id="matchingTopics">
+        FROM topic t
+        JOIN teacher p ON p.id = t.teacher_id
+        WHERE t.batch_id = #{query.batchId}
+        <choose>
+            <when test="query.status != null">AND t.review_status = #{query.status}</when>
+            <otherwise>AND t.review_status != 'WITHDRAWN'</otherwise>
+        </choose>
+        <if test="query.teacherId != null">AND t.teacher_id = #{query.teacherId}</if>
+        <if test="query.keyword != null">
+            AND (INSTR(t.title, #{query.keyword}) > 0 OR INSTR(p.teacher_no, #{query.keyword}) > 0
+                 OR INSTR(p.name, #{query.keyword}) > 0)
+        </if>
+    </sql>
+
+    <select id="selectPage" resultType="com.topicmatching.topic.Topic">
+        SELECT t.id, t.batch_id, t.teacher_id, p.teacher_no, p.name AS teacher_name, t.title, t.capacity, t.occupied,
+               t.review_status
+        <include refid="matchingTopics"/>
+        ORDER BY t.id
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        <include refid="matchingTopics"/>
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

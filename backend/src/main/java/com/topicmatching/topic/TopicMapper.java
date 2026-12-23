@@ -5,6 +5,8 @@ import java.util.List;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
+import com.topicmatching.common.web.PageQuery;
+
 @Mapper
 interface TopicMapper {
 
@@ -15,6 +17,11 @@ interface TopicMapper {
 
     /** Without the withdrawn topics. */
     List<Topic> selectByTeacher(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
+
+    /** Without the majors, requirements and content; without the withdrawn topics unless the query asks for them. */
+    List<Topic> selectPage(@Param("query") TopicQuery query, @Param("page") PageQuery page);
+
+    long count(@Param("query") TopicQuery query);
 
     /** Inserts the topic without its majors and sets its generated id. */
     int insert(Topic topic);

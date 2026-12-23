@@ -16,6 +16,8 @@ public class Topic {
     private Long id;
     private long batchId;
     private long teacherId;
+    private String teacherNo;
+    private String teacherName;
     private String title;
     private String requirements;
     private String topicType;
@@ -28,7 +30,7 @@ public class Topic {
     /** Null for the system. */
     private Long statusChangedBy;
     private String reviewComment;
-    /** In the order of the ids. */
+    /** In the order of the ids; null in a list for the administrator. */
     private List<Major> eligibleMajors;
 
     /** A repeated request of the same user, which gets the present state (section 9.3 of the requirements). */

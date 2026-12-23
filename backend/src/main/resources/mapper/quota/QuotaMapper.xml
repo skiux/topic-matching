@@ -88,12 +88,17 @@
         VALUES (#{topicId}, #{majorId}, #{calculatedQuota})
     </insert>
 
-    <insert id="insertApplicationLimits">
+    <delete id="deleteMajorQuota">
+        DELETE FROM topic_major_quota WHERE topic_id = #{topicId} AND major_id = #{majorId}
+    </delete>
+
+    <insert id="insertMissingApplicationLimits">
         INSERT INTO round_topic_limit (round_id, topic_id, application_limit)
         SELECT r.id, t.id, r.default_application_limit
         FROM topic t
         JOIN selection_round r ON r.batch_id = t.batch_id
-        WHERE t.id = #{topicId} AND r.default_application_limit IS NOT NULL
+        LEFT JOIN round_topic_limit l ON l.round_id = r.id AND l.topic_id = t.id
+        WHERE t.id = #{topicId} AND r.default_application_limit IS NOT NULL AND l.topic_id IS NULL
     </insert>
 
     <update id="updateTeacherCapacity">

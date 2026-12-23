@@ -40,16 +40,15 @@ public class QuotaService {
     private final Clock clock;
 
     /**
-     * Creates the major quotas and application limits of a topic that has just been approved. They must
-     * exist before they are used, because creating rows on demand leads to gap lock deadlocks
-     * (docs/design/database.md, section 4).
+     * Creates the major quotas and application limits of a topic that has just been approved, or brings them
+     * up to date if it had been approved before. They must exist before they are used, because creating rows
+     * on demand leads to gap lock deadlocks (docs/design/database.md, section 4).
      */
     @Transactional
     public void saveForApprovedTopic(long topicId) {
         TopicCapacity topic = getTopic(topicId);
-        calculateQuotas(topicId, topic.getBatchId(), topic.getCapacity())
-                .forEach((majorId, quota) -> quotaMapper.insertMajorQuota(topicId, majorId, quota));
-        quotaMapper.insertApplicationLimits(topicId);
+        updateMajorQuotas(topicId, topic.getBatchId(), topic.getCapacity());
+        quotaMapper.insertMissingApplicationLimits(topicId);
     }
 
     @Transactional(readOnly = true)
@@ -188,12 +187,19 @@ public class QuotaService {
         }
     }
 
+    /** Brings the rows in line with the capacity and the eligible majors. */
     private void updateMajorQuotas(long topicId, long batchId, int capacity) {
         Map<Long, Integer> calculated = calculateQuotas(topicId, batchId, capacity);
         List<MajorQuota> quotas = quotaMapper.selectMajorQuotasForUpdate(topicId);
         for (MajorQuota quota : quotas) {
+            // Leaves the majors that have no row yet
+            Integer newQuota = calculated.remove(quota.getMajorId());
+            if (newQuota == null) {
+                quotaMapper.deleteMajorQuota(topicId, quota.getMajorId());
+                continue;
+            }
             Map<String, Integer> before = quota.state();
-            quota.setCalculatedQuota(calculated.get(quota.getMajorId()));
+            quota.setCalculatedQuota(newQuota);
             boolean lowered = quota.getOverrideQuota() != null && quota.getOverrideQuota() > capacity;
             if (lowered) {
                 quota.setOverrideQuota(capacity);
@@ -204,6 +210,7 @@ public class QuotaService {
                 operationLogService.save(overrideLog(batchId, topicId, quota, before).build());
             }
         }
+        calculated.forEach((majorId, quota) -> quotaMapper.insertMajorQuota(topicId, majorId, quota));
     }
 
     private OperationLog.OperationLogBuilder overrideLog(long batchId, long topicId, MajorQuota quota,
