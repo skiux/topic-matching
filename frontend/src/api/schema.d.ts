@@ -1990,6 +1990,92 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/teacher/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    batchId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeacherAdmissionResponse"][];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/applications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    batchId: number;
+                    topicId?: number;
+                    decidableOnly?: boolean;
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeacherApplicationsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/teacher/applications/{id}/admit": {
         parameters: {
             query?: never;
@@ -2480,6 +2566,15 @@ export interface components {
             password: string;
             user: components["schemas"]["UserResponse"];
         };
+        OwnTopicResponse: {
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            occupied: number;
+            title: string;
+        };
         PageResultParticipantResponse: {
             items: components["schemas"]["ParticipantResponse"][];
             /** Format: int64 */
@@ -2487,6 +2582,11 @@ export interface components {
         };
         PageResultStudentTopicResponse: {
             items: components["schemas"]["StudentTopicResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        PageResultTeacherApplicationResponse: {
+            items: components["schemas"]["TeacherApplicationResponse"][];
             /** Format: int64 */
             total: number;
         };
@@ -2531,6 +2631,17 @@ export interface components {
             status: number;
             title: string;
             traceId: string;
+        };
+        ProcessedRoundResponse: {
+            open: boolean;
+            /** Format: int32 */
+            processedRank: number;
+            /** Format: int32 */
+            roundNo: number;
+            /** @enum {string} */
+            stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED";
+            /** Format: date-time */
+            stageEndAt: string | null;
         };
         PublicationResponse: {
             admissions: components["schemas"]["PublishedAdmissionResponse"][];
@@ -2734,6 +2845,59 @@ export interface components {
             roundId: number;
             /** Format: int64 */
             topicId: number;
+        };
+        TeacherAdmissionResponse: {
+            className: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            majorName: string;
+            /** Format: int32 */
+            roundNo: number | null;
+            /** @enum {string} */
+            source: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+            /** @enum {string} */
+            status: "PENDING" | "EFFECTIVE" | "CANCELLED" | "REVOKED";
+            studentName: string;
+            studentNo: string;
+            /** Format: int64 */
+            topicId: number;
+            topicTitle: string;
+        };
+        TeacherApplicationResponse: {
+            applyReason: string | null;
+            className: string;
+            decidable: boolean;
+            /** Format: int64 */
+            id: number;
+            majorName: string;
+            /** Format: int32 */
+            preferenceRank: number;
+            /** @enum {string|null} */
+            reasonCode: "TEACHER" | "PHASE_TIMEOUT" | "STUDENT_DECLINED" | "CONFIRM_TIMEOUT" | "STUDENT_ADMITTED" | "TOPIC_WITHDRAWN" | "ADMIN_REVOKED" | "ALLOCATION_CLOSED" | "STUDENT_EXCLUDED" | null;
+            reasonText: string | null;
+            /** Format: int32 */
+            roundNo: number;
+            /** @enum {string} */
+            status: "SUBMITTED" | "WITHDRAWN" | "RETURNED" | "ADMITTED" | "CONFIRMED" | "CANCELLED";
+            studentName: string;
+            studentNo: string;
+            studentProfile: string | null;
+            /** Format: date-time */
+            submittedAt: string;
+            /** Format: int64 */
+            topicId: number;
+            topicTitle: string;
+        };
+        TeacherApplicationsResponse: {
+            applications: components["schemas"]["PageResultTeacherApplicationResponse"];
+            /** Format: int32 */
+            quota: number;
+            /** Format: int32 */
+            quotaOccupied: number;
+            round: components["schemas"]["ProcessedRoundResponse"] | null;
+            topics: components["schemas"]["OwnTopicResponse"][];
         };
         TeacherCapacity: {
             /** Format: int32 */

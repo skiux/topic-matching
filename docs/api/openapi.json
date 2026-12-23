@@ -2254,6 +2254,119 @@
         "tags" : [ "student-topic-controller" ]
       }
     },
+    "/api/teacher/admissions" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/TeacherAdmissionResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "teacher-admission-controller" ]
+      }
+    },
+    "/api/teacher/applications" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "topicId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "decidableOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeacherApplicationsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "teacher-application-controller" ]
+      }
+    },
     "/api/teacher/applications/{id}/admit" : {
       "post" : {
         "parameters" : [ {
@@ -3143,6 +3256,27 @@
         },
         "required" : [ "password", "user" ]
       },
+      "OwnTopicResponse" : {
+        "type" : "object",
+        "properties" : {
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "occupied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "capacity", "id", "occupied", "title" ]
+      },
       "PageResultParticipantResponse" : {
         "type" : "object",
         "properties" : {
@@ -3166,6 +3300,22 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/StudentTopicResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
+      "PageResultTeacherApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TeacherApplicationResponse"
             }
           },
           "total" : {
@@ -3298,6 +3448,31 @@
           }
         },
         "required" : [ "code", "detail", "errors", "status", "title", "traceId" ]
+      },
+      "ProcessedRoundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "open" : {
+            "type" : "boolean"
+          },
+          "processedRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
+          },
+          "stageEndAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "open", "processedRank", "roundNo", "stage", "stageEndAt" ]
       },
       "PublicationResponse" : {
         "type" : "object",
@@ -3821,6 +3996,142 @@
           }
         },
         "required" : [ "roundId", "topicId" ]
+      },
+      "TeacherAdmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "className" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "EFFECTIVE", "CANCELLED", "REVOKED" ]
+          },
+          "studentName" : {
+            "type" : "string"
+          },
+          "studentNo" : {
+            "type" : "string"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "className", "createdAt", "id", "majorName", "roundNo", "source", "status", "studentName", "studentNo", "topicId", "topicTitle" ]
+      },
+      "TeacherApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applyReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "className" : {
+            "type" : "string"
+          },
+          "decidable" : {
+            "type" : "boolean"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "preferenceRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "TEACHER", "PHASE_TIMEOUT", "STUDENT_DECLINED", "CONFIRM_TIMEOUT", "STUDENT_ADMITTED", "TOPIC_WITHDRAWN", "ADMIN_REVOKED", "ALLOCATION_CLOSED", "STUDENT_EXCLUDED" ]
+          },
+          "reasonText" : {
+            "type" : [ "string", "null" ]
+          },
+          "roundNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "WITHDRAWN", "RETURNED", "ADMITTED", "CONFIRMED", "CANCELLED" ]
+          },
+          "studentName" : {
+            "type" : "string"
+          },
+          "studentNo" : {
+            "type" : "string"
+          },
+          "studentProfile" : {
+            "type" : [ "string", "null" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "applyReason", "className", "decidable", "id", "majorName", "preferenceRank", "reasonCode", "reasonText", "roundNo", "status", "studentName", "studentNo", "studentProfile", "submittedAt", "topicId", "topicTitle" ]
+      },
+      "TeacherApplicationsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applications" : {
+            "$ref" : "#/components/schemas/PageResultTeacherApplicationResponse"
+          },
+          "quota" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "quotaOccupied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "round" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/ProcessedRoundResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "topics" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OwnTopicResponse"
+            }
+          }
+        },
+        "required" : [ "applications", "quota", "quotaOccupied", "round", "topics" ]
       },
       "TeacherCapacity" : {
         "type" : "object",

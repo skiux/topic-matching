@@ -105,7 +105,7 @@ class TeacherTopicApiTests {
 
         MvcTestResult withoutQuota = send("T002", HttpMethod.POST, path, "{\"title\": \"题目\"}");
         assertRejected(withoutQuota, HttpStatus.FORBIDDEN, "ACCESS_DENIED");
-        assertThat(withoutQuota).bodyJson().extractingPath("$.detail").isEqualTo("您在本批次没有教师名额，不能维护题目");
+        assertThat(withoutQuota).bodyJson().extractingPath("$.detail").isEqualTo("您在本批次没有教师名额");
         assertRejected(send("T002", HttpMethod.GET, path, ""), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
         assertRejected(send("root-admin", HttpMethod.GET, path, ""), HttpStatus.FORBIDDEN, "ACCESS_DENIED");
     }

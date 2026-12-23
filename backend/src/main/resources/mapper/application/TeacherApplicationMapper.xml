@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.application.TeacherApplicationMapper">
+
+    <!-- What teachers decide on in the present stage (BR-16) -->
+    <sql id="decidable">
+        r.stage = CONCAT('PROCESSING_', a.preference_rank) AND a.status = 'SUBMITTED'
+        AND bs.match_status = 'UNMATCHED'
+    </sql>
+
+    <sql id="visibleApplications">
+        FROM selection_round r
+        JOIN topic t ON t.batch_id = r.batch_id AND t.teacher_id = #{teacherId}
+        JOIN application a ON a.round_id = r.id AND a.topic_id = t.id AND a.status != 'WITHDRAWN'
+        JOIN batch_student bs ON bs.batch_id = r.batch_id AND bs.student_id = a.student_id
+        JOIN student s ON s.id = a.student_id
+        JOIN major m ON m.id = bs.major_id
+        WHERE r.batch_id = #{query.batchId} AND r.round_type = 'DUAL_SELECTION'
+        <if test="query.topicId != null">AND t.id = #{query.topicId}</if>
+        <if test="query.decidableOnly">AND <include refid="decidable"/></if>
+    </sql>
+
+    <!-- The columns are in the order of the record's components, which is how MyBatis maps them; the aliases keep the
+         names apart -->
+    <select id="selectPage" resultType="com.topicmatching.application.TeacherApplicationResponse">
+        SELECT a.id, r.round_no, t.id AS topic_id, t.title,
+               <include refid="com.topicmatching.application.ApplicationMapper.rank"/> AS preference_rank, a.status,
+               a.reason_code, a.reason_text, a.apply_reason, a.submitted_at, s.student_no, s.name AS student_name,
+               m.name AS major_name, s.class_name, s.profile, (<include refid="decidable"/>) AS decidable
+        <include refid="visibleApplications"/>
+        ORDER BY r.round_no DESC, a.preference_rank, t.id, s.student_no
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) <include refid="visibleApplications"/>
+    </select>
+
+    <select id="selectTopics"
+            resultType="com.topicmatching.application.TeacherApplicationsResponse$OwnTopicResponse">
+        SELECT id, title, capacity, occupied
+        FROM topic
+        WHERE batch_id = #{batchId} AND teacher_id = #{teacherId} AND review_status = 'APPROVED'
+        ORDER BY id
+    </select>
+</mapper>

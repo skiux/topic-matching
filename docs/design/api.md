@@ -109,7 +109,8 @@
 | PUT | `/teacher/topics/{id}` | 修改本人题目（出题与审核期的时间窗内） | FR-08 |
 | POST | `/teacher/topics/{id}/submit` | 提交审核 | FR-08 |
 | POST | `/teacher/topics/{id}/withdraw` | 撤下本人题目（发布前） | FR-08 |
-| GET | `/teacher/applications` | 本段可处理的申请 | FR-09 |
+| GET | `/teacher/applications?batchId=` | 本人题目上的双选申请、本人名额和题目余量，分页；可按题目 `topicId` 和“只看本段可处理的” `decidableOnly` 筛选 | FR-09 |
+| GET | `/teacher/admissions?batchId=` | 录取到本人题目的学生（待确认和已生效），含来源；调剂和人工指派的也在其中 | FR-09 |
 | POST | `/teacher/applications/{id}/admit` | 录取，返回待确认的录取 | FR-10 |
 | POST | `/teacher/applications/{id}/return` | 退回；`reason` 可以不填，填写的学生可见 | FR-10 |
 | PUT | `/teacher/profile` | 维护联系方式、职称、研究方向 | §4.4 |
@@ -135,6 +136,8 @@
 - `round` 是最近开始的一轮，含阶段、本阶段的截止时间 `stageEndAt`、K、本人的有效志愿数，以及本人目前不能提交的原因。第一轮开始前为 null，此时题目和志愿的列表为空。
 - `round` 和各题目的 `unavailableReason` 是提交志愿时会返回的错误码；有多个原因时，取提交时先校验的一项。`round` 的原因为 STAGE_CLOSED 时，也不能撤回和调整顺序，包括截止时间已过、管理员尚未推进的情况。
 - 志愿列表按轮次从新到旧，同一轮按本人的顺序，已撤回的排在最后。撤回会在保存的序号中留下空缺，到填报结束时才规范化；填报期内返回的 `preferenceRank` 是在 SUBMITTED 志愿中的位置。提交、撤回和保存顺序的响应中是保存的序号，页面在写入后重新查询列表。
+
+教师的申请列表同样带有 `round`：`processedRank` 是本段处理的志愿序号，不在处理分段时为 0；`open` 表示现在能否录取和退回，本段时间已过、管理员尚未推进时为 false。已撤回的志愿和调剂志愿不返回；学生填报期间也可以查看。
 
 创建账号和重置密码的响应为 `{"user": {...}, "password": "..."}`。密码由系统随机生成，只在这个响应中出现一次；每次重置都生成新密码，不作为重复请求处理。
 
