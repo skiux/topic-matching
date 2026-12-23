@@ -5,6 +5,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
@@ -12,6 +14,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.batch.BatchGuard;
+import com.topicmatching.batch.RoundService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.transaction.WriteTransaction;
@@ -23,9 +26,8 @@ import com.topicmatching.oplog.OperationType;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Sets teacher quotas, topic capacities and major quotas. None of them may fall below the number of
- * places already taken (BR-15), and the capacities of a teacher's topics together may not exceed the
- * teacher's quota (BR-07).
+ * Sets topic capacities and major quotas. None of them may fall below the number of places already taken
+ * (BR-15), and the capacities of a teacher's topics together may not exceed the teacher's quota (BR-07).
  */
 @Service
 @RequiredArgsConstructor
@@ -33,6 +35,7 @@ public class QuotaService {
 
     private final QuotaMapper quotaMapper;
     private final BatchGuard batchGuard;
+    private final RoundService roundService;
     private final OperationLogService operationLogService;
     private final Clock clock;
 
@@ -92,27 +95,6 @@ public class QuotaService {
                 quotaMapper.selectTeacherQuota(batchId, teacherId).getCapacity());
     }
 
-    @WriteTransaction
-    public void updateTeacherQuota(long batchId, long teacherId, int capacity, long actorId) {
-        if (quotaMapper.selectTeacherQuota(batchId, teacherId) == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND);
-        }
-        batchGuard.lockShared(batchId);
-        TeacherQuota quota = quotaMapper.selectTeacherQuotaForUpdate(batchId, teacherId);
-        if (capacity == quota.getCapacity()) {
-            return;
-        }
-        requireNotBelowOccupied("教师名额", capacity, quota.getOccupied());
-        requireSumWithinQuota(quotaMapper.selectValidCapacitySum(batchId, teacherId, null), capacity);
-
-        quotaMapper.updateTeacherCapacity(batchId, teacherId, capacity);
-        operationLogService.save(OperationLog.builder()
-                .batchId(batchId).actorId(actorId).action(OperationType.UPDATE_TEACHER_QUOTA)
-                .entityType(EntityType.TEACHER_QUOTA).entityId(teacherId)
-                .before(Map.of("capacity", quota.getCapacity())).after(Map.of("capacity", capacity))
-                .build());
-    }
-
     /**
      * Also recalculates the major quotas and lowers overrides to the new capacity (decision 0019, item 6). The
      * quotas of a topic under review stay as they are: its majors can have changed, and the approval brings
@@ -125,9 +107,15 @@ public class QuotaService {
         batchGuard.lockShared(batchId);
         // Locked before the topic, because it guards the sum of the capacities
         TeacherQuota teacherQuota = quotaMapper.selectTeacherQuotaForUpdate(batchId, topic.getTeacherId());
-        topic = lockValidTopic(topicId);
+        topic = quotaMapper.selectTopicForUpdate(topicId);
         if (capacity == topic.getCapacity()) {
             return;
+        }
+        if (capacity < topic.getCapacity() && roundService.isRoundInProgress(batchId)) {
+            throw new BusinessException(ErrorCode.STAGE_CLOSED, "轮次进行中不能调减题目容量");
+        }
+        if (!topic.isValid()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }
         requireNotBelowOccupied("题目容量", capacity, topic.getOccupied());
         if (topic.isApproved()) {
@@ -144,34 +132,60 @@ public class QuotaService {
                 .build());
     }
 
-    /** @param override replaces the calculated quota; null returns to the calculated one */
+    /** Majors that are not listed keep their quota. */
     @WriteTransaction
-    public void updateMajorQuotaOverride(long topicId, long majorId, Integer override, String reason, long actorId) {
-        TopicCapacity topic = getTopic(topicId);
-        long batchId = topic.getBatchId();
-        if (getPlaces(batchId, topicId, majorId).getMajorPlaces() == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND);
-        }
+    public void updateOverrides(long topicId, List<MajorOverride> overrides, String reason, long actorId) {
+        Items<MajorOverride> items = new Items<>("overrides", overrides);
+        TopicCapacity seen = getTopic(topicId);
+        long batchId = seen.getBatchId();
+        Set<Long> eligible = quotaMapper.selectEligibleMajors(topicId);
+        items.require(ErrorCode.NOT_FOUND, "majorId",
+                item -> eligible.contains(item.majorId()) ? null : "题目不面向该专业");
+        items.requireDistinct("majorId", MajorOverride::majorId);
         // Checked twice: an invalid value is reported before a closed batch, but only the lock keeps the capacity
-        requireWithinCapacity(override, topic.getCapacity());
+        requireWithinCapacity(items, seen.getCapacity());
+
         batchGuard.lockShared(batchId);
-        topic = lockValidTopic(topicId);
-        MajorQuota quota = quotaMapper.selectMajorQuotasForUpdate(topicId).stream()
-                .filter(row -> row.getMajorId() == majorId).findFirst().orElseThrow();
-        if (Objects.equals(override, quota.getOverrideQuota())) {
+        TopicCapacity topic = quotaMapper.selectTopicForUpdate(topicId);
+        Map<Long, MajorQuota> quotas = quotaMapper.selectMajorQuotasForUpdate(topicId).stream()
+                .collect(Collectors.toMap(MajorQuota::getMajorId, Function.identity()));
+        if (!overrides.stream().allMatch(item -> quotas.containsKey(item.majorId()))) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "题目通过审核后才有专业配额");
+        }
+        List<MajorOverride> changes = overrides.stream()
+                .filter(item -> !Objects.equals(item.overrideQuota(), quotas.get(item.majorId()).getOverrideQuota()))
+                .toList();
+        if (changes.isEmpty()) {
             return;
         }
-        requireWithinCapacity(override, topic.getCapacity());
-        Map<String, Integer> before = quota.state();
-        quota.setOverrideQuota(override);
-        quota.setOverrideBy(override == null ? null : actorId);
-        quota.setOverrideAt(override == null ? null : clock.instant());
-        quota.setOverrideReason(override == null ? null : reason);
-        requireNotBelowOccupied("专业配额", quota.effectiveQuota(), quota.getOccupied());
+        boolean onlyRaise = roundService.isRoundInProgress(batchId);
+        items.require(ErrorCode.STAGE_CLOSED, "overrideQuota", item -> {
+            MajorQuota quota = quotas.get(item.majorId());
+            return onlyRaise && quota.effectiveQuota(item.overrideQuota()) < quota.effectiveQuota()
+                    ? "轮次进行中不能调减专业配额" : null;
+        });
+        if (!topic.isApproved()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        requireWithinCapacity(items, topic.getCapacity());
+        items.require(ErrorCode.CAPACITY_BELOW_OCCUPIED, "overrideQuota", item -> {
+            MajorQuota quota = quotas.get(item.majorId());
+            return quota.effectiveQuota(item.overrideQuota()) < quota.getOccupied()
+                    ? "专业配额不能低于已占用的数量（" + quota.getOccupied() + "）" : null;
+        });
 
-        quotaMapper.updateMajorQuota(topicId, quota);
-        operationLogService.save(overrideLog(batchId, topicId, quota, before)
-                .actorId(actorId).reason(reason).build());
+        for (MajorOverride change : changes) {
+            MajorQuota quota = quotas.get(change.majorId());
+            Map<String, Integer> before = quota.state();
+            boolean removed = change.overrideQuota() == null;
+            quota.setOverrideQuota(change.overrideQuota());
+            quota.setOverrideBy(removed ? null : actorId);
+            quota.setOverrideAt(removed ? null : clock.instant());
+            quota.setOverrideReason(removed ? null : reason);
+            quotaMapper.updateMajorQuota(topicId, quota);
+            operationLogService.save(overrideLog(batchId, topicId, quota, before)
+                    .actorId(actorId).reason(reason).build());
+        }
     }
 
     private void updateMajorQuotas(long topicId, long batchId, int capacity) {
@@ -215,18 +229,10 @@ public class QuotaService {
         return topic;
     }
 
-    private TopicCapacity lockValidTopic(long topicId) {
-        TopicCapacity topic = quotaMapper.selectTopicForUpdate(topicId);
-        if (!topic.isValid()) {
-            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
-        }
-        return topic;
-    }
-
-    private static void requireWithinCapacity(Integer override, int capacity) {
-        if (override != null && override > capacity) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "专业配额不能高于题目容量（" + capacity + "）");
-        }
+    private static void requireWithinCapacity(Items<MajorOverride> items, int capacity) {
+        items.require(ErrorCode.VALIDATION_FAILED, "overrideQuota",
+                item -> item.overrideQuota() != null && item.overrideQuota() > capacity
+                        ? "专业配额不能高于题目容量（" + capacity + "）" : null);
     }
 
     private static void requireNotBelowOccupied(String name, int value, int occupied) {

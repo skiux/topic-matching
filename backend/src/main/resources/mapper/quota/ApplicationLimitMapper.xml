@@ -36,4 +36,34 @@
     <delete id="deleteByRound">
         DELETE FROM round_topic_limit WHERE round_id = #{roundId}
     </delete>
+
+    <sql id="topicIds">
+        <foreach collection="topicIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </sql>
+
+    <select id="selectTopicIds" resultType="long">
+        SELECT id FROM topic WHERE batch_id = #{batchId} AND id IN <include refid="topicIds"/>
+    </select>
+
+    <select id="selectApprovedForUpdate" resultType="long">
+        SELECT id
+        FROM topic
+        WHERE id IN <include refid="topicIds"/> AND review_status = 'APPROVED'
+        ORDER BY id
+        FOR UPDATE
+    </select>
+
+    <!-- In the order of the record's components -->
+    <select id="selectLimits" resultType="com.topicmatching.quota.TopicLimitResponse">
+        SELECT topic_id, application_limit, active_count
+        FROM round_topic_limit
+        WHERE round_id = #{roundId} AND topic_id IN <include refid="topicIds"/>
+        ORDER BY topic_id
+    </select>
+
+    <insert id="insertOrUpdateLimit">
+        INSERT INTO round_topic_limit (round_id, topic_id, application_limit)
+        VALUES (#{roundId}, #{limit.topicId}, #{limit.applicationLimit})
+        ON DUPLICATE KEY UPDATE application_limit = #{limit.applicationLimit}
+    </insert>
 </mapper>

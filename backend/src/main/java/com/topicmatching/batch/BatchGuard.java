@@ -32,6 +32,14 @@ public class BatchGuard {
         return open(batchMapper.selectByIdForUpdate(batchId));
     }
 
+    /** For reads, which need no lock and are possible after the end of the batch too. */
+    @Transactional(readOnly = true)
+    public void requireExists(long batchId) {
+        if (batchMapper.selectById(batchId) == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+    }
+
     private static Batch open(Batch batch) {
         if (batch == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND);

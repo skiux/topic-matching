@@ -91,6 +91,48 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/batches/{id}/quota-statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["QuotaStatisticsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batches/{id}/rounds": {
         parameters: {
             query?: never;
@@ -175,6 +217,266 @@ export interface paths {
                 500: components["responses"]["500"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{id}/teacher-quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string | null;
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultTeacherQuotaResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTeacherQuotasRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeacherQuotaResponse"][];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/rounds/{id}/topic-limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTopicLimitsRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopicLimitResponse"][];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/topics/{id}/capacity": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateCapacityRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopicQuotasResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/topics/{id}/major-quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateMajorQuotasRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopicQuotasResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/topics/{id}/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TopicQuotasResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -906,10 +1208,43 @@ export interface components {
             password: string;
             username: string;
         };
+        MajorOverride: {
+            /** Format: int64 */
+            majorId: number;
+            /** Format: int32 */
+            overrideQuota?: number | null;
+        };
+        MajorQuotaResponse: {
+            /** Format: int32 */
+            calculatedQuota: number;
+            /** Format: int32 */
+            effectiveQuota: number;
+            /** Format: int64 */
+            majorId: number;
+            majorName: string;
+            /** Format: int32 */
+            occupied: number;
+            /** Format: int32 */
+            overrideQuota: number | null;
+            overrideReason: string | null;
+        };
         MajorResponse: {
             /** Format: int64 */
             id: number;
             name: string;
+        };
+        MajorSupplyResponse: {
+            /** Format: int64 */
+            freePlaces: number;
+            /** Format: int64 */
+            majorId: number;
+            majorName: string;
+            /** Format: int64 */
+            occupied: number;
+            /** Format: int64 */
+            quota: number;
+            /** Format: int64 */
+            unmatched: number;
         };
         NewPasswordResponse: {
             password: string;
@@ -917,6 +1252,11 @@ export interface components {
         };
         PageResultStudentTopicResponse: {
             items: components["schemas"]["StudentTopicResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        PageResultTeacherQuotaResponse: {
+            items: components["schemas"]["TeacherQuotaResponse"][];
             /** Format: int64 */
             total: number;
         };
@@ -934,6 +1274,33 @@ export interface components {
             status: number;
             title: string;
             traceId: string;
+        };
+        QuotaStatisticsResponse: {
+            /** Format: int64 */
+            freePlaces: number;
+            majors: components["schemas"]["MajorSupplyResponse"][];
+            /** Format: int64 */
+            teacherCapacity: number;
+            /** Format: int64 */
+            teacherOccupied: number;
+            /** Format: int64 */
+            topicCapacity: number;
+            /** Format: int64 */
+            topicOccupied: number;
+            /** Format: int64 */
+            unmatched: number;
+        };
+        RoundLimitResponse: {
+            /** Format: int32 */
+            activeCount: number;
+            /** Format: int32 */
+            applicationLimit: number | null;
+            /** Format: int64 */
+            roundId: number;
+            /** Format: int32 */
+            roundNo: number;
+            /** @enum {string} */
+            type: "DUAL_SELECTION" | "ALLOCATION";
         };
         RoundResponse: {
             /** Format: int32 */
@@ -1016,6 +1383,24 @@ export interface components {
             /** Format: int64 */
             topicId: number;
         };
+        TeacherCapacity: {
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int64 */
+            teacherId: number;
+        };
+        TeacherQuotaResponse: {
+            /** Format: int32 */
+            capacity: number | null;
+            name: string;
+            /** Format: int32 */
+            occupied: number;
+            /** Format: int64 */
+            teacherId: number;
+            teacherNo: string;
+            /** Format: int64 */
+            topicCapacity: number;
+        };
         TeacherTopicsResponse: {
             editable: boolean;
             majors: components["schemas"]["MajorResponse"][];
@@ -1027,6 +1412,30 @@ export interface components {
             topics: components["schemas"]["TopicResponse"][];
             /** Format: int64 */
             validCapacitySum: number;
+        };
+        TopicLimit: {
+            /** Format: int32 */
+            applicationLimit: number;
+            /** Format: int64 */
+            topicId: number;
+        };
+        TopicLimitResponse: {
+            /** Format: int32 */
+            activeCount: number;
+            /** Format: int32 */
+            applicationLimit: number;
+            /** Format: int64 */
+            topicId: number;
+        };
+        TopicQuotasResponse: {
+            /** Format: int32 */
+            capacity: number;
+            majors: components["schemas"]["MajorQuotaResponse"][];
+            /** Format: int32 */
+            occupied: number;
+            rounds: components["schemas"]["RoundLimitResponse"][];
+            /** Format: int64 */
+            topicId: number;
         };
         TopicRequest: {
             /** Format: int32 */
@@ -1055,10 +1464,24 @@ export interface components {
             topicSource: string | null;
             topicType: string | null;
         };
+        UpdateCapacityRequest: {
+            /** Format: int32 */
+            capacity: number;
+        };
+        UpdateMajorQuotasRequest: {
+            overrides: components["schemas"]["MajorOverride"][];
+            reason: string;
+        };
         UpdateRoundsRequest: {
             allocationRound: components["schemas"]["RoundSettings"];
             dualSelectionRounds: components["schemas"]["RoundSettings"][];
             stages?: components["schemas"]["StageWindow"][] | null;
+        };
+        UpdateTeacherQuotasRequest: {
+            quotas: components["schemas"]["TeacherCapacity"][];
+        };
+        UpdateTopicLimitsRequest: {
+            limits: components["schemas"]["TopicLimit"][];
         };
         UserResponse: {
             /** Format: date-time */

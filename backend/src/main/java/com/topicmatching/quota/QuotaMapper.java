@@ -9,9 +9,19 @@ import org.apache.ibatis.annotations.Param;
 @Mapper
 interface QuotaMapper {
 
+    /** Those of the ids that belong to a teacher. */
+    Set<Long> selectTeacherIds(List<Long> ids);
+
     TeacherQuota selectTeacherQuota(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
 
     TeacherQuota selectTeacherQuotaForUpdate(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
+
+    /**
+     * Inserts a quota of 0, or nothing if there is one already. Waits if another transaction is inserting it.
+     *
+     * @return the number of inserted rows
+     */
+    int insertTeacherQuotaIfMissing(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
 
     TopicCapacity selectTopic(long topicId);
 

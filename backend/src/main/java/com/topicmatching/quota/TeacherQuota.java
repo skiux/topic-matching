@@ -8,6 +8,7 @@ import lombok.Setter;
 @Setter
 public class TeacherQuota {
 
-    private int capacity;
+    /** Null in the transaction that sets it for the first time. */
+    private Integer capacity;
     private int occupied;
 }

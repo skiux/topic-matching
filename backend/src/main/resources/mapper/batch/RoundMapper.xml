@@ -19,6 +19,10 @@
         <include refid="round"/> WHERE batch_id = #{batchId} AND stage IS NOT NULL ORDER BY round_no DESC LIMIT 1
     </select>
 
+    <select id="selectRoundInProgress" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM selection_round WHERE batch_id = #{batchId} AND status = 'IN_PROGRESS')
+    </select>
+
     <select id="selectAllocationClosed" resultType="boolean">
         SELECT EXISTS (
             SELECT 1 FROM selection_round

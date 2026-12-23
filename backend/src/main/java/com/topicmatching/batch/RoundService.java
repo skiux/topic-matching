@@ -32,6 +32,12 @@ public class RoundService {
         return Optional.ofNullable(roundMapper.selectCurrent(batchId));
     }
 
+    /** While a round is in progress, quotas and capacities can only be raised (BR-02). */
+    @Transactional(readOnly = true)
+    public boolean isRoundInProgress(long batchId) {
+        return roundMapper.selectRoundInProgress(batchId);
+    }
+
     /** Afterwards the administrator assigns the remaining students by hand. */
     @Transactional(readOnly = true)
     public boolean isAllocationClosed(long batchId) {
