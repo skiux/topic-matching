@@ -25,6 +25,8 @@ interface PersonMapper {
 
     boolean selectUnmatchedExists(long batchId);
 
+    boolean selectUnsettledExists(long batchId);
+
     List<Student> selectStudentsByNumber(@Param("numbers") Collection<String> numbers);
 
     Student selectStudentForUpdate(long id);

@@ -814,6 +814,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/batches/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batches/{id}/extend-stage": {
         parameters: {
             query?: never;
@@ -845,6 +888,49 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{id}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicationResponse"];
                     };
                 };
                 400: components["responses"]["400"];
@@ -3729,6 +3815,8 @@ export interface components {
         };
         PublicationResponse: {
             admissions: components["schemas"]["PublishedAdmissionResponse"][];
+            /** Format: int32 */
+            allocationRuns: number | null;
             publication: components["schemas"]["PublicationSummaryResponse"];
         };
         PublicationSummaryResponse: {
@@ -3747,7 +3835,7 @@ export interface components {
             /** Format: int32 */
             roundNo: number | null;
             /** @enum {string} */
-            source: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+            source: "DUAL_SELECTION" | "ALLOCATION" | "MANUAL" | "PRE_ASSIGNED";
             studentName: string;
             studentNo: string;
             teacherName: string;

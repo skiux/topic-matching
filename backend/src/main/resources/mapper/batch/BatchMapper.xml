@@ -44,7 +44,7 @@
         VALUES (#{name}, #{status}, #{createdAt})
     </insert>
 
-    <update id="updateStarted">
+    <update id="updateStatus">
         UPDATE selection_batch SET status = #{status}, started_by = #{startedBy} WHERE id = #{id}
     </update>
 

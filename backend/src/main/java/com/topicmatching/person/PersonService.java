@@ -106,6 +106,12 @@ public class PersonService {
         return personMapper.selectUnmatchedExists(batchId);
     }
 
+    /** Whether there are participants who have neither an admission nor been excluded. */
+    @Transactional(readOnly = true)
+    public boolean hasUnsettled(long batchId) {
+        return personMapper.selectUnsettledExists(batchId);
+    }
+
     /**
      * Locks the row that guards the student's applications, admission and match status. Everything that
      * changes them holds this lock or the exclusive lock on the batch.

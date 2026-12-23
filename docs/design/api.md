@@ -109,8 +109,8 @@
 | POST | `/admin/admissions/{id}/revoke` | 解除录取（须填原因） | FR-14 |
 | POST | `/admin/batches/{id}/participants/{studentId}/exclude`、`/admin/batches/{id}/participants/{studentId}/readmit` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
 | POST | `/admin/rounds/{id}/publications` | 发布本轮公示，见第 2.10 节 | FR-06 |
-| POST | `/admin/batches/{id}/publications` | 发布最终公示 | FR-06 |
-| POST | `/admin/batches/{id}/close` | 结束批次 | FR-04 |
+| POST | `/admin/batches/{id}/publications` | 发布最终公示，见第 2.10 节 | FR-06 |
+| POST | `/admin/batches/{id}/close` | 结束批次，响应与 `GET /admin/batches/{id}` 相同，见第 2.10 节 | FR-04 |
 | GET | `/admin/batches/{id}/results/export` | 导出 .xlsx | FR-07 |
 | GET | `/admin/operation-logs` | 按学生、题目、批次查询流水 | BR-14 |
 
@@ -232,6 +232,9 @@
 - 双选轮结算后可以发布，之前返回 STAGE_CLOSED；调剂轮返回 INVALID_STATE_TRANSITION，它的结果在最终公示中发布。
 - 内容为本轮产生、发布时仍生效的双选录取，按学号排序；每项为学号、姓名、录取时的专业、班级、题目、指导教师、来源和轮次。内容保存为快照，不随之后的修改变化。
 - 版本号在每一轮内从 1 开始。结果与最新版本相同时不产生新版本：同一管理员得到现有的公示，其他管理员得到 INVALID_STATE_TRANSITION。
+- 最终公示在调剂轮关闭、且参与学生都为 MATCHED 或 EXCLUDED 后可以发布，之前返回 INVALID_STATE_TRANSITION。内容为全部生效的录取；`allocationRuns` 为调剂运行次数，轮次公示中为 null。
+- 公示的 `source` 为 DUAL_SELECTION、ALLOCATION、MANUAL 或 PRE_ASSIGNED：调剂不区分志愿命中和随机分配，因为志愿不公开。`roundNo` 只在来源为双选时有值。
+- 结束批次要求最新的最终公示在最后一次录取变更之后发布，否则返回 INVALID_STATE_TRANSITION。录取改动后又改回原样时，内容虽然相同，仍会产生新版本。批次结束后重复请求返回 STAGE_CLOSED。
 
 ### 2.11 调剂
 

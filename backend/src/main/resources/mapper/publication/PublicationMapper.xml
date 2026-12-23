@@ -26,21 +26,35 @@
     </select>
 
     <select id="selectLatest" resultType="com.topicmatching.publication.Publication">
-        <include refid="publication"/> WHERE round_id = #{roundId} ORDER BY version_no DESC LIMIT 1
+        <!-- The final results have no round -->
+        <include refid="publication"/>
+        WHERE batch_id = #{batchId} AND round_id &lt;=> #{roundId} ORDER BY version_no DESC LIMIT 1
     </select>
 
     <select id="selectAdmissions" resultType="com.topicmatching.publication.PublishedAdmissionResponse">
         <!-- The aliases keep the three names apart -->
         SELECT s.student_no, s.name AS student_name, m.name AS major_name, s.class_name, t.title,
-               p.name AS teacher_name, a.source, r.round_no
-        FROM selection_round r
-        JOIN admission a ON a.batch_id = r.batch_id AND a.round_id = r.id AND a.status = 'EFFECTIVE'
+               p.name AS teacher_name, IF(r.round_type = 'ALLOCATION', 'ALLOCATION', a.source) AS source,
+               IF(r.round_type = 'ALLOCATION', NULL, r.round_no) AS round_no
+        FROM admission a
         JOIN student s ON s.id = a.student_id
         JOIN major m ON m.id = a.major_id
         JOIN topic t ON t.id = a.topic_id
         JOIN teacher p ON p.id = a.teacher_id
-        WHERE r.id = #{roundId}
+        LEFT JOIN selection_round r ON r.id = a.round_id
+        WHERE a.batch_id = #{batchId} AND a.status = 'EFFECTIVE'
+        <if test="roundId != null">AND a.round_id = #{roundId}</if>
         ORDER BY s.student_no
+    </select>
+
+    <select id="countAllocationRuns" resultType="int">
+        SELECT COUNT(*) FROM allocation_run WHERE batch_id = #{batchId}
+    </select>
+
+    <select id="selectAdmissionsChangedSince" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1 FROM admission
+            WHERE batch_id = #{batchId} AND (created_at > #{time} OR decided_at > #{time}))
     </select>
 
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">

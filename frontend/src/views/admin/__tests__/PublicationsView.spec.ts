@@ -38,6 +38,7 @@ const version = (versionNo: number): Publication => ({
     versionNo,
     publishedAt: `2027-03-1${versionNo}T01:00:00Z`,
   },
+  allocationRuns: null,
   admissions: [
     {
       studentNo: `202300${versionNo}`,

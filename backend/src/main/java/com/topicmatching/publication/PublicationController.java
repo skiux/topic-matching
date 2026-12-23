@@ -24,7 +24,12 @@ class PublicationController {
 
     @PostMapping("/admin/rounds/{id}/publications")
     PublicationResponse publish(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id) {
-        return publicationService.save(id, admin.getId());
+        return publicationService.saveForRound(id, admin.getId());
+    }
+
+    @PostMapping("/admin/batches/{id}/publications")
+    PublicationResponse publishFinal(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id) {
+        return publicationService.saveFinal(id, admin.getId());
     }
 
     @GetMapping("/publications")

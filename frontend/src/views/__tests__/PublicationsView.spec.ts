@@ -37,6 +37,7 @@ const publication = (
   admissions = [admission()],
 ): Publication => ({
   publication: { id, roundNo, versionNo, publishedAt: `2027-03-1${id}T01:00:00Z` },
+  allocationRuns: roundNo === null ? 2 : null,
   admissions,
 })
 
@@ -126,7 +127,7 @@ describe('学生和教师查看公示', () => {
     const { page } = await openPublications([
       publication(4, null, 1, [
         admission(),
-        admission({ source: 'ALLOCATION_RANDOM', roundNo: null }),
+        admission({ source: 'ALLOCATION', roundNo: null }),
         admission({ source: 'MANUAL', roundNo: null }),
         admission({ source: 'PRE_ASSIGNED', roundNo: null }),
       ]),

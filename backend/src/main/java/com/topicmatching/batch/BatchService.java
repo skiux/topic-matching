@@ -115,7 +115,7 @@ public class BatchService {
 
         batch.setStatus(BatchStatus.IN_PROGRESS);
         batch.setStartedBy(actorId);
-        batchMapper.updateStarted(batch);
+        batchMapper.updateStatus(batch);
         operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
                 .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
         return new BatchDetails(batch, schedule);
