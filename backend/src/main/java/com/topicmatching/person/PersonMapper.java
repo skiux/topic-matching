@@ -23,6 +23,10 @@ interface PersonMapper {
 
     List<Student> selectStudentsByNumber(@Param("numbers") Collection<String> numbers);
 
+    Student selectStudentForUpdate(long id);
+
+    int updateStudentMajor(Student student);
+
     List<Teacher> selectTeachersByNumber(@Param("numbers") Collection<String> numbers);
 
     int insertStudents(@Param("students") List<Student> students);

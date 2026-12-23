@@ -48,6 +48,11 @@ interface QuotaMapper {
     /** In the order of the major ids, which is the locking order. */
     List<MajorQuota> selectMajorQuotasForUpdate(long topicId);
 
+    /** The quotas of all approved topics of the batch; without locks. */
+    List<TopicMajorQuota> selectApprovedTopicQuotas(long batchId);
+
+    int updateCalculatedQuota(TopicMajorQuota quota);
+
     int insertMajorQuota(@Param("topicId") long topicId, @Param("majorId") long majorId,
             @Param("calculatedQuota") int calculatedQuota);
 

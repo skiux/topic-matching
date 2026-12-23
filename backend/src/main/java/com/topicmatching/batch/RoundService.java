@@ -38,6 +38,12 @@ public class RoundService {
         return roundMapper.selectRoundInProgress(batchId);
     }
 
+    /** From then on the participants and the major quotas are fixed to a large extent (BR-08). */
+    @Transactional(readOnly = true)
+    public boolean hasFirstRoundStarted(long batchId) {
+        return roundMapper.selectCurrent(batchId) != null;
+    }
+
     /** Afterwards the administrator assigns the remaining students by hand. */
     @Transactional(readOnly = true)
     public boolean isAllocationClosed(long batchId) {

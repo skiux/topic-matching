@@ -25,7 +25,7 @@
     </select>
 
     <sql id="participant">
-        SELECT batch_id, student_id, major_id, match_status
+        SELECT batch_id, student_id, major_id, match_status, joined_at, added_by
         FROM batch_student
         WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </sql>
@@ -45,6 +45,17 @@
         WHERE student_no IN
         <foreach collection="numbers" item="number" open="(" separator="," close=")">#{number}</foreach>
     </select>
+
+    <select id="selectStudentForUpdate" resultType="com.topicmatching.person.Student">
+        SELECT id, user_id, student_no AS number, name, major_id, class_name
+        FROM student
+        WHERE id = #{id}
+        FOR UPDATE
+    </select>
+
+    <update id="updateStudentMajor">
+        UPDATE student SET major_id = #{majorId} WHERE id = #{id}
+    </update>
 
     <select id="selectTeachersByNumber" resultType="com.topicmatching.person.Teacher">
         SELECT id, user_id, teacher_no AS number, name, title, research_area

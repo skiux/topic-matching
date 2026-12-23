@@ -24,6 +24,15 @@ public class MajorService {
         return majorMapper.selectAll();
     }
 
+    @Transactional(readOnly = true)
+    public Major get(long id) {
+        Major major = majorMapper.selectById(id);
+        if (major == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND, "专业不存在");
+        }
+        return major;
+    }
+
     @WriteTransaction
     public Major save(String name) {
         Major major = new Major();

@@ -49,6 +49,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/batches/{batchId}/participants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string;
+                    majorId?: number;
+                    matchStatus?: "UNMATCHED" | "MATCHED" | "ALLOCATING" | "MANUAL" | "EXCLUDED";
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultParticipantResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AddParticipantRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/participants/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: {
+                content: {
+                    "multipart/form-data": {
+                        /** Format: binary */
+                        file: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantImportResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/participants/{studentId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No Content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/participants/{studentId}/correct-major": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CorrectMajorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batches/{id}": {
         parameters: {
             query?: never;
@@ -504,6 +723,53 @@ export interface paths {
             };
         };
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/students/{id}/correct-major": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CorrectMajorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudentResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -1476,6 +1742,10 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AddParticipantRequest: {
+            reason: string;
+            studentNo: string;
+        };
         AdminTopicResponse: {
             /** Format: int64 */
             batchId: number;
@@ -1523,6 +1793,11 @@ export interface components {
             stageEndAt: string | null;
             /** @enum {string} */
             status: "DRAFT" | "IN_PROGRESS" | "CLOSED";
+        };
+        CorrectMajorRequest: {
+            /** Format: int64 */
+            majorId: number;
+            reason: string;
         };
         CreateBatchRequest: {
             /** Format: int32 */
@@ -1616,6 +1891,11 @@ export interface components {
             password: string;
             user: components["schemas"]["UserResponse"];
         };
+        PageResultParticipantResponse: {
+            items: components["schemas"]["ParticipantResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
         PageResultStudentTopicResponse: {
             items: components["schemas"]["StudentTopicResponse"][];
             /** Format: int64 */
@@ -1635,6 +1915,23 @@ export interface components {
             items: components["schemas"]["UserResponse"][];
             /** Format: int64 */
             total: number;
+        };
+        ParticipantImportResponse: {
+            /** Format: int32 */
+            added: number;
+            /** Format: int32 */
+            unchanged: number;
+        };
+        ParticipantResponse: {
+            className: string;
+            major: components["schemas"]["MajorResponse"];
+            /** @enum {string} */
+            matchStatus: "UNMATCHED" | "MATCHED" | "ALLOCATING" | "MANUAL" | "EXCLUDED";
+            name: string;
+            presentMajor: components["schemas"]["MajorResponse"] | null;
+            /** Format: int64 */
+            studentId: number;
+            studentNo: string;
         };
         ProblemResponse: {
             /** @enum {string} */
@@ -1721,6 +2018,14 @@ export interface components {
             stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED";
             /** Format: date-time */
             startAt: string;
+        };
+        StudentResponse: {
+            className: string;
+            /** Format: int64 */
+            id: number;
+            major: components["schemas"]["MajorResponse"];
+            name: string;
+            studentNo: string;
         };
         StudentTopicDetailResponse: {
             content: string | null;

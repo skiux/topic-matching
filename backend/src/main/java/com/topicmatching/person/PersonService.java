@@ -1,6 +1,8 @@
 package com.topicmatching.person;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -10,6 +12,11 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.transaction.WriteTransaction;
+import com.topicmatching.oplog.EntityType;
+import com.topicmatching.oplog.OperationLog;
+import com.topicmatching.oplog.OperationLogService;
+import com.topicmatching.oplog.OperationType;
 
 import lombok.RequiredArgsConstructor;
 
@@ -19,6 +26,8 @@ import lombok.RequiredArgsConstructor;
 public class PersonService {
 
     private final PersonMapper personMapper;
+    private final MajorService majorService;
+    private final OperationLogService operationLogService;
 
     /** The student behind an account. */
     @Transactional(readOnly = true)
@@ -42,6 +51,32 @@ public class PersonService {
     @Transactional(readOnly = true)
     public boolean areMajors(Set<Long> majorIds) {
         return personMapper.countMajors(majorIds) == majorIds.size();
+    }
+
+    /** Those of the students with these numbers who are in the system; ignores case like the unique key. */
+    @Transactional(readOnly = true)
+    public List<Student> listStudents(Collection<String> numbers) {
+        return personMapper.selectStudentsByNumber(numbers);
+    }
+
+    /** Corrects the major of the person. Batches keep the one they have saved (decision 0014, item 5). */
+    @WriteTransaction
+    public Student updateMajor(long studentId, long majorId, String reason, long actorId) {
+        Student student = personMapper.selectStudentForUpdate(studentId);
+        if (student == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        majorService.get(majorId);
+        long before = student.getMajorId();
+        if (before != majorId) {
+            student.setMajorId(majorId);
+            personMapper.updateStudentMajor(student);
+            operationLogService.save(OperationLog.builder().actorId(actorId)
+                    .action(OperationType.CORRECT_STUDENT_MAJOR)
+                    .entityType(EntityType.STUDENT).entityId(studentId).studentId(studentId)
+                    .before(Map.of("majorId", before)).after(Map.of("majorId", majorId)).reason(reason).build());
+        }
+        return student;
     }
 
     @Transactional(readOnly = true)

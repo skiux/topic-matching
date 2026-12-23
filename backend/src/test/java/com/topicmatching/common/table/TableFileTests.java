@@ -34,10 +34,11 @@ class TableFileTests {
     @DisplayName("按表头识别列：列的顺序不限，忽略其他列，跳过空行，去掉首尾空白；行号与 Excel 一致")
     void readsRowsByTheirHeaders(String filename) {
         List<TableRow> rows = read(filename, TableFiles.content(filename,
-                "备注, 职称 ,工号,备注", "x,教授,\u3000T1\u00a0,", "", "序号 2,,,", ",,T2"));
+                "备注, 职称 ,工号,备注", "x,教授,\u3000T1\u00a0,", "", " ,,,", ",,T2", "x,,,"));
 
         assertThat(rows).containsExactly(
-                new TableRow(2, Map.of("工号", "T1", "职称", "教授")), new TableRow(5, Map.of("工号", "T2")));
+                new TableRow(2, Map.of("工号", "T1", "职称", "教授")), new TableRow(5, Map.of("工号", "T2")),
+                new TableRow(6, Map.of()));
         assertThat(rows.get(1).get("职称")).isEmpty();
     }
 

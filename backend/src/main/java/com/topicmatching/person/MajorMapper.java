@@ -9,6 +9,8 @@ interface MajorMapper {
 
     List<Major> selectAll();
 
+    Major selectById(long id);
+
     /** Inserts the major and sets its generated id. */
     int insert(Major major);
 }

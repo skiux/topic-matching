@@ -70,6 +70,7 @@ CREATE TABLE `batch_student` (
   `major_id` bigint NOT NULL,
   `match_status` varchar(20) NOT NULL DEFAULT 'UNMATCHED',
   `joined_at` datetime(3) NOT NULL,
+  `added_by` bigint DEFAULT NULL,
   PRIMARY KEY (`batch_id`,`student_id`),
   KEY `fk_batch_student_student` (`student_id`),
   KEY `fk_batch_student_major` (`major_id`),

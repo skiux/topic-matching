@@ -49,8 +49,9 @@
 | POST | `/admin/users/{id}/reset-password` | 重置密码，返回账号和新密码；该账号的会话全部失效 | FR-15 |
 | POST | `/admin/users/{id}/disable` | 停用账号，该账号的会话全部失效；不能停用自己（403 ACCESS_DENIED） | FR-15 |
 | POST | `/admin/students/{id}/correct-major` | 更正人员的专业（须填原因），不改变参与名单中的专业快照 | FR-15 |
-| POST | `/admin/batches/{id}/participants/import` | 导入参与名单 | FR-15 |
-| POST | `/admin/batches/{id}/participants` | 补充参与学生（须填原因） | FR-15 |
+| GET | `/admin/batches/{id}/participants` | 查询参与名单，按学号排序；可按部分学号或姓名 `keyword`、专业快照 `majorId` 和匹配状态 `matchStatus` 筛选；人员的当前专业与快照不同时一并返回 | FR-15 |
+| POST | `/admin/batches/{id}/participants/import` | 导入参与名单（只限第一轮填报开始前），见第 2.6 节 | FR-15 |
+| POST | `/admin/batches/{id}/participants` | 按学号 `studentNo` 补充一名参与学生（须填原因） | FR-15 |
 | POST | `/admin/batches/{id}/participants/{studentId}/correct-major` | 更正专业快照（须填原因） | FR-15 |
 | DELETE | `/admin/batches/{id}/participants/{studentId}` | 从参与名单删除学生（只限第一轮填报开始前） | FR-15 |
 | POST | `/admin/batches` | 创建批次（按模板生成轮次和阶段），给出名称、双选轮数（默认 2）和出题与审核期的开始时间 | FR-01 |
@@ -169,11 +170,13 @@
 | --- | --- | --- |
 | 学生 | 学号、姓名、专业、班级 | — |
 | 教师 | 工号、姓名 | 职称、研究方向 |
+| 参与名单 | 学号 | — |
 
-- 第 1 行为表头，列的顺序不限，其他列忽略；上述各列都为空的行跳过。单元格去掉首尾空白，数字按 Excel 显示的内容读取。
+- 第 1 行为表头，列的顺序不限，其他列忽略；整行为空的行跳过。单元格去掉首尾空白，数字按 Excel 显示的内容读取。
 - 学号、工号只能包含字母、数字、`-` 和 `_`，最多 50 个字符；与专业名称一样，比较时不区分大小写。
 - 一个文件最多 5000 行、2 MB。文件过大返回 400 VALIDATION_FAILED，其余问题返回 400 IMPORT_INVALID，一次列出全部错误。`errors[]` 的每项为 `row`（行号，与 Excel 一致）、`field`（列名）和 `reason`；文件级错误没有 `row`，其他错误码的 `errors[]` 也没有 `row`。
 - 导入人员的响应为 `{"created": 1, "updated": 0, "unchanged": 0, "accounts": [{"username": "...", "name": "...", "password": "..."}]}`。`updated` 只计内容有变化的人员，`accounts` 是新建立的账号，密码只在这个响应中出现一次。
+- 导入参与名单的响应为 `{"added": 1, "unchanged": 0}`。已在名单中的学生保持不变，计入 `unchanged`；学号须已在系统中。
 
 ## 3. 错误、时间与分页格式
 

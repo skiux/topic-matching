@@ -60,8 +60,10 @@ public final class TableFile {
                 .forEach(column -> errors.add("表头“" + column + "”重复"));
         errors.throwIfAny();
 
-        List<TableRow> rows = lines.stream().skip(1).map(line -> row(line, header, columns))
-                .filter(row -> !row.cells().isEmpty()).toList();
+        // A row with text in another column only is kept, so that a missing number is noticed
+        List<TableRow> rows = lines.stream().skip(1)
+                .filter(line -> !line.cells().stream().allMatch(String::isEmpty))
+                .map(line -> row(line, header, columns)).toList();
         if (rows.isEmpty()) {
             errors.add("文件中没有数据");
         } else if (rows.size() > MAX_ROWS) {

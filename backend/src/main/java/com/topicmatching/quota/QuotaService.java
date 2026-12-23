@@ -1,11 +1,13 @@
 package com.topicmatching.quota;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -17,6 +19,7 @@ import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.RoundService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
@@ -49,6 +52,41 @@ public class QuotaService {
         TopicCapacity topic = getTopic(topicId);
         updateMajorQuotas(topicId, topic.getBatchId(), topic.getCapacity());
         quotaMapper.insertMissingApplicationLimits(topicId);
+    }
+
+    /**
+     * Calculates the major quotas of all approved topics again after the participants have changed (decision
+     * 0019, item 18). The caller holds the exclusive lock on the batch, so nothing else has to be locked. An
+     * override stays in force; its calculated quota is kept up to date for the case that it is taken back.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recalculateMajorQuotas(long batchId) {
+        Map<Long, Integer> participants = getParticipantCounts(batchId);
+        Map<Long, List<TopicMajorQuota>> topics = quotaMapper.selectApprovedTopicQuotas(batchId).stream()
+                .collect(Collectors.groupingBy(TopicMajorQuota::getTopicId, TreeMap::new, Collectors.toList()));
+        List<TopicMajorQuota> changed = new ArrayList<>();
+        List<ErrorItem> errors = new ArrayList<>();
+        topics.forEach((topicId, quotas) -> {
+            Set<Long> majors = quotas.stream().map(MajorQuota::getMajorId).collect(Collectors.toSet());
+            Map<Long, Integer> calculated =
+                    MajorQuotas.calculate(quotas.get(0).getCapacity(), majors, participants);
+            for (TopicMajorQuota quota : quotas) {
+                int present = quota.getCalculatedQuota();
+                quota.setCalculatedQuota(calculated.get(quota.getMajorId()));
+                if (quota.getCalculatedQuota() != present) {
+                    changed.add(quota);
+                }
+                if (quota.effectiveQuota() < quota.getOccupied()) {
+                    errors.add(new ErrorItem(null, "题目“" + quota.getTitle() + "”对“" + quota.getMajorName()
+                            + "”的配额将为 " + quota.effectiveQuota() + "，低于已占用的 " + quota.getOccupied()));
+                }
+            }
+        });
+        if (!errors.isEmpty()) {
+            throw new BusinessException(ErrorCode.CAPACITY_BELOW_OCCUPIED,
+                    "名单变化后重算的专业配额将低于已占用的数量，请先覆盖这些配额", errors);
+        }
+        changed.forEach(quotaMapper::updateCalculatedQuota);
     }
 
     @Transactional(readOnly = true)
@@ -222,9 +260,13 @@ public class QuotaService {
     }
 
     private Map<Long, Integer> calculateQuotas(long topicId, long batchId, int capacity) {
-        Map<Long, Integer> participants = quotaMapper.selectParticipantCounts(batchId).stream()
+        return MajorQuotas.calculate(capacity, quotaMapper.selectEligibleMajors(topicId),
+                getParticipantCounts(batchId));
+    }
+
+    private Map<Long, Integer> getParticipantCounts(long batchId) {
+        return quotaMapper.selectParticipantCounts(batchId).stream()
                 .collect(Collectors.toMap(MajorCount::getMajorId, MajorCount::getParticipants));
-        return MajorQuotas.calculate(capacity, quotaMapper.selectEligibleMajors(topicId), participants);
     }
 
     /** The batch and the teacher of a topic never change, so they can be read before anything is locked. */
