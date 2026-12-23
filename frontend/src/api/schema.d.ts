@@ -2406,6 +2406,8 @@ export interface components {
         };
         AdvancePreviewResponse: {
             /** Format: int32 */
+            admissionsToCancel: number;
+            /** Format: int32 */
             applicationsToReturn: number;
             currentStage: components["schemas"]["StageRef"];
             nextStage: components["schemas"]["StageRef"];

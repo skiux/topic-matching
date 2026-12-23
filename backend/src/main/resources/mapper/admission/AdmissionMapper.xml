@@ -24,6 +24,14 @@
           AND active_flag = 1 AND application_id = #{applicationId} AND status = 'PENDING'
     </select>
 
+    <select id="selectPendingByRound" resultType="com.topicmatching.admission.Admission">
+        <include refid="admission"/>
+        <!-- The batch leads to the unique key -->
+        WHERE batch_id = (SELECT batch_id FROM selection_round WHERE id = #{roundId})
+          AND round_id = #{roundId} AND status = 'PENDING'
+        ORDER BY student_id
+    </select>
+
     <!-- The columns are in the order of the record's components, which is how MyBatis maps them. The reason is the
          error of AdmissionService; pending admissions only exist until the round is settled. -->
     <select id="selectForStudent" resultType="com.topicmatching.admission.StudentAdmissionResponse">

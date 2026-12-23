@@ -2838,6 +2838,10 @@
       "AdvancePreviewResponse" : {
         "type" : "object",
         "properties" : {
+          "admissionsToCancel" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "applicationsToReturn" : {
             "type" : "integer",
             "format" : "int32"
@@ -2860,7 +2864,7 @@
             "format" : "int32"
           }
         },
-        "required" : [ "applicationsToReturn", "currentStage", "nextStage", "supply", "topicsToWithdraw" ]
+        "required" : [ "admissionsToCancel", "applicationsToReturn", "currentStage", "nextStage", "supply", "topicsToWithdraw" ]
       },
       "AdvanceRequest" : {
         "type" : "object",

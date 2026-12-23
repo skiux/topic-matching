@@ -156,21 +156,33 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         int index = indexOf(stages, stage);
         StageWindow next = stages.get(index);
         if (now.isBefore(next.startAt())) {
-            StageWindow present = stages.get(index - 1);
-            // A stage can be left before it has begun, or after its end in a gap between the two
-            windows.set(index - 1, new StageWindow(present.roundNo(), present.stage(),
-                    earlier(present.startAt(), now), earlier(present.endAt(), now)));
+            windows.set(index - 1, stages.get(index - 1).endedAt(now));
             windows.set(index, new StageWindow(next.roundNo(), next.stage(), now, next.endAt()));
         } else {
-            Duration delay = Duration.between(next.startAt(), now);
-            windows.subList(index, windows.size()).replaceAll(window -> new StageWindow(window.roundNo(),
-                    window.stage(), window.startAt().plus(delay), window.endAt().plus(delay)));
+            delay(windows, index, Duration.between(next.startAt(), now));
         }
         return new BatchSchedule(rounds, List.copyOf(windows));
     }
 
-    private static Instant earlier(Instant a, Instant b) {
-        return a.isBefore(b) ? a : b;
+    /**
+     * The time windows when the round is closed at the given moment. No stage begins with that; the later ones
+     * only move if the confirmation stage ends later than planned.
+     */
+    BatchSchedule close(int roundNo, Instant now) {
+        List<StageWindow> windows = new ArrayList<>(stages);
+        int index = indexOf(stages, new StageRef(roundNo, Stage.CONFIRMING));
+        StageWindow confirming = stages.get(index);
+        if (now.isBefore(confirming.endAt())) {
+            windows.set(index, confirming.endedAt(now));
+        } else {
+            delay(windows, index + 1, Duration.between(confirming.endAt(), now));
+        }
+        return new BatchSchedule(rounds, List.copyOf(windows));
+    }
+
+    private static void delay(List<StageWindow> windows, int first, Duration delay) {
+        windows.subList(first, windows.size()).replaceAll(window -> new StageWindow(window.roundNo(),
+                window.stage(), window.startAt().plus(delay), window.endAt().plus(delay)));
     }
 
     /** What the business log records. */

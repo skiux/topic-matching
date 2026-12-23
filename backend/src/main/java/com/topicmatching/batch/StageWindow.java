@@ -22,6 +22,15 @@ public record StageWindow(@Nullable Integer roundNo, @NotNull Stage stage, @NotN
         return !time.isBefore(startAt) && time.isBefore(endAt);
     }
 
+    /** The window if the stage is left at this moment: before its beginning, during it or after its end. */
+    StageWindow endedAt(Instant time) {
+        return new StageWindow(roundNo, stage, earlier(startAt, time), earlier(endAt, time));
+    }
+
+    private static Instant earlier(Instant a, Instant b) {
+        return a.isBefore(b) ? a : b;
+    }
+
     /** In the precision of the database, so that the window that has been checked is the one that is stored. */
     StageWindow inMilliseconds() {
         return new StageWindow(roundNo, stage, startAt.truncatedTo(ChronoUnit.MILLIS),

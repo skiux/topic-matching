@@ -125,6 +125,15 @@ CREATE TABLE `publication` (
   CONSTRAINT `fk_publication_round` FOREIGN KEY (`round_id`) REFERENCES `selection_round` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `round_settlement` (
+  `round_id` bigint NOT NULL,
+  `unmatched_students` json NOT NULL,
+  `free_places` json NOT NULL,
+  `settled_at` datetime(3) NOT NULL,
+  PRIMARY KEY (`round_id`),
+  CONSTRAINT `fk_round_settlement_round` FOREIGN KEY (`round_id`) REFERENCES `selection_round` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE `round_stage` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `round_id` bigint NOT NULL,

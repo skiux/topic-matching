@@ -7,6 +7,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
@@ -125,7 +126,7 @@ class RoundProgressTests {
 
         AdvancePreviewResponse preview = advanceService.getPreview(firstRound);
         assertThat(preview).isEqualTo(new AdvancePreviewResponse(new StageRef(1, Stage.PROCESSING_1),
-                new StageRef(1, Stage.PROCESSING_2), 0, 1, null));
+                new StageRef(1, Stage.PROCESSING_2), 0, 1, 0, null));
         int entries = testData.operationLogs().size();
         advance();
 
@@ -152,10 +153,101 @@ class RoundProgressTests {
         }
 
         assertThat(applications()).hasSize(3).allMatch(application -> application.endsWith("PHASE_TIMEOUT"));
-        testData.stage(firstRound, "CLOSED");
+        advance();
         advance();
         applicationService.save(students.get(0), secondRound, topics.get(0), null);
         reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-15、AC-36 结算：未确认的录取由 SYSTEM 取消（CONFIRM_TIMEOUT）并释放名额，条数与预览一致；本轮关闭，保存快照")
+    void settlesTheRound() {
+        List<Long> admissions = admitStudents(firstRound, 3);
+        long unconfirmed = admissions.get(1);
+        advanceTo(Stage.CONFIRMING);
+        admissionService.confirm(students.get(0), admissions.get(0));
+        admissionService.decline(students.get(2), admissions.get(2));
+        assertThat(advanceService.getPreview(firstRound)).isEqualTo(new AdvancePreviewResponse(
+                new StageRef(1, Stage.CONFIRMING), new StageRef(1, Stage.CLOSED), 0, 0, 1, null));
+        int entries = testData.operationLogs().size();
+
+        BatchDetails batch = advance();
+
+        assertThat(batch.currentStage()).isEqualTo(new StageRef(1, Stage.CLOSED));
+        assertThat(batch.schedule().rounds()).extracting(Round::getStatus)
+                .containsExactly(RoundStatus.CLOSED, RoundStatus.NOT_STARTED, RoundStatus.NOT_STARTED);
+        assertThat(jdbcTemplate.queryForList("SELECT status FROM admission ORDER BY id", String.class))
+                .containsExactly("EFFECTIVE", "CANCELLED", "CANCELLED");
+        assertThat(applications()).map(application -> application.replaceFirst("\\d+ ", "")).containsExactly(
+                "CONFIRMED", "CANCELLED CONFIRM_TIMEOUT", "CANCELLED STUDENT_DECLINED");
+        assertThat(occupiedTopics()).containsExactly(1, 0, 0, 0);
+        List<String> logs = testData.operationLogs();
+        assertThat(logs.subList(entries, logs.size())).hasSize(2).startsWith("CANCEL_ADMISSION ADMISSION "
+                + unconfirmed + " by SYSTEM"
+                + " {\"status\": \"PENDING\", \"student\": \"MATCHED\", \"application\": \"ADMITTED\"} -> "
+                + "{\"status\": \"CANCELLED\", \"student\": \"UNMATCHED\", \"application\": \"CANCELLED\"}"
+                + " CONFIRM_TIMEOUT").last().asString().contains("\"cancelledAdmissions\": 1");
+        assertThatTheSnapshotIsRight();
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-29 ①、AC-15 关闭之后本轮不再接受写入；下一轮中未匹配的学生可以再报逾期的题目，已匹配的不能")
+    void aClosedRoundIsFinal() {
+        List<Long> admissions = admitStudents(firstRound, 2);
+        long unconfirmed = admissions.get(1);
+        long application = jdbcTemplate.queryForObject("SELECT MAX(id) FROM application", Long.class);
+        advanceTo(Stage.CONFIRMING);
+        admissionService.confirm(students.get(0), admissions.get(0));
+        advanceTo(Stage.CLOSED);
+
+        assertRejected(ErrorCode.CONFIRM_EXPIRED, () -> admissionService.confirm(students.get(1), unconfirmed));
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> apply(2, 2));
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> applicationService.withdraw(students.get(1), application));
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> admissionService.admit(teacher, application));
+
+        advance();
+        applicationService.save(students.get(1), secondRound, topics.get(1), null);
+        assertRejected(ErrorCode.STUDENT_ALREADY_ADMITTED,
+                () -> applicationService.save(students.get(0), secondRound, topics.get(3), null));
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-65 最后一个双选轮结算后没有未匹配的学生：调剂轮由 SYSTEM 置为 SKIPPED 并关闭；重复请求返回当前数据")
+    void skipsANeedlessAllocation() {
+        jdbcTemplate.update("""
+                DELETE FROM batch_student WHERE student_id NOT IN (SELECT id FROM student WHERE user_id = ?)
+                """, students.get(0));
+        beginTheSecondRound();
+        long admission = admitStudents(secondRound, 1).get(0);
+        advanceTo(Stage.CONFIRMING);
+        admissionService.confirm(students.get(0), admission);
+
+        BatchDetails batch = advance();
+
+        assertThat(batch.currentStage()).isEqualTo(new StageRef(3, Stage.SKIPPED));
+        assertThat(batch.schedule().rounds()).extracting(Round::getStatus).containsOnly(RoundStatus.CLOSED);
+        assertThat(testData.operationLogs()).last().isEqualTo("ADVANCE_STAGE ROUND " + rounds.get(2).getId()
+                + " by SYSTEM -> {\"stage\": {\"stage\": \"SKIPPED\", \"roundNo\": 3}}");
+        Object settled = testData.businessRows();
+        StageRef confirming = new StageRef(2, Stage.CONFIRMING);
+        assertThat(advanceService.advance(secondRound, confirming, null, admin).currentStage())
+                .isEqualTo(new StageRef(3, Stage.SKIPPED));
+        assertThat(testData.businessRows()).isEqualTo(settled);
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("最后一个双选轮结算后还有未匹配的学生：调剂轮仍未开始")
+    void keepsTheAllocationForThoseWhoAreLeft() {
+        beginTheSecondRound();
+        advanceTo(Stage.CLOSED);
+
+        BatchDetails batch = batchService.get(batchId);
+        assertThat(batch.currentStage()).isEqualTo(new StageRef(2, Stage.CLOSED));
+        assertThat(batch.schedule().rounds().get(2).getStatus()).isEqualTo(RoundStatus.NOT_STARTED);
+        assertThatTheSnapshotIsRight();
     }
 
     @Test
@@ -212,8 +304,9 @@ class RoundProgressTests {
 
     @ParameterizedTest(name = "{0}: {1} -> {2}")
     @CsvSource({"1, FILLING, 1 PROCESSING_1", "1, PROCESSING_1, 1 PROCESSING_2", "1, PROCESSING_2, 1 PROCESSING_3",
-            "1, PROCESSING_3, 1 CONFIRMING", "1, CLOSED, 2 FILLING", "2, FILLING, 2 PROCESSING_1"})
-    @DisplayName("AC-32 DS-1 至 DS-4 只能从当前阶段推进到下一阶段；同一管理员重复请求返回当前数据，他人和其他阶段被拒绝")
+            "1, PROCESSING_3, 1 CONFIRMING", "1, CONFIRMING, 1 CLOSED", "1, CLOSED, 2 FILLING",
+            "2, FILLING, 2 PROCESSING_1"})
+    @DisplayName("AC-32 DS-1 至 DS-5 只能从当前阶段推进到下一阶段；同一管理员重复请求返回当前数据，他人和其他阶段被拒绝")
     void goesFromEachStageToTheNextOnly(int roundNo, Stage stage, String expected) {
         if (roundNo == 2) {
             testData.stage(firstRound, "CLOSED");
@@ -256,6 +349,59 @@ class RoundProgressTests {
         advance();
 
         assertThat(advance().currentStage()).isEqualTo(new StageRef(1, Stage.CONFIRMING));
+    }
+
+    private void beginTheSecondRound() {
+        advanceTo(Stage.CLOSED);
+        advance();
+    }
+
+    private void advanceTo(Stage stage) {
+        while (batchService.get(batchId).currentStage().stage() != stage) {
+            advance();
+        }
+    }
+
+    /**
+     * In the filling stage: each of the first students applies for a topic of its own. The teacher admits all of
+     * them in the first processing stage.
+     *
+     * @return the ids of the admissions
+     */
+    private List<Long> admitStudents(long roundId, int count) {
+        List<Long> requested = IntStream.range(0, count).mapToObj(index -> applicationService
+                .save(students.get(index), roundId, topics.get(index), null).getId()).toList();
+        advance();
+        return requested.stream().map(application -> admissionService.admit(teacher, application).getId()).toList();
+    }
+
+    private List<Integer> occupiedTopics() {
+        return jdbcTemplate.queryForList("SELECT occupied FROM topic ORDER BY id", Integer.class);
+    }
+
+    /** Compares the latest snapshot with the unmatched participants and the free places of the moment. */
+    private void assertThatTheSnapshotIsRight() {
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT j.id
+                FROM round_settlement s, JSON_TABLE(s.unmatched_students, '$[*]' COLUMNS (id BIGINT PATH '$')) j
+                WHERE s.round_id = (SELECT MAX(round_id) FROM round_settlement)
+                """, Long.class)).containsExactlyInAnyOrderElementsOf(jdbcTemplate.queryForList(
+                "SELECT student_id FROM batch_student WHERE match_status = 'UNMATCHED'", Long.class));
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT CONCAT_WS(' ', j.topic_id, j.topic_places, j.teacher_places, j.major_id, j.major_places)
+                FROM round_settlement s, JSON_TABLE(s.free_places, '$[*]' COLUMNS (
+                    topic_id BIGINT PATH '$.topicId', topic_places INT PATH '$.topicPlaces',
+                    teacher_places INT PATH '$.teacherPlaces', NESTED PATH '$.majors[*]' COLUMNS (
+                        major_id BIGINT PATH '$.majorId', major_places INT PATH '$.places'))) j
+                WHERE s.round_id = (SELECT MAX(round_id) FROM round_settlement)
+                """, String.class)).isNotEmpty().containsExactlyInAnyOrderElementsOf(jdbcTemplate.queryForList("""
+                SELECT CONCAT_WS(' ', t.id, t.capacity - t.occupied, p.capacity - p.occupied, q.major_id,
+                                 q.effective_quota - q.occupied)
+                FROM topic t
+                JOIN teacher_quota p ON p.batch_id = t.batch_id AND p.teacher_id = t.teacher_id
+                JOIN topic_major_quota q ON q.topic_id = t.id
+                WHERE t.occupied < t.capacity
+                """, String.class));
     }
 
     /** Goes on to the next stage of the batch. */
