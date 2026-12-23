@@ -6,6 +6,7 @@ import { showError } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import AccountsView from '@/views/admin/AccountsView.vue'
 import AdminLayout from '@/views/admin/AdminLayout.vue'
 import BatchCreateView from '@/views/admin/BatchCreateView.vue'
 import BatchListView from '@/views/admin/BatchListView.vue'
@@ -40,6 +41,7 @@ const router = createRouter({
           component: BatchView,
           props: ({ params }) => ({ id: Number(params.id) }),
         },
+        { path: '/admin/users', component: AccountsView, meta: { menu: '账号' } },
       ],
     },
     { path: HOMES.TEACHER, component: HomeView, meta: { role: 'TEACHER' } },
