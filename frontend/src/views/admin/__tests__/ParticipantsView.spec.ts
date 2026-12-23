@@ -1,0 +1,265 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { DOMWrapper } from '@vue/test-utils'
+import {
+  button,
+  choose,
+  click,
+  fakeServer,
+  field,
+  openApp,
+  problem,
+  type FakeResponse,
+} from '@/__tests__/testApp'
+import type { BatchDetails } from '@/api/batches'
+import type { Participant } from '@/api/participants'
+import { inFirstRound, started } from './batchData'
+import { errorRows, importFile, invalidFile } from './importData'
+
+const PATH = '/api/admin/batches/7/participants'
+const SOFTWARE = { id: 1, name: '软件工程' }
+const NETWORK = { id: 2, name: '网络工程' }
+const SECURITY = { id: 3, name: '信息安全' }
+
+const participant = (studentId: number, changes: Partial<Participant> = {}): Participant => ({
+  studentId,
+  studentNo: `202300${studentId}`,
+  name: `学生${studentId}`,
+  className: '软工 1 班',
+  major: SOFTWARE,
+  presentMajor: null,
+  matchStatus: 'UNMATCHED',
+  ...changes,
+})
+
+async function openParticipants({
+  batch = started,
+  items = [participant(1)],
+  handlers = {},
+}: {
+  batch?: () => BatchDetails
+  items?: Participant[]
+  handlers?: Record<string, () => FakeResponse>
+} = {}) {
+  const requests = fakeServer({
+    'GET /api/auth/me': () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } }),
+    'GET /api/admin/batches/7': () => ({ status: 200, body: batch() }),
+    'GET /api/admin/majors': () => ({ status: 200, body: [SOFTWARE, NETWORK, SECURITY] }),
+    [`GET ${PATH}`]: () => ({ status: 200, body: { items, total: 45 } }),
+    ...handlers,
+  })
+  const page = await openApp('/admin/batches/7/participants')
+  return {
+    page,
+    lists: () => requests.map(({ url }) => url).filter((url) => url.startsWith(`${PATH}?`)),
+    writes: () => requests.filter(({ method }) => method !== 'GET'),
+  }
+}
+
+const rows = (page: DOMWrapper<Element>) => page.findAll('.el-table:not(.el-table--small) tbody tr')
+
+describe('参与名单', () => {
+  it('显示名单和匹配状态；人员的专业与名单中的不同时一并显示', async () => {
+    const { page } = await openParticipants({
+      items: [participant(1), participant(2, { presentMajor: NETWORK, matchStatus: 'MATCHED' })],
+    })
+
+    const texts = rows(page).map((row) => row.findAll('td').map((cell) => cell.text()))
+    expect(texts[0]!.slice(0, 5)).toEqual([
+      '2023001',
+      '学生1',
+      '软工 1 班',
+      '软件工程',
+      '未匹配（UNMATCHED）',
+    ])
+    expect(texts[1]![3]).toMatch(/^软件工程\s*人员现为 网络工程$/)
+    expect(texts[1]![4]).toBe('已匹配（MATCHED）')
+  })
+
+  it('按学号或姓名、专业和匹配状态筛选，在服务端分页', async () => {
+    const { page, lists } = await openParticipants()
+
+    await field(page, '学号或姓名包含').setValue(' 张 ')
+    await choose(page, '名单中的专业', '网络工程')
+    await choose(page, '匹配状态', '已匹配（MATCHED）')
+    await click(button(page, '查询'))
+    await click(page.get('.el-pagination .btn-next'))
+
+    const filter = `keyword=${encodeURIComponent('张')}&majorId=2&matchStatus=MATCHED`
+    expect(lists()).toEqual([
+      `${PATH}?page=1&size=20`,
+      `${PATH}?${filter}&page=1&size=20`,
+      `${PATH}?${filter}&page=2&size=20`,
+    ])
+  })
+
+  it('批次的各页面互相链接', async () => {
+    const { page } = await openParticipants()
+    const links = page.findAll('nav a')
+
+    expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
+      ['批次设置', '/admin/batches/7'],
+      ['参与名单', PATH.replace('/api', '')],
+    ])
+    expect(page.get('nav [aria-current="page"]').text()).toBe('参与名单')
+  })
+})
+
+describe('导入名单', () => {
+  it('成功后显示人数并刷新名单', async () => {
+    const { page, lists } = await openParticipants({
+      handlers: {
+        [`POST ${PATH}/import`]: () => ({ status: 200, body: { added: 3, unchanged: 1 } }),
+      },
+    })
+
+    await importFile(page)
+
+    expect(page.get('[role="status"]').text()).toBe('导入完成：加入 3 人，1 人原来就在名单中。')
+    expect(lists()).toHaveLength(2)
+  })
+
+  it('文件被拒绝时列出全部错误（AC-46）', async () => {
+    const { page } = await openParticipants({
+      handlers: { [`POST ${PATH}/import`]: invalidFile },
+    })
+
+    await importFile(page)
+
+    expect(errorRows(page).map(([row]) => row)).toEqual(['整个文件', '3', '5'])
+  })
+})
+
+describe('补充和删除', () => {
+  it('第一轮填报开始后可以按学号补充学生，须填原因（AC-51）', async () => {
+    const { page, writes, lists } = await openParticipants({
+      batch: () => inFirstRound('FILLING'),
+      handlers: { [`POST ${PATH}`]: () => ({ status: 201, body: participant(9) }) },
+    })
+
+    await click(button(page, '补充学生'))
+    const dialog = page.get('[role="dialog"]')
+    await field(dialog, '学号').setValue('2023009')
+    await click(button(dialog, '提交'))
+    expect(writes()).toHaveLength(0)
+    await field(dialog, '原因').setValue('转入本专业')
+    await click(button(dialog, '提交'))
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({ studentNo: '2023009', reason: '转入本专业' })
+    expect(lists()).toHaveLength(2)
+    expect(page.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('服务器拒绝原因时，提示显示在字段旁，输入保留', async () => {
+    const { page } = await openParticipants({
+      handlers: {
+        [`POST ${PATH}`]: () =>
+          problem(400, 'VALIDATION_FAILED', { errors: [{ field: 'reason', reason: '不能为空' }] }),
+      },
+    })
+
+    await click(button(page, '补充学生'))
+    const dialog = page.get('[role="dialog"]')
+    await field(dialog, '学号').setValue('2023009')
+    await field(dialog, '原因').setValue(' ')
+    await click(button(dialog, '提交'))
+
+    await vi.waitFor(() => expect(dialog.text()).toContain('不能为空'))
+    expect(field(dialog, '学号').element.value).toBe('2023009')
+  })
+
+  it('确认后删除，并刷新名单', async () => {
+    const { page, writes, lists } = await openParticipants({
+      handlers: { [`DELETE ${PATH}/1`]: () => ({ status: 204 }) },
+    })
+
+    await click(button(rows(page)[0]!, '删除'))
+    expect(page.text()).toContain('确定把 2023001 学生1 从本批次的参与名单中删除吗？')
+    expect(writes()).toHaveLength(0)
+    await click(button(page, '确定'))
+
+    expect(writes()).toHaveLength(1)
+    expect(lists()).toHaveLength(2)
+  })
+
+  it('第一轮填报开始后不能导入和删除，并说明原因（AC-51）', async () => {
+    const { page } = await openParticipants({ batch: () => inFirstRound('FILLING') })
+
+    expect(button(page, '导入').element.disabled).toBe(true)
+    expect(button(rows(page)[0]!, '删除').element.disabled).toBe(true)
+    const reason = '第一轮填报已经开始，不能再导入或删除参与学生'
+    expect(page.findAll('form')[0]!.text()).toContain(reason)
+    expect(page.findAll('p').map((found) => found.text())).toContain(reason)
+    expect(button(page, '补充学生').element.disabled).toBe(false)
+  })
+
+  it('第一轮填报在此期间开始时（409）提示原因并重新加载', async () => {
+    let batch = started()
+    const detail = '第一轮填报已经开始，不能导入或删除参与学生'
+    const { page } = await openParticipants({
+      batch: () => batch,
+      handlers: {
+        [`DELETE ${PATH}/1`]: () =>
+          problem(409, 'STAGE_CLOSED', { title: '当前阶段不允许此操作', detail }),
+      },
+    })
+
+    await click(button(rows(page)[0]!, '删除'))
+    batch = inFirstRound('FILLING')
+    await click(button(page, '确定'))
+
+    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(button(rows(page)[0]!, '删除').element.disabled).toBe(true)
+  })
+})
+
+describe('更正专业', () => {
+  async function openDialog(options: Parameters<typeof openParticipants>[0] = {}) {
+    const opened = await openParticipants(options)
+    await click(button(rows(opened.page)[0]!, '更正专业'))
+    return { ...opened, dialog: opened.page.get('[role="dialog"]') }
+  }
+
+  it('更正名单中的专业，须选择专业并填写原因（AC-51）', async () => {
+    const { page, dialog, writes, lists } = await openDialog({
+      handlers: {
+        [`POST ${PATH}/1/correct-major`]: () => ({ status: 200, body: participant(1) }),
+      },
+    })
+    expect(dialog.text()).toContain('人员的专业在加入批次时复制到名单')
+    expect(button(dialog, '提交').element.disabled).toBe(true)
+
+    await choose(page, '改为（现为 软件工程）', '网络工程')
+    await field(dialog, '原因').setValue('学籍更正')
+    await click(button(dialog, '提交'))
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({ majorId: 2, reason: '学籍更正' })
+    expect(lists()).toHaveLength(2)
+    expect(page.find('[role="dialog"]').exists()).toBe(false)
+  })
+
+  it('更正人员的专业（AC-50）', async () => {
+    const { page, dialog, writes } = await openDialog({
+      items: [participant(1, { presentMajor: NETWORK })],
+      handlers: { 'POST /api/admin/students/1/correct-major': () => ({ status: 200, body: {} }) },
+    })
+
+    await dialog.get('input[type="radio"][value="person"]').setValue()
+    await choose(page, '改为（现为 网络工程）', '信息安全')
+    await field(dialog, '原因').setValue('转专业')
+    await click(button(dialog, '提交'))
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({ majorId: 3, reason: '转专业' })
+  })
+
+  it('第一轮开始后，已有录取的学生只能更正人员的专业，并说明原因（AC-51）', async () => {
+    const { dialog } = await openDialog({
+      batch: () => inFirstRound('CONFIRMING'),
+      items: [participant(1, { matchStatus: 'MATCHED' })],
+    })
+    const target = (value: string) => dialog.get<HTMLInputElement>(`input[value="${value}"]`)
+
+    expect(target('batch').element.disabled).toBe(true)
+    expect(target('person').element.checked).toBe(true)
+    expect(dialog.text()).toContain('学生已有录取，不能更正名单中的专业')
+  })
+})

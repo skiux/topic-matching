@@ -23,4 +23,11 @@ http.interceptors.response.use(undefined, (error: unknown) => {
   return Promise.reject(error)
 })
 
+/** The body of a request that uploads a file */
+export function fileForm(file: File): FormData {
+  const form = new FormData()
+  form.append('file', file)
+  return form
+}
+
 export default http

@@ -8,47 +8,34 @@ import {
   resetPassword,
   type NewPassword,
   type User,
-  type UserFilter,
-  type UserPage,
 } from '@/api/users'
 import PasswordDialog from '@/components/PasswordDialog.vue'
 import { useAuthStore } from '@/stores/auth'
+import { PAGE_SIZE, usePages } from '@/utils/pages'
 import { ROLE_NAMES } from '@/utils/role'
 import { confirm, useSubmit } from '@/utils/submit'
 import { formatTime } from '@/utils/time'
-
-const PAGE_SIZE = 20
 
 const auth = useAuthStore()
 const { submitting, errors, submit } = useSubmit()
 
 const username = ref('')
 const role = ref<Role | ''>('')
-/** The conditions of the list shown, which stay the same while others are entered */
-let filter: UserFilter = {}
-const page = ref(1)
-const users = ref<UserPage>()
-const loading = ref(false)
+const {
+  page,
+  list: users,
+  loading,
+  load,
+  search,
+} = usePages(listUsers, () => ({
+  username: username.value.trim() || undefined,
+  role: role.value || undefined,
+}))
 
 const newUsername = ref('')
 const created = ref<NewPassword>()
 
-async function load() {
-  loading.value = true
-  try {
-    users.value = await listUsers(filter, page.value, PAGE_SIZE)
-  } finally {
-    loading.value = false
-  }
-}
-
 onMounted(load)
-
-function search() {
-  filter = { username: username.value.trim() || undefined, role: role.value || undefined }
-  page.value = 1
-  return load()
-}
 
 const isSelf = (name: string) => name === auth.user?.username
 

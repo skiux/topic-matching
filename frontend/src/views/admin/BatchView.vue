@@ -8,6 +8,7 @@ import {
   type StageWindow,
   type UpdateRoundsRequest,
 } from '@/api/batches'
+import BatchHeader from '@/components/BatchHeader.vue'
 import RoundFields from '@/components/RoundFields.vue'
 import StageTable from '@/components/StageTable.vue'
 import { settingsOf, stageText, statusText } from '@/utils/batch'
@@ -73,7 +74,7 @@ async function start() {
 
 <template>
   <template v-if="batch && settings">
-    <h1>{{ batch.name }}</h1>
+    <BatchHeader :batch="batch" />
     <p>状态：{{ statusText(batch.status) }}</p>
     <p v-if="currentStage">当前阶段：{{ currentStage }}</p>
     <p v-if="batch.status === 'DRAFT'">

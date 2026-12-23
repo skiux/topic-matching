@@ -2,6 +2,7 @@ import { isAxiosError, type AxiosError } from 'axios'
 import { ElMessage } from 'element-plus'
 import type { components } from './schema'
 
+export type ErrorItem = components['schemas']['ErrorItem']
 /** The error body; a response of the proxy, such as 502, has none of its fields */
 type Problem = Partial<components['schemas']['ProblemResponse']>
 
@@ -31,6 +32,12 @@ export function errorText(error: AxiosError<Problem | null>): string {
 export function fieldErrors(error: unknown): Record<string, string> {
   const items = (isAxiosError<Problem | null>(error) && error.response?.data?.errors) || []
   return Object.fromEntries(items.map(({ field, reason }) => [field, reason]))
+}
+
+/** What is wrong in a file that has been rejected; undefined if the error is a different one */
+export function importErrors(error: unknown): ErrorItem[] | undefined {
+  const problem = isAxiosError<Problem | null>(error) ? error.response?.data : undefined
+  return problem?.code === 'IMPORT_INVALID' ? problem.errors : undefined
 }
 
 /** Vue calls this for every error that no component has handled (see main.ts) */
