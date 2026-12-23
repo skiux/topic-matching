@@ -53,6 +53,26 @@ export async function removeParticipant(
   await http.delete(`${path(batchId)}/${studentId}`, { onConflict })
 }
 
+/** The student does not take part any more; what the student has submitted is cancelled */
+export async function excludeParticipant(
+  batchId: number,
+  studentId: number,
+  reason: string,
+  onConflict: () => Promise<void>,
+): Promise<void> {
+  await http.post(`${path(batchId)}/${studentId}/exclude`, { reason }, { onConflict })
+}
+
+/** An excluded student takes part again */
+export async function readmitParticipant(
+  batchId: number,
+  studentId: number,
+  reason: string,
+  onConflict: () => Promise<void>,
+): Promise<void> {
+  await http.post(`${path(batchId)}/${studentId}/readmit`, { reason }, { onConflict })
+}
+
 /** Only the major that counts for the batch */
 export async function correctParticipantMajor(
   batchId: number,

@@ -145,7 +145,7 @@ public class ParticipantService {
             switch (participant.getMatchStatus()) {
                 case UNMATCHED, MANUAL -> applicationService.cancelForExcludedStudent(batchId, studentId);
                 case MATCHED -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION,
-                        "学生已有录取，解除后才能标记为退出");
+                        "学生已有录取，解除后才能标记排除");
                 default -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "学生已退出本批次");
             }
             changeStatus(participant, MatchStatus.EXCLUDED, OperationType.EXCLUDE_PARTICIPANT, reason, actorId);

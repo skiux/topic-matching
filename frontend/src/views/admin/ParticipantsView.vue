@@ -13,6 +13,7 @@ import {
 import AddParticipantDialog from '@/components/AddParticipantDialog.vue'
 import BatchHeader from '@/components/BatchHeader.vue'
 import CorrectMajorDialog from '@/components/CorrectMajorDialog.vue'
+import ExcludeDialog from '@/components/ExcludeDialog.vue'
 import FileImport from '@/components/FileImport.vue'
 import { batchFrozen, participantsFixed } from '@/utils/batch'
 import { PAGE_SIZE, usePages } from '@/utils/pages'
@@ -28,6 +29,7 @@ const majors = ref<Major[]>([])
 const imported = ref<ParticipantsImported>()
 const adding = ref(false)
 const correcting = ref<Participant>()
+const excluding = ref<Participant>()
 
 const entered = ref<ParticipantFilter>({})
 const { page, list, loading, load, search } = usePages(
@@ -51,6 +53,13 @@ onMounted(() =>
 
 const frozen = computed(() => batch.value && batchFrozen(batch.value))
 const fixed = computed(() => batch.value && participantsFixed(batch.value))
+
+/** What can be changed about the participation; an admission has to be revoked first */
+const EXCLUSION: Partial<Record<Participant['matchStatus'], string>> = {
+  UNMATCHED: '标记排除',
+  MANUAL: '标记排除',
+  EXCLUDED: '取消排除',
+}
 
 async function upload(file: File) {
   imported.value = undefined
@@ -118,6 +127,9 @@ async function remove({ studentId, studentNo, name }: Participant) {
 
     <template v-if="list">
       <p v-if="fixed" class="reason">{{ fixed }}</p>
+      <p v-if="!frozen" class="reason">
+        已匹配的学生须先在“人工兜底”页面解除录取，才能{{ fixed ? '' : '删除或' }}标记排除。
+      </p>
       <el-table :data="list.items" empty-text="没有符合条件的学生">
         <el-table-column prop="studentNo" label="学号" />
         <el-table-column prop="name" label="姓名" />
@@ -130,19 +142,35 @@ async function remove({ studentId, studentNo, name }: Participant) {
         </el-table-column>
         <el-table-column
           label="匹配状态"
+          min-width="110"
           :formatter="(row: Participant) => matchStatusText(row.matchStatus)"
         />
-        <el-table-column label="操作" width="200">
+        <el-table-column label="操作" width="290">
           <template #default="{ row }">
             <el-button size="small" @click="correcting = row as Participant">更正专业</el-button>
             <el-button
+              v-if="EXCLUSION[(row as Participant).matchStatus]"
+              size="small"
+              :disabled="!!frozen"
+              @click="excluding = row as Participant"
+            >
+              {{ EXCLUSION[(row as Participant).matchStatus] }}
+            </el-button>
+            <el-button
+              v-if="!fixed && row.matchStatus === 'UNMATCHED'"
               size="small"
               type="danger"
-              :disabled="!!fixed || submitting"
+              :disabled="submitting"
               @click="remove(row as Participant)"
             >
               删除
             </el-button>
+            <RouterLink
+              class="log"
+              :to="{ name: 'batch-logs', params: { id }, query: { studentNo: row.studentNo } }"
+            >
+              流水
+            </RouterLink>
           </template>
         </el-table-column>
       </el-table>
@@ -166,6 +194,13 @@ async function remove({ studentId, studentNo, name }: Participant) {
       :reload="reload"
       @close="correcting = undefined"
     />
+    <ExcludeDialog
+      v-if="excluding"
+      :batch-id="id"
+      :participant="excluding"
+      :reload="reload"
+      @close="excluding = undefined"
+    />
   </template>
 </template>
 
@@ -185,6 +220,11 @@ span.reason {
 
 .select {
   width: 200px;
+}
+
+.log {
+  display: inline-block;
+  margin-left: 12px;
 }
 
 .pages {
