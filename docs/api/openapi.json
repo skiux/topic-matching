@@ -197,17 +197,37 @@
       "get" : {
         "parameters" : [ {
           "in" : "query",
-          "name" : "query",
-          "required" : true,
+          "name" : "role",
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/UserQuery"
+            "type" : "string",
+            "enum" : [ "ADMIN", "TEACHER", "STUDENT" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "username",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         }, {
           "in" : "query",
           "name" : "page",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/PageQuery"
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
           }
         } ],
         "responses" : {
@@ -516,6 +536,118 @@
         },
         "tags" : [ "student-application-controller" ]
       }
+    },
+    "/api/student/topics" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "availableOnly",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentTopicsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-topic-controller" ]
+      }
+    },
+    "/api/student/topics/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentTopicDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-topic-controller" ]
+      }
     }
   },
   "components" : {
@@ -708,6 +840,36 @@
         },
         "required" : [ "name", "topicReviewStartAt" ]
       },
+      "CurrentRoundResponse" : {
+        "type" : "object",
+        "properties" : {
+          "activeApplications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "preferenceLimit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "stage" : {
+            "type" : "string",
+            "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
+          },
+          "unavailableReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+          }
+        },
+        "required" : [ "activeApplications", "id", "preferenceLimit", "roundNo", "stage", "unavailableReason" ]
+      },
       "CurrentUserResponse" : {
         "type" : "object",
         "properties" : {
@@ -757,21 +919,21 @@
         },
         "required" : [ "password", "user" ]
       },
-      "PageQuery" : {
+      "PageResultStudentTopicResponse" : {
         "type" : "object",
         "properties" : {
-          "page" : {
-            "type" : "integer",
-            "format" : "int32",
-            "minimum" : 1
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentTopicResponse"
+            }
           },
-          "size" : {
+          "total" : {
             "type" : "integer",
-            "format" : "int32",
-            "maximum" : 100,
-            "minimum" : 1
+            "format" : "int64"
           }
-        }
+        },
+        "required" : [ "items", "total" ]
       },
       "PageResultUserResponse" : {
         "type" : "object",
@@ -916,6 +1078,100 @@
         },
         "required" : [ "endAt", "stage", "startAt" ]
       },
+      "StudentTopicDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : [ "string", "null" ]
+          },
+          "eligibleMajors" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "requirements" : {
+            "type" : [ "string", "null" ]
+          },
+          "reviewComment" : {
+            "type" : [ "string", "null" ]
+          },
+          "teacherContact" : {
+            "type" : [ "string", "null" ]
+          },
+          "teacherResearchArea" : {
+            "type" : [ "string", "null" ]
+          },
+          "teacherTitle" : {
+            "type" : [ "string", "null" ]
+          },
+          "topic" : {
+            "$ref" : "#/components/schemas/StudentTopicResponse"
+          }
+        },
+        "required" : [ "content", "eligibleMajors", "requirements", "reviewComment", "teacherContact", "teacherResearchArea", "teacherTitle", "topic" ]
+      },
+      "StudentTopicResponse" : {
+        "type" : "object",
+        "properties" : {
+          "activeApplications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "applicationLimit" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "applied" : {
+            "type" : "boolean"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "remainingPlaces" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "topicSource" : {
+            "type" : [ "string", "null" ]
+          },
+          "topicType" : {
+            "type" : [ "string", "null" ]
+          },
+          "unavailableReason" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "INTERNAL_ERROR" ]
+          }
+        },
+        "required" : [ "activeApplications", "applicationLimit", "applied", "capacity", "id", "remainingPlaces", "teacherName", "title", "topicSource", "topicType", "unavailableReason" ]
+      },
+      "StudentTopicsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "round" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CurrentRoundResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "topics" : {
+            "$ref" : "#/components/schemas/PageResultStudentTopicResponse"
+          }
+        },
+        "required" : [ "round", "topics" ]
+      },
       "SubmitRequest" : {
         "type" : "object",
         "properties" : {
@@ -957,18 +1213,6 @@
           }
         },
         "required" : [ "allocationRound", "dualSelectionRounds" ]
-      },
-      "UserQuery" : {
-        "type" : "object",
-        "properties" : {
-          "role" : {
-            "type" : "string",
-            "enum" : [ "ADMIN", "TEACHER", "STUDENT" ]
-          },
-          "username" : {
-            "type" : "string"
-          }
-        }
       },
       "UserResponse" : {
         "type" : "object",

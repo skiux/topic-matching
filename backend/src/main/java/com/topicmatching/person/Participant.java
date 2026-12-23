@@ -19,13 +19,21 @@ public class Participant {
 
     /** Rejects a student who cannot get an admission or apply for one at present. */
     public void requireStatus(MatchStatus expected) {
-        if (matchStatus == expected) {
-            return;
+        ErrorCode error = errorUnless(expected);
+        if (error != null) {
+            throw new BusinessException(error);
         }
-        throw new BusinessException(switch (matchStatus) {
+    }
+
+    /** The error of a request that needs the expected status; null if the student has it. */
+    public ErrorCode errorUnless(MatchStatus expected) {
+        if (matchStatus == expected) {
+            return null;
+        }
+        return switch (matchStatus) {
             case EXCLUDED -> ErrorCode.STUDENT_EXCLUDED_FROM_BATCH;
             case MATCHED -> ErrorCode.STUDENT_ALREADY_ADMITTED;
             default -> ErrorCode.INVALID_STATE_TRANSITION;
-        });
+        };
     }
 }

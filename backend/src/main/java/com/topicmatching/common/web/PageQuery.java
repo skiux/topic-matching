@@ -1,5 +1,7 @@
 package com.topicmatching.common.web;
 
+import org.springdoc.core.annotations.ParameterObject;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -10,6 +12,7 @@ import jakarta.validation.constraints.Min;
  * @param page counted from 1; the first one by default
  * @param size items per page; {@value #DEFAULT_SIZE} by default
  */
+@ParameterObject
 public record PageQuery(@Min(1) Integer page, @Min(1) @Max(MAX_SIZE) Integer size) {
 
     private static final int DEFAULT_SIZE = 20;

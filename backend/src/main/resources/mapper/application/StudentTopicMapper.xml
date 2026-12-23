@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.application.StudentTopicMapper">
+
+    <!-- The first error that ApplicationService would report for an application -->
+    <sql id="unavailableReason">
+        CASE
+            WHEN EXISTS (
+                SELECT 1
+                FROM application a
+                JOIN selection_round r ON r.id = a.round_id
+                WHERE r.batch_id = t.batch_id AND a.student_id = #{student.studentId} AND a.topic_id = t.id
+                  AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED')))
+                THEN 'REAPPLY_NOT_ALLOWED'
+            WHEN l.active_count >= l.application_limit THEN 'APPLICATION_LIMIT_REACHED'
+            WHEN t.occupied >= t.capacity THEN 'TOPIC_QUOTA_EXHAUSTED'
+            WHEN q.occupied >= q.effective_quota THEN 'MAJOR_QUOTA_EXHAUSTED'
+        END
+    </sql>
+
+    <sql id="columns">
+        t.id, t.title, t.topic_type, t.topic_source, p.name AS teacher_name, t.capacity,
+        t.capacity - t.occupied AS remaining_places, l.active_count AS active_applications, l.application_limit,
+        COALESCE(own.status IN ('SUBMITTED', 'ADMITTED', 'CONFIRMED'), FALSE) AS applied,
+        <include refid="unavailableReason"/> AS unavailable_reason
+    </sql>
+
+    <sql id="visibleTopics">
+        FROM topic t
+        JOIN teacher p ON p.id = t.teacher_id
+        JOIN topic_major_quota q ON q.topic_id = t.id AND q.major_id = #{student.majorId}
+        JOIN round_topic_limit l ON l.topic_id = t.id AND l.round_id = #{round.id}
+        LEFT JOIN application own
+            ON own.topic_id = t.id AND own.round_id = #{round.id} AND own.student_id = #{student.studentId}
+        WHERE t.batch_id = #{round.batchId} AND t.review_status = 'APPROVED'
+    </sql>
+
+    <sql id="matchesQuery">
+        <if test="query.keyword != null">
+            AND (INSTR(t.title, #{query.keyword}) > 0 OR INSTR(p.name, #{query.keyword}) > 0)
+        </if>
+        <if test="query.availableOnly">AND <include refid="unavailableReason"/> IS NULL</if>
+    </sql>
+
+    <select id="selectPage" resultType="com.topicmatching.application.StudentTopic">
+        SELECT <include refid="columns"/>
+        <include refid="visibleTopics"/>
+        <include refid="matchesQuery"/>
+        ORDER BY t.id
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        <include refid="visibleTopics"/>
+        <include refid="matchesQuery"/>
+    </select>
+
+    <select id="selectById" resultType="com.topicmatching.application.StudentTopic">
+        SELECT <include refid="columns"/>, t.requirements, t.content, t.review_comment, p.title AS teacher_title,
+               p.research_area AS teacher_research_area, p.contact AS teacher_contact
+        <include refid="visibleTopics"/>
+        AND t.id = #{topicId}
+    </select>
+
+    <select id="selectEligibleMajors" resultType="string">
+        SELECT m.name
+        FROM topic_eligible_major e
+        JOIN major m ON m.id = e.major_id
+        WHERE e.topic_id = #{topicId}
+        ORDER BY m.id
+    </select>
+
+    <select id="selectBatchId" resultType="long">
+        SELECT batch_id FROM topic WHERE id = #{topicId}
+    </select>
+</mapper>
