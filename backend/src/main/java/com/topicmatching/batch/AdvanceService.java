@@ -108,8 +108,7 @@ public class AdvanceService {
         BatchSchedule schedule = closes
                 ? batch.schedule().close(round.getRoundNo(), now)
                 : batch.schedule().advance(next, now);
-        roundMapper.deleteStages(batchId);
-        schedule.stages().forEach(window -> roundMapper.insertStage(batchId, window));
+        roundMapper.updateStages(batchId, schedule.stages());
         round.setStatus(closes ? RoundStatus.CLOSED : RoundStatus.IN_PROGRESS);
         round.setStage(next.stage());
         round.setStageChangedBy(actorId);

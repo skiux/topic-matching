@@ -2,6 +2,7 @@ package com.topicmatching.batch;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -15,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
@@ -116,6 +118,37 @@ public class BatchService {
         operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
                 .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
         return new BatchDetails(batch, schedule);
+    }
+
+    /**
+     * Lets the present stage end later, also when its time is over but the administrator has not gone on. All
+     * later stages move by the same time (decision 0011, item 7; decision 0019, item 12).
+     *
+     * @param stage the stage in which the administrator believes the batch to be
+     */
+    @WriteTransaction
+    public BatchDetails extendStage(long batchId, StageRef stage, Instant endAt, String reason, long actorId) {
+        batchGuard.lockExclusive(batchId);
+        BatchDetails batch = load(batchId);
+        Instant present = batch.stageEndAt();
+        if (present == null || !stage.equals(batch.currentStage())) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "只能延长有截止时间的当前阶段，请刷新后重试");
+        }
+        Instant end = endAt.truncatedTo(ChronoUnit.MILLIS);
+        if (end.equals(present)) {
+            return batch;
+        }
+        if (end.isBefore(present) || !end.isAfter(clock.instant())) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "新的截止时间须晚于原来的截止时间和现在的时间",
+                    List.of(new ErrorItem("endAt", "须晚于原来的截止时间和现在的时间")));
+        }
+
+        BatchSchedule after = batch.schedule().extend(stage, end);
+        roundMapper.updateStages(batchId, after.stages());
+        operationLogService.save(log(batchId, actorId, OperationType.EXTEND_STAGE)
+                .before(Map.of("stage", stage, "stages", batch.schedule().stages()))
+                .after(Map.of("stage", stage, "stages", after.stages())).reason(reason).build());
+        return new BatchDetails(batch.batch(), after);
     }
 
     private List<Batch> select(long userId, Role role) {

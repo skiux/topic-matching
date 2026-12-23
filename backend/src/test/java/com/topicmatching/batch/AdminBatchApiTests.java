@@ -100,6 +100,24 @@ class AdminBatchApiTests {
                 """);
     }
 
+    @Test
+    @DisplayName("AC-55 ③ 延长当前阶段：返回新的时间窗；不填原因 400 VALIDATION_FAILED，教师 403")
+    void extendsAStage() {
+        long id = createDraft();
+        batchService.start(id, admin);
+        String path = BATCHES + "/" + id + "/extend-stage";
+        String request = """
+                {"stage": {"stage": "TOPIC_REVIEW"}, "endAt": "2098-01-01T00:00:00Z", "reason": "%s"}
+                """;
+
+        assertThat(send(HttpMethod.POST, path, request.formatted("题目较多"))).hasStatusOk().bodyJson()
+                .extractingPath("$.stages[0].endAt").isEqualTo("2098-01-01T00:00:00Z");
+        assertRejected(send(HttpMethod.POST, path, request.formatted(" ")), HttpStatus.BAD_REQUEST,
+                "VALIDATION_FAILED");
+        assertRejected(sendAs("T001", HttpMethod.POST, path, request.formatted("原因")), HttpStatus.FORBIDDEN,
+                "ACCESS_DENIED");
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {0, 4})
     @DisplayName("AC-01 双选轮数为 0 或 4：400 VALIDATION_FAILED，errors 指出字段，不建立批次")

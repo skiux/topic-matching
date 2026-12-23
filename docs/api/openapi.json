@@ -397,6 +397,60 @@
         "tags" : [ "admin-batch-controller" ]
       }
     },
+    "/api/admin/batches/{id}/extend-stage" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ExtendStageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
     "/api/admin/batches/{id}/quota-statistics" : {
       "get" : {
         "parameters" : [ {
@@ -3084,6 +3138,24 @@
           }
         },
         "required" : [ "field", "reason" ]
+      },
+      "ExtendStageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "endAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "stage" : {
+            "$ref" : "#/components/schemas/StageRef"
+          }
+        },
+        "required" : [ "endAt", "reason", "stage" ]
       },
       "ImportResponse" : {
         "type" : "object",

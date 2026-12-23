@@ -85,7 +85,7 @@
 | POST | `/admin/topics/{id}/withdraw` | 管理员撤题；发布后撤题时取消题目上 SUBMITTED 的志愿 | FR-08、决策 0013 |
 | GET | `/admin/rounds/{id}/advance-preview` | 推进前的影响预览与供需检查，见第 2.9 节 | FR-04 |
 | POST | `/admin/rounds/{id}/advance` | 推进阶段；警告须带确认和原因，见第 2.9 节 | FR-04 |
-| POST | `/admin/stages/{id}/extend` | 延长阶段（须填原因） | FR-04 |
+| POST | `/admin/batches/{id}/extend-stage` | 延长当前阶段（须填原因），见第 2.9 节 | FR-04 |
 | GET | `/admin/rounds/{id}/statistics` | 匹配与余量统计 | FR-04 |
 | POST | `/admin/rounds/{id}/allocation/freeze` | 冻结并生成方案 | FR-05 |
 | GET | `/admin/allocation-runs/{id}` | 查看方案（预览）与明细 | FR-05 |
@@ -209,6 +209,8 @@
 - 一轮开始前做供需检查，`errors[]` 逐项列出“可录名额 / 未匹配人数”。第一轮总量不足返回 SUPPLY_INSUFFICIENT，不能继续；单个专业不足，以及之后各轮的总量不足，返回 CONFIRMATION_REQUIRED，填写 `confirmationReason` 后可以继续。空白的原因返回 VALIDATION_FAILED。
 - 预览返回将撤下的题目数、将退回的申请数、将取消的逾期录取数，以及一轮开始前的供需；与推进时用同一份计算。
 - 确认阶段推进到关闭即结算。这是最后一个双选轮、且没有未匹配的学生时，调剂轮同时被跳过，返回的当前阶段是调剂轮的 SKIPPED。
+
+延长当前阶段的请求体为 `{"stage": {"roundNo": 1, "stage": "FILLING"}, "endAt": "...", "reason": "..."}`。`stage` 是页面上显示的当前阶段，不是当前阶段或没有截止时间时返回 INVALID_STATE_TRANSITION；`endAt` 须晚于原来的截止时间和现在的时间，否则返回 VALIDATION_FAILED，与现有的截止时间相同时不写入。之后各阶段顺延同样的时长。响应与 `GET /admin/batches/{id}` 相同。阶段不用单独的标识，因为保存轮次设置会重新生成各时间窗。
 
 ### 2.10 公示
 
