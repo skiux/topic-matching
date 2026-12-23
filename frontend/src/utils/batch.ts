@@ -1,4 +1,5 @@
 import type {
+  Batch,
   BatchDetails,
   Round,
   RoundSettings,
@@ -36,8 +37,18 @@ export function statusText(status: BatchDetails['status']): string {
   return `${STATUS_NAMES[status]}（${status}）`
 }
 
-export function stageText({ roundNo, stage }: StageRef): string {
-  return `${roundNo ? `第 ${roundNo} 轮` : ''}${STAGE_NAMES[stage]}（${stage}）`
+export function stageText(ref: StageRef): string {
+  return `${stageName(ref)}（${ref.stage}）`
+}
+
+/** Without the code, for teachers and students */
+export function stageName({ roundNo, stage }: StageRef): string {
+  return `${roundNo ? `第 ${roundNo} 轮` : ''}${STAGE_NAMES[stage]}`
+}
+
+/** For teachers and students; a batch has no stage once it is closed */
+export function presentStage({ currentStage, status }: Batch): string {
+  return currentStage ? stageName(currentStage) : STATUS_NAMES[status]
 }
 
 /** The defaults of rule-parameters.md, section 1, for a round that is added */
