@@ -7,6 +7,8 @@ defineProps<{ batch: BatchDetails }>()
 const PAGES = [
   { name: 'batch', title: '批次设置' },
   { name: 'batch-participants', title: '参与名单' },
+  { name: 'batch-quotas', title: '名额与供需' },
+  { name: 'batch-topics', title: '题目' },
 ]
 </script>
 

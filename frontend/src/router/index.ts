@@ -14,6 +14,9 @@ import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
 import ImportsView from '@/views/admin/ImportsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
+import QuotasView from '@/views/admin/QuotasView.vue'
+import AdminTopicsView from '@/views/admin/TopicsView.vue'
+import AdminTopicView from '@/views/admin/TopicView.vue'
 import TopicListView from '@/views/student/TopicListView.vue'
 import TopicView from '@/views/student/TopicView.vue'
 import TopicsView from '@/views/teacher/TopicsView.vue'
@@ -24,6 +27,8 @@ declare module 'vue-router' {
     role?: Role
     /** The title in the menu of the administrators; other pages belong to the entry whose path they extend */
     menu?: string
+    /** The path of the entry that a page belongs to if its own path does not extend it */
+    menuPath?: string
   }
 }
 
@@ -54,6 +59,25 @@ const router = createRouter({
           name: 'batch-participants',
           component: ParticipantsView,
           props: numericId,
+        },
+        {
+          path: '/admin/batches/:id(\\d+)/quotas',
+          name: 'batch-quotas',
+          component: QuotasView,
+          props: numericId,
+        },
+        {
+          path: '/admin/batches/:id(\\d+)/topics',
+          name: 'batch-topics',
+          component: AdminTopicsView,
+          props: numericId,
+        },
+        {
+          path: '/admin/topics/:id(\\d+)',
+          name: 'topic',
+          component: AdminTopicView,
+          props: numericId,
+          meta: { menuPath: '/admin/batches' },
         },
         { path: '/admin/imports', component: ImportsView, meta: { menu: '人员导入' } },
         { path: '/admin/users', component: AccountsView, meta: { menu: '账号' } },

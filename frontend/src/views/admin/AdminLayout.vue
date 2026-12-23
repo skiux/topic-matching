@@ -6,7 +6,10 @@ const route = useRoute()
 
 /** The pages in router/index.ts that have a title for the menu */
 const items = computed(() => route.matched[0]!.children.filter(({ meta }) => meta?.menu))
-const active = computed(() => items.value.find(({ path }) => route.path.startsWith(path))?.path)
+const active = computed(() => {
+  const present = route.meta.menuPath ?? route.path
+  return items.value.find(({ path }) => present.startsWith(path))?.path
+})
 </script>
 
 <template>

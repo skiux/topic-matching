@@ -97,9 +97,10 @@ export function windowFrozen(
   return begun ? '阶段已经开始，不能再修改时间窗' : undefined
 }
 
-export function participantsFrozen({ status, currentStage }: BatchDetails): string | undefined {
+/** Participants, quotas and topics */
+export function batchFrozen({ status, currentStage }: BatchDetails): string | undefined {
   if (status === 'CLOSED') return BATCH_CLOSED
-  return currentStage?.stage === 'FROZEN' ? '调剂冻结期间不能修改参与名单' : undefined
+  return currentStage?.stage === 'FROZEN' ? '调剂冻结期间不能修改' : undefined
 }
 
 /** Import and removal */
@@ -114,5 +115,5 @@ export function snapshotFrozen(
   { matchStatus }: Participant,
 ): string | undefined {
   const admitted = batch.rounds[0]?.stage && matchStatus === 'MATCHED'
-  return participantsFrozen(batch) ?? (admitted ? '学生已有录取，不能更正名单中的专业' : undefined)
+  return batchFrozen(batch) ?? (admitted ? '学生已有录取，不能更正名单中的专业' : undefined)
 }

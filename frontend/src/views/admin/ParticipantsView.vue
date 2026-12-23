@@ -14,7 +14,7 @@ import AddParticipantDialog from '@/components/AddParticipantDialog.vue'
 import BatchHeader from '@/components/BatchHeader.vue'
 import CorrectMajorDialog from '@/components/CorrectMajorDialog.vue'
 import FileImport from '@/components/FileImport.vue'
-import { participantsFixed, participantsFrozen } from '@/utils/batch'
+import { batchFrozen, participantsFixed } from '@/utils/batch'
 import { PAGE_SIZE, usePages } from '@/utils/pages'
 import { MATCH_STATUSES, matchStatusText } from '@/utils/participant'
 import { confirm, useSubmit } from '@/utils/submit'
@@ -49,7 +49,7 @@ onMounted(() =>
   ]),
 )
 
-const frozen = computed(() => batch.value && participantsFrozen(batch.value))
+const frozen = computed(() => batch.value && batchFrozen(batch.value))
 const fixed = computed(() => batch.value && participantsFixed(batch.value))
 
 async function upload(file: File) {
