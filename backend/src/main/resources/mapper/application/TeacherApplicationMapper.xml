@@ -8,6 +8,19 @@
         AND bs.match_status = 'UNMATCHED'
     </sql>
 
+    <!-- The first full level that PlaceService would report -->
+    <sql id="placeError">
+        CASE
+            WHEN t.occupied >= t.capacity THEN 'TOPIC_QUOTA_EXHAUSTED'
+            WHEN NOT EXISTS (SELECT 1 FROM topic_major_quota q
+                             WHERE q.topic_id = t.id AND q.major_id = bs.major_id AND q.occupied &lt; q.effective_quota)
+                THEN 'MAJOR_QUOTA_EXHAUSTED'
+            WHEN EXISTS (SELECT 1 FROM teacher_quota q
+                         WHERE q.batch_id = t.batch_id AND q.teacher_id = t.teacher_id AND q.occupied >= q.capacity)
+                THEN 'TEACHER_QUOTA_EXHAUSTED'
+        END
+    </sql>
+
     <sql id="visibleApplications">
         FROM selection_round r
         JOIN topic t ON t.batch_id = r.batch_id AND t.teacher_id = #{teacherId}
@@ -26,7 +39,8 @@
         SELECT a.id, r.round_no, t.id AS topic_id, t.title,
                <include refid="com.topicmatching.application.ApplicationMapper.rank"/> AS preference_rank, a.status,
                a.reason_code, a.reason_text, a.apply_reason, a.submitted_at, s.student_no, s.name AS student_name,
-               m.name AS major_name, s.class_name, s.profile, (<include refid="decidable"/>) AS decidable
+               m.name AS major_name, s.class_name, s.profile, (<include refid="decidable"/>) AS decidable,
+               <include refid="placeError"/> AS place_error
         <include refid="visibleApplications"/>
         ORDER BY r.round_no DESC, a.preference_rank, t.id, s.student_no
         LIMIT #{page.size} OFFSET #{page.offset}
