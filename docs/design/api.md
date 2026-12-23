@@ -86,7 +86,7 @@
 | GET | `/admin/rounds/{id}/advance-preview` | 推进前的影响预览与供需检查，见第 2.9 节 | FR-04 |
 | POST | `/admin/rounds/{id}/advance` | 推进阶段；警告须带确认和原因，见第 2.9 节 | FR-04 |
 | POST | `/admin/batches/{id}/extend-stage` | 延长当前阶段（须填原因），见第 2.9 节 | FR-04 |
-| GET | `/admin/rounds/{id}/statistics` | 匹配与余量统计 | FR-04 |
+| GET | `/admin/rounds/{id}/statistics` | 参与学生、本轮志愿和录取按状态的数量，结算时的未匹配人数和余量；各题按志愿顺位的有效志愿数，有效志愿多的在前，分页，可按题目名称或教师姓名 `keyword` 筛选 | FR-04、决策 0008 |
 | POST | `/admin/rounds/{id}/allocation/freeze` | 冻结并生成方案 | FR-05 |
 | GET | `/admin/allocation-runs/{id}` | 查看方案（预览）与明细 | FR-05 |
 | POST | `/admin/rounds/{id}/allocation/commit` | 提交该调剂轮 PLANNED 的运行记录 | FR-05 |

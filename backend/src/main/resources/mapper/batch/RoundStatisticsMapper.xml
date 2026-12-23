@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- The columns are in the order of the components of the records, which is how MyBatis maps them -->
+<mapper namespace="com.topicmatching.batch.RoundStatisticsMapper">
+
+    <select id="countParticipants" resultType="com.topicmatching.batch.RoundStatisticsMapper$StatusCount">
+        SELECT match_status, COUNT(*) FROM batch_student WHERE batch_id = #{batchId} GROUP BY match_status
+    </select>
+
+    <select id="countApplications" resultType="com.topicmatching.batch.RoundStatisticsMapper$StatusCount">
+        SELECT status, COUNT(*) FROM application WHERE round_id = #{roundId} GROUP BY status
+    </select>
+
+    <select id="countAdmissions" resultType="com.topicmatching.batch.RoundStatisticsMapper$StatusCount">
+        SELECT status, COUNT(*) FROM admission WHERE batch_id = #{batchId} AND round_id = #{roundId} GROUP BY status
+    </select>
+
+    <select id="selectSettlement" resultType="com.topicmatching.batch.RoundStatisticsResponse$SettlementResponse">
+        SELECT JSON_LENGTH(unmatched_students),
+               (SELECT COALESCE(SUM(t.places), 0)
+                FROM JSON_TABLE(free_places, '$[*]' COLUMNS (places INT PATH '$.topicPlaces')) t),
+               settled_at
+        FROM round_settlement
+        WHERE round_id = #{roundId}
+    </select>
+
+    <sql id="topics">
+        FROM selection_round r
+        JOIN topic t ON t.batch_id = r.batch_id AND t.review_status = 'APPROVED'
+        JOIN teacher p ON p.id = t.teacher_id
+    </sql>
+
+    <sql id="matchesKeyword">
+        WHERE r.id = #{roundId}
+        <if test="keyword != null">
+            AND (INSTR(t.title, #{keyword}) > 0 OR INSTR(p.name, #{keyword}) > 0)
+        </if>
+    </sql>
+
+    <select id="selectTopicPage"
+            resultType="com.topicmatching.batch.RoundStatisticsResponse$TopicStatisticsResponse">
+        SELECT t.id, t.title, p.name, t.capacity, t.occupied, l.application_limit,
+               COALESCE(c.active, 0) AS active, COALESCE(c.first, 0) AS first, COALESCE(c.second, 0) AS second,
+               COALESCE(c.third, 0) AS third
+        <include refid="topics"/>
+        LEFT JOIN round_topic_limit l ON l.round_id = r.id AND l.topic_id = t.id
+        LEFT JOIN (
+            SELECT choice.topic_id, COUNT(*) AS active, SUM(choice.place = 1) AS first,
+                   SUM(choice.place = 2) AS second, SUM(choice.place = 3) AS third
+            FROM (SELECT a.topic_id, <include refid="com.topicmatching.application.ApplicationMapper.rank"/> AS place
+                  FROM application a
+                  JOIN selection_round r ON r.id = a.round_id
+                  WHERE a.round_id = #{roundId} AND a.status IN ('SUBMITTED', 'ADMITTED', 'CONFIRMED')) choice
+            GROUP BY choice.topic_id) c ON c.topic_id = t.id
+        <include refid="matchesKeyword"/>
+        ORDER BY active DESC, t.id
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="countTopics" resultType="long">
+        SELECT COUNT(*)
+        <include refid="topics"/>
+        <include refid="matchesKeyword"/>
+    </select>
+</mapper>

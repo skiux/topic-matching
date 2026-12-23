@@ -861,6 +861,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/rounds/{id}/statistics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string | null;
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["RoundStatisticsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rounds/{id}/topic-limits": {
         parameters: {
             query?: never;
@@ -2648,6 +2694,11 @@ export interface components {
             /** Format: int64 */
             total: number;
         };
+        PageResultTopicStatisticsResponse: {
+            items: components["schemas"]["TopicStatisticsResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
         PageResultTopicSummaryResponse: {
             items: components["schemas"]["TopicSummaryResponse"][];
             /** Format: int64 */
@@ -2779,11 +2830,32 @@ export interface components {
             /** Format: int32 */
             preferenceLimit: number;
         };
+        RoundStatisticsResponse: {
+            admissions: {
+                [key: string]: number;
+            };
+            applications: {
+                [key: string]: number;
+            };
+            participants: {
+                [key: string]: number;
+            };
+            settlement: components["schemas"]["SettlementResponse"] | null;
+            topics: components["schemas"]["PageResultTopicStatisticsResponse"];
+        };
         SaveAdminRequest: {
             username: string;
         };
         SaveMajorRequest: {
             name: string;
+        };
+        SettlementResponse: {
+            /** Format: int64 */
+            freePlaces: number;
+            /** Format: date-time */
+            settledAt: string;
+            /** Format: int64 */
+            unmatched: number;
         };
         StageRef: {
             /** Format: int32 */
@@ -3039,6 +3111,26 @@ export interface components {
             title: string;
             topicSource: string | null;
             topicType: string | null;
+        };
+        TopicStatisticsResponse: {
+            /** Format: int32 */
+            activeApplications: number;
+            /** Format: int32 */
+            applicationLimit: number | null;
+            /** Format: int32 */
+            capacity: number;
+            /** Format: int32 */
+            firstChoices: number;
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            occupied: number;
+            /** Format: int32 */
+            secondChoices: number;
+            teacherName: string;
+            /** Format: int32 */
+            thirdChoices: number;
+            title: string;
         };
         TopicSummaryResponse: {
             /** Format: int32 */
