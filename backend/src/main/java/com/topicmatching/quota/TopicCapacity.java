@@ -14,4 +14,6 @@ class TopicCapacity {
     private int occupied;
     /** Pending review or approved: only such topics count towards the teacher's quota (BR-07). */
     private boolean valid;
+    /** Only then the major quotas and application limits of the topic are in force. */
+    private boolean approved;
 }

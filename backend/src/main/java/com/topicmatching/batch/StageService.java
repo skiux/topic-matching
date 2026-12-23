@@ -1,6 +1,7 @@
 package com.topicmatching.batch;
 
 import java.time.Clock;
+import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,6 +19,15 @@ public class StageService {
 
     private final RoundMapper roundMapper;
     private final Clock clock;
+
+    /**
+     * The time window of the topic review from the start of the batch until the first round begins, which
+     * publishes the topics (decision 0013, item 2); empty before and after that.
+     */
+    @Transactional(readOnly = true)
+    public Optional<StageWindow> getTopicReview(long batchId) {
+        return Optional.ofNullable(roundMapper.selectCurrentTopicReview(batchId));
+    }
 
     /** Whether teachers can submit and change topics. */
     @Transactional(readOnly = true)

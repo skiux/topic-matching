@@ -19,8 +19,13 @@ interface QuotaMapper {
 
     TopicPlaces selectPlaces(@Param("topicId") long topicId, @Param("majorId") long majorId);
 
-    /** The capacities of the teacher's valid topics together; stable while the teacher's quota is locked. */
-    int selectValidCapacitySum(@Param("batchId") long batchId, @Param("teacherId") long teacherId);
+    /**
+     * The capacities of the teacher's valid topics together; stable while the teacher's quota is locked.
+     *
+     * @param exceptTopicId a topic that is left out; may be null
+     */
+    long selectValidCapacitySum(@Param("batchId") long batchId, @Param("teacherId") long teacherId,
+            @Param("exceptTopicId") Long exceptTopicId);
 
     Set<Long> selectEligibleMajors(long topicId);
 

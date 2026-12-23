@@ -84,8 +84,8 @@
 
 | 方法 | 路径 | 用途 | 对应 |
 | --- | --- | --- | --- |
-| GET / POST | `/teacher/topics` | 查询或新增本人题目 | FR-08 |
-| PUT | `/teacher/topics/{id}` | 修改本人题目（发布前） | FR-08 |
+| GET / POST | `/teacher/topics?batchId=` | 查询或新增本人在该批次的题目，见第 2.6 节 | FR-08 |
+| PUT | `/teacher/topics/{id}` | 修改本人题目（出题与审核期的时间窗内） | FR-08 |
 | POST | `/teacher/topics/{id}/submit` | 提交审核 | FR-08 |
 | POST | `/teacher/topics/{id}/withdraw` | 撤下本人题目（发布前） | FR-08 |
 | GET | `/teacher/applications` | 本段可处理的申请 | FR-09 |
@@ -123,6 +123,22 @@
   - 填写：须与提交的轮数和 K 对应，每个阶段恰好一个时间窗，否则返回 VALIDATION_FAILED。
 
 页面先提交轮数和 K，再在返回的时间窗上逐项调整。修改已冻结的内容返回 STAGE_CLOSED：第一轮填报开始后的双选轮数，已开始的轮次的 K 和默认选报上限，已开始的阶段的时间窗。
+
+### 2.6 教师的题目
+
+`GET /teacher/topics?batchId=` 一次返回“我的题目”页面需要的内容，不分页：
+
+- `editable`：现在能否新增、修改和提交；`topicReview`：出题与审核期的时间窗，批次开始前和题目发布后为空。它不为空时可以撤下题目，时间窗结束后也可以（需求规格 BR-02）。
+- `quota`、`quotaOccupied`：本人的名额与已占用；`validCapacitySum`：待审核和已通过的题目的容量之和（BR-07）。
+- `majors`：参与学生的专业，供选择面向专业。
+- `topics`：本人的题目，含全部字段和审核意见；已撤下的题目不返回（决策 0013 第 6 条）。
+
+新增和修改的请求体相同，修改时整体替换内容：
+
+- 只有 `title` 必填。其余文本在提交审核时须已填写，待审核和已通过的题目修改时也是如此，否则返回 VALIDATION_FAILED。
+- `capacity` 不填为 1；`eligibleMajorIds` 不填为当时全部参与学生的专业，保存为具体的专业。空列表、重复或不存在的专业返回 VALIDATION_FAILED；批次还没有参与学生时必须填写。
+
+在该批次没有教师名额记录的教师不属于该批次（决策 0019 第 5 条），以上接口都返回 ACCESS_DENIED。
 
 ## 3. 错误、时间与分页格式
 

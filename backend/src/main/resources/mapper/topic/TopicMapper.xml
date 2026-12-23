@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.topic.TopicMapper">
+
+    <resultMap id="topic" type="com.topicmatching.topic.Topic" autoMapping="true">
+        <id property="id" column="id"/>
+        <collection property="eligibleMajors" ofType="com.topicmatching.person.Major" columnPrefix="major_"
+                    autoMapping="true">
+            <id property="id" column="id"/>
+        </collection>
+    </resultMap>
+
+    <sql id="topicWithMajors">
+        SELECT t.id, t.batch_id, t.teacher_id, t.title, t.requirements, t.topic_type, t.topic_source, t.content,
+               t.capacity, t.occupied, t.review_status, t.status_changed_by, t.review_comment,
+               m.id AS major_id, m.name AS major_name
+        FROM topic t
+        LEFT JOIN topic_eligible_major e ON e.topic_id = t.id
+        LEFT JOIN major m ON m.id = e.major_id
+    </sql>
+
+    <select id="selectById" resultMap="topic">
+        <include refid="topicWithMajors"/>
+        WHERE t.id = #{id}
+        ORDER BY m.id
+    </select>
+
+    <select id="selectIdForUpdate" resultType="long">
+        SELECT id FROM topic WHERE id = #{id} FOR UPDATE
+    </select>
+
+    <select id="selectByTeacher" resultMap="topic">
+        <include refid="topicWithMajors"/>
+        WHERE t.batch_id = #{batchId} AND t.teacher_id = #{teacherId} AND t.review_status != 'WITHDRAWN'
+        ORDER BY t.id, m.id
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO topic (batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity,
+                           review_status, status_changed_by)
+        VALUES (#{batchId}, #{teacherId}, #{title}, #{requirements}, #{topicType}, #{topicSource}, #{content},
+                #{capacity}, #{reviewStatus}, #{statusChangedBy})
+    </insert>
+
+    <update id="update">
+        UPDATE topic
+        SET title = #{title}, requirements = #{requirements}, topic_type = #{topicType},
+            topic_source = #{topicSource}, content = #{content}, capacity = #{capacity},
+            review_status = #{reviewStatus}, status_changed_by = #{statusChangedBy},
+            review_comment = #{reviewComment}
+        WHERE id = #{id}
+    </update>
+
+    <insert id="insertEligibleMajors">
+        INSERT INTO topic_eligible_major (topic_id, major_id)
+        VALUES
+        <foreach collection="majorIds" item="majorId" separator=",">(#{topicId}, #{majorId})</foreach>
+    </insert>
+
+    <delete id="deleteEligibleMajors">
+        DELETE FROM topic_eligible_major WHERE topic_id = #{topicId}
+    </delete>
+</mapper>

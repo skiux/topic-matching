@@ -1,6 +1,8 @@
 package com.topicmatching.person;
 
+import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -28,6 +30,18 @@ public class PersonService {
     @Transactional(readOnly = true)
     public long getTeacherId(long userId) {
         return present(personMapper.selectTeacherId(userId));
+    }
+
+    /** The majors of the participants of the batch. */
+    @Transactional(readOnly = true)
+    public List<Major> listMajors(long batchId) {
+        return personMapper.selectParticipantMajors(batchId);
+    }
+
+    /** @param majorIds at least one */
+    @Transactional(readOnly = true)
+    public boolean areMajors(Set<Long> majorIds) {
+        return personMapper.countMajors(majorIds) == majorIds.size();
     }
 
     @Transactional(readOnly = true)
