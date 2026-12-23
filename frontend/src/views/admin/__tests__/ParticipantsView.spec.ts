@@ -98,7 +98,9 @@ describe('参与名单', () => {
 
     expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
       ['批次设置', '/admin/batches/7'],
-      ['参与名单', PATH.replace('/api', '')],
+      ['参与名单', '/admin/batches/7/participants'],
+      ['名额与供需', '/admin/batches/7/quotas'],
+      ['题目', '/admin/batches/7/topics'],
     ])
     expect(page.get('nav [aria-current="page"]').text()).toBe('参与名单')
   })
