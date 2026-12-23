@@ -23,6 +23,11 @@ interface TopicMapper {
 
     long count(@Param("query") TopicQuery query);
 
+    /** The topics that are neither approved nor withdrawn. */
+    List<Topic> selectUnapproved(long batchId);
+
+    int countUnapproved(long batchId);
+
     /** Inserts the topic without its majors and sets its generated id. */
     int insert(Topic topic);
 

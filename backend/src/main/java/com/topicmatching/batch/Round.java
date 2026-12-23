@@ -17,6 +17,8 @@ public class Round {
     private RoundStatus status = RoundStatus.NOT_STARTED;
     /** Null before the round starts. */
     private Stage stage;
+    /** The administrator who brought the round into this stage; null for the system. */
+    private Long stageChangedBy;
     /** How many applications a student may have in this round. */
     private int preferenceLimit;
     /** How many applications a topic may have unless it has a limit of its own; null for the size of the pool. */

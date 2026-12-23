@@ -75,6 +75,14 @@
         GROUP BY major_id
     </select>
 
+    <insert id="insertParticipantCounts">
+        INSERT INTO batch_major_count (batch_id, major_id, participant_count, frozen_at)
+        SELECT batch_id, major_id, COUNT(*), #{frozenAt}
+        FROM batch_student
+        WHERE batch_id = #{batchId}
+        GROUP BY batch_id, major_id
+    </insert>
+
     <select id="selectMajorQuotasForUpdate" resultType="com.topicmatching.quota.MajorQuota">
         SELECT major_id, calculated_quota, override_quota, override_by, override_at, override_reason, occupied
         FROM topic_major_quota

@@ -33,7 +33,7 @@
 | `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
 | `batch_student` | batch_id, student_id, major_id, match_status, joined_at, added_by | 参与名单，added_by 为加入该生的管理员，用来判断重复补充是否由同一人发出（需求规格 §9.3）；主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
 | `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
-| `selection_round` | id, batch_id, round_no, round_type, status, stage, preference_limit, default_application_limit | preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取调剂池人数（决策 0009） |
+| `selection_round` | id, batch_id, round_no, round_type, status, stage, stage_changed_by, preference_limit, default_application_limit | stage_changed_by 为推进到当前阶段的管理员，用来判断重复推进是否由同一人发出（需求规格 §9.3），系统触发时为空；preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取调剂池人数（决策 0009） |
 | `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
 | `teacher_quota` | batch_id, teacher_id, capacity, occupied | |
 | `topic` | id, batch_id, teacher_id, title, requirements, topic_type, topic_source, content, capacity, occupied, review_status, status_changed_by, review_comment | 发布后内容锁定（决策 0013）；草稿只须有名称，其余文本在提交审核时校验；status_changed_by 为造成当前状态的操作者，系统触发时为空，用来判断重复请求是否由同一操作者发出（需求规格 §9.3） |

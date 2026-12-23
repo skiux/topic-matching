@@ -69,8 +69,8 @@
 | GET | `/admin/topics/{id}` | 题目的全部字段和教师 | FR-03 |
 | POST | `/admin/topics/{id}/review` | 审核：`decision` 为 APPROVE（通过）或 RETURN（退回），可填审核意见 `comment` | FR-03 |
 | POST | `/admin/topics/{id}/withdraw` | 管理员撤题；发布后撤题时取消题目上 SUBMITTED 的志愿 | FR-08、决策 0013 |
-| GET | `/admin/rounds/{id}/advance-preview` | 推进前的影响预览与供需检查 | FR-04 |
-| POST | `/admin/rounds/{id}/advance` | 推进阶段；警告须带确认和原因 | FR-04 |
+| GET | `/admin/rounds/{id}/advance-preview` | 推进前的影响预览与供需检查，见第 2.9 节 | FR-04 |
+| POST | `/admin/rounds/{id}/advance` | 推进阶段；警告须带确认和原因，见第 2.9 节 | FR-04 |
 | POST | `/admin/stages/{id}/extend` | 延长阶段（须填原因） | FR-04 |
 | GET | `/admin/rounds/{id}/statistics` | 匹配与余量统计 | FR-04 |
 | POST | `/admin/rounds/{id}/allocation/freeze` | 冻结并生成方案 | FR-05 |
@@ -177,6 +177,14 @@
 - 一个文件最多 5000 行、2 MB。文件过大返回 400 VALIDATION_FAILED，其余问题返回 400 IMPORT_INVALID，一次列出全部错误。`errors[]` 的每项为 `row`（行号，与 Excel 一致）、`field`（列名）和 `reason`；文件级错误没有 `row`，其他错误码的 `errors[]` 也没有 `row`。
 - 导入人员的响应为 `{"created": 1, "updated": 0, "unchanged": 0, "accounts": [{"username": "...", "name": "...", "password": "..."}]}`。`updated` 只计内容有变化的人员，`accounts` 是新建立的账号，密码只在这个响应中出现一次。
 - 导入参与名单的响应为 `{"added": 1, "unchanged": 0}`。已在名单中的学生保持不变，计入 `unchanged`；学号须已在系统中。
+
+### 2.9 推进阶段
+
+`{id}` 是推进后所在的轮次。目前只实现第一步：出题与审核期 → 第一轮填报，`{id}` 为第一轮；其余阶段在 M4 实现。
+
+- 请求体为 `{"currentStage": {"roundNo": null, "stage": "TOPIC_REVIEW"}, "confirmationReason": null}`。`currentStage` 是页面上显示的当前阶段，格式与查询批次的结果相同；与实际不符时返回 INVALID_STATE_TRANSITION，同一管理员的重复请求返回当前数据。响应与 `GET /admin/batches/{id}` 相同。
+- 依次检查：核对数据（RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID）；总量（SUPPLY_INSUFFICIENT）；各专业（CONFIRMATION_REQUIRED，`errors[]` 逐项列出“可录名额 / 未匹配人数”）。只有最后一项可以填写 `confirmationReason` 后继续，空白按没有填写处理。
+- 预览返回将撤下的题目数、总量和各专业的可录名额与未匹配人数，与推进时用同一份计算。
 
 ## 3. 错误、时间与分页格式
 

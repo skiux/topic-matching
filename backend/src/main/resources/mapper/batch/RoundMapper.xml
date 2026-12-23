@@ -3,7 +3,8 @@
 <mapper namespace="com.topicmatching.batch.RoundMapper">
 
     <sql id="round">
-        SELECT id, batch_id, round_no, round_type, status, stage, preference_limit, default_application_limit
+        SELECT id, batch_id, round_no, round_type, status, stage, stage_changed_by, preference_limit,
+               default_application_limit
         FROM selection_round
     </sql>
 
@@ -39,6 +40,12 @@
         UPDATE selection_round
         SET round_no = #{roundNo}, preference_limit = #{preferenceLimit},
             default_application_limit = #{defaultApplicationLimit}
+        WHERE id = #{id}
+    </update>
+
+    <update id="updateProgress">
+        UPDATE selection_round
+        SET status = #{status}, stage = #{stage}, stage_changed_by = #{stageChangedBy}
         WHERE id = #{id}
     </update>
 

@@ -37,6 +37,16 @@
         ORDER BY t.id, m.id
     </select>
 
+    <select id="selectUnapproved" resultMap="topic">
+        <include refid="topicWithMajors"/>
+        WHERE t.batch_id = #{batchId} AND t.review_status NOT IN ('APPROVED', 'WITHDRAWN')
+        ORDER BY t.id, m.id
+    </select>
+
+    <select id="countUnapproved" resultType="int">
+        SELECT COUNT(*) FROM topic WHERE batch_id = #{batchId} AND review_status NOT IN ('APPROVED', 'WITHDRAWN')
+    </select>
+
     <sql id="matchingTopics">
         FROM topic t
         JOIN teacher p ON p.id = t.teacher_id

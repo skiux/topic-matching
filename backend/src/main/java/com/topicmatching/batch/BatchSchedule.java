@@ -131,6 +131,33 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         }
     }
 
+    /**
+     * The time windows when the stage begins at the given moment (decision 0019, item 12). Before its planned
+     * start only this stage and the one before it change: one ends and the other begins at that moment. After
+     * the planned start this stage and all later ones move by the delay.
+     */
+    BatchSchedule advance(StageRef stage, Instant now) {
+        List<StageWindow> windows = new ArrayList<>(stages);
+        int index = indexOf(stages, stage);
+        StageWindow next = stages.get(index);
+        if (now.isBefore(next.startAt())) {
+            StageWindow present = stages.get(index - 1);
+            // A stage can be left before it has begun, or after its end in a gap between the two
+            windows.set(index - 1, new StageWindow(present.roundNo(), present.stage(),
+                    earlier(present.startAt(), now), earlier(present.endAt(), now)));
+            windows.set(index, new StageWindow(next.roundNo(), next.stage(), now, next.endAt()));
+        } else {
+            Duration delay = Duration.between(next.startAt(), now);
+            windows.subList(index, windows.size()).replaceAll(window -> new StageWindow(window.roundNo(),
+                    window.stage(), window.startAt().plus(delay), window.endAt().plus(delay)));
+        }
+        return new BatchSchedule(rounds, List.copyOf(windows));
+    }
+
+    private static Instant earlier(Instant a, Instant b) {
+        return a.isBefore(b) ? a : b;
+    }
+
     /** What the business log records. */
     Map<String, Object> state() {
         return Map.of("rounds", rounds.stream().map(Round::settings).toList(), "stages", stages);
