@@ -1,6 +1,7 @@
 package com.topicmatching.batch;
 
 import java.time.Clock;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -10,6 +11,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.topicmatching.application.ApplicationService;
+import com.topicmatching.batch.AdvancePreviewResponse.SupplyResponse;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ErrorItem;
@@ -30,8 +33,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Moves a batch from one stage to the next. So far there is the first step only: the review of the topics ends,
- * the approved topics are published and the first round begins (DS-1). The other steps belong to milestone M4.
+ * Moves a batch from one stage to the next, up to the end of the dual selection rounds (FR-04), and does what
+ * belongs to the change (BR-12).
  *
  * <p>Everything happens under the exclusive lock on the batch. Other writes either finish before and are taken
  * into account, or find the new stage.
@@ -41,8 +44,8 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class AdvanceService {
 
-    private static final StageRef TOPIC_REVIEW = new StageRef(null, Stage.TOPIC_REVIEW);
-    private static final StageRef FIRST_FILLING = new StageRef(1, Stage.FILLING);
+    /** In the business log if the administrator has confirmed that there are too few places. */
+    private static final String SHORT_MAJORS = "shortMajors";
 
     private final RoundMapper roundMapper;
     private final BatchGuard batchGuard;
@@ -51,21 +54,30 @@ public class AdvanceService {
     private final TopicService topicService;
     private final QuotaService quotaService;
     private final QuotaOverviewService quotaOverviewService;
+    private final ApplicationService applicationService;
     private final ReconciliationService reconciliationService;
     private final OperationLogService operationLogService;
     private final Clock clock;
 
+    /** @param roundId the round to which the next stage belongs */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public AdvancePreviewResponse getPreview(long roundId) {
         Round round = roundService.get(roundId);
-        requireFirstStep(round, batchService.get(round.getBatchId()), TOPIC_REVIEW);
-        return AdvancePreviewResponse.of(TOPIC_REVIEW, FIRST_FILLING,
-                topicService.countUnapproved(round.getBatchId()), quotaOverviewService.getSupply(round.getBatchId()));
+        long batchId = round.getBatchId();
+        BatchDetails batch = batchService.get(batchId);
+        StageRef present = batch.currentStage();
+        StageRef next = present == null ? null : batch.schedule().next(present);
+        requireRound(round, next);
+        return new AdvancePreviewResponse(present, next,
+                present.stage() == Stage.TOPIC_REVIEW ? topicService.countUnapproved(batchId) : 0,
+                applicationService.countUndecided(roundId, present.stage().processedRank()),
+                next.stage() == Stage.FILLING ? SupplyResponse.of(quotaOverviewService.getSupply(batchId)) : null);
     }
 
     /**
+     * @param roundId            the round to which the next stage belongs
      * @param from               the stage in which the administrator believes the batch to be
-     * @param confirmationReason why to go on in spite of warnings; null or blank if they have not been confirmed
+     * @param confirmationReason why to go on in spite of warnings; null if they have not been confirmed
      */
     @WriteTransaction
     public BatchDetails advance(long roundId, StageRef from, String confirmationReason, long actorId) {
@@ -73,42 +85,59 @@ public class AdvanceService {
         batchGuard.lockExclusive(batchId);
         Round round = roundService.get(roundId);
         BatchDetails batch = batchService.get(batchId);
-        if (from.equals(TOPIC_REVIEW) && round.getRoundNo() == 1 && FIRST_FILLING.equals(batch.currentStage())
-                && Objects.equals(round.getStageChangedBy(), actorId)) {
+        StageRef next = batch.schedule().next(from);
+        requireRound(round, next);
+        if (next.equals(batch.currentStage()) && Objects.equals(round.getStageChangedBy(), actorId)) {
             return batch;
         }
-        requireFirstStep(round, batch, from);
+        if (!from.equals(batch.currentStage())) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "批次的阶段已有变化，请刷新后重试");
+        }
         requireConsistentData(batchId);
 
-        topicService.withdrawUnapproved(batchId);
-        quotaService.saveParticipantCounts(batchId);
-        quotaService.recalculateMajorQuotas(batchId);
-        List<MajorSupply> warnings = checkSupply(quotaOverviewService.getSupply(batchId), confirmationReason);
-
-        BatchSchedule schedule = batch.schedule().advance(FIRST_FILLING, clock.instant());
+        Map<String, Object> after = new HashMap<>(changeData(round, from.stage(), next.stage(), confirmationReason));
+        BatchSchedule schedule = batch.schedule().advance(next, clock.instant());
         roundMapper.deleteStages(batchId);
         schedule.stages().forEach(window -> roundMapper.insertStage(batchId, window));
         round.setStatus(RoundStatus.IN_PROGRESS);
-        round.setStage(Stage.FILLING);
+        round.setStage(next.stage());
         round.setStageChangedBy(actorId);
         roundMapper.updateProgress(round);
 
-        Map<String, Object> after = new HashMap<>(Map.of("stage", FIRST_FILLING, "stages", schedule.stages()));
-        if (!warnings.isEmpty()) {
-            after.put("shortMajors", warnings.stream().map(major -> Map.of("majorId", major.majorId(),
-                    "freePlaces", major.freePlaces(), "unmatched", major.unmatched())).toList());
-        }
+        after.putAll(Map.of("stage", next, "stages", schedule.stages()));
         operationLogService.save(OperationLog.builder().batchId(batchId).roundId(roundId).actorId(actorId)
                 .action(OperationType.ADVANCE_STAGE).entityType(EntityType.ROUND).entityId(roundId)
                 .before(Map.of("stage", from, "stages", batch.schedule().stages())).after(after)
-                .reason(warnings.isEmpty() ? null : confirmationReason).build());
+                .reason(after.containsKey(SHORT_MAJORS) ? confirmationReason : null).build());
         return batchService.get(batchId);
     }
 
-    private static void requireFirstStep(Round round, BatchDetails batch, StageRef from) {
-        if (round.getRoundNo() != 1 || !from.equals(TOPIC_REVIEW) || !TOPIC_REVIEW.equals(batch.currentStage())) {
+    /** @param next the next stage of the batch; null if there is none. The allocation round belongs to milestone M5. */
+    private static void requireRound(Round round, StageRef next) {
+        if (next == null || !Objects.equals(next.roundNo(), round.getRoundNo())
+                || round.getRoundType() != RoundType.DUAL_SELECTION) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "批次的阶段已有变化，请刷新后重试");
         }
+    }
+
+    /** What the system does when a stage ends and the next one begins; returns what the business log records. */
+    private Map<String, Object> changeData(Round round, Stage from, Stage next, String confirmationReason) {
+        long batchId = round.getBatchId();
+        boolean firstRound = round.getRoundNo() == 1;
+        return switch (next) {
+            case FILLING -> {
+                if (firstRound) {
+                    topicService.withdrawUnapproved(batchId);
+                    quotaService.saveParticipantCounts(batchId);
+                    quotaService.recalculateMajorQuotas(batchId);
+                }
+                yield checkSupply(quotaOverviewService.getSupply(batchId), firstRound, confirmationReason);
+            }
+            case PROCESSING_1 -> Map.of("renumberedApplications", applicationService.updateRanks(round.getId()));
+            case PROCESSING_2, PROCESSING_3, CONFIRMING -> Map.of("returnedApplications",
+                    applicationService.returnUndecided(batchId, round.getId(), from.processedRank()));
+            default -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        };
     }
 
     private void requireConsistentData(long batchId) {
@@ -121,22 +150,34 @@ public class AdvanceService {
         }
     }
 
-    /** Returns the majors with too few places if the administrator has confirmed them (BR-08). */
-    private static List<MajorSupply> checkSupply(Supply supply, String confirmationReason) {
-        if (!supply.isSufficient()) {
+    /**
+     * Compares the free places with the participants who need one (BR-08). They have to be enough for the first
+     * round in total; everything else is a warning, which the administrator can confirm.
+     */
+    private static Map<String, Object> checkSupply(Supply supply, boolean firstRound, String confirmationReason) {
+        ErrorItem total = places("合计", supply.freePlaces(), supply.unmatched());
+        if (firstRound && !supply.isSufficient()) {
             throw new BusinessException(ErrorCode.SUPPLY_INSUFFICIENT, "全部题目的可录名额少于未匹配的学生，请先调整名额或题目",
-                    List.of(new ErrorItem(null, places("合计", supply.freePlaces(), supply.unmatched()))));
+                    List.of(total));
         }
         List<MajorSupply> shortMajors = supply.majors().stream().filter(major -> !major.isSufficient()).toList();
-        if (!shortMajors.isEmpty() && (confirmationReason == null || confirmationReason.isBlank())) {
-            throw new BusinessException(ErrorCode.CONFIRMATION_REQUIRED, "部分专业的可录名额少于未匹配的学生，确认并填写原因后可以继续",
-                    shortMajors.stream().map(major -> new ErrorItem(null,
-                            places(major.majorName(), major.freePlaces(), major.unmatched()))).toList());
+        if (supply.isSufficient() && shortMajors.isEmpty()) {
+            return Map.of();
         }
-        return shortMajors;
+        if (confirmationReason == null) {
+            List<ErrorItem> warnings = new ArrayList<>(shortMajors.stream()
+                    .map(major -> places(major.majorName(), major.freePlaces(), major.unmatched())).toList());
+            if (!supply.isSufficient()) {
+                warnings.add(0, total);
+            }
+            throw new BusinessException(ErrorCode.CONFIRMATION_REQUIRED, "可录名额少于未匹配的学生，确认并填写原因后可以继续", warnings);
+        }
+        return Map.of("freePlaces", supply.freePlaces(), "unmatched", supply.unmatched(), SHORT_MAJORS,
+                shortMajors.stream().map(major -> Map.of("majorId", major.majorId(),
+                        "freePlaces", major.freePlaces(), "unmatched", major.unmatched())).toList());
     }
 
-    private static String places(String name, long freePlaces, long unmatched) {
-        return name + "：可录名额 " + freePlaces + " / 未匹配人数 " + unmatched;
+    private static ErrorItem places(String name, long freePlaces, long unmatched) {
+        return new ErrorItem(null, name + "：可录名额 " + freePlaces + " / 未匹配人数 " + unmatched);
     }
 }

@@ -132,6 +132,21 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
     }
 
     /**
+     * The stage to which the administrator can go on from the given one; null if there is none. A dual selection
+     * round ends with CLOSED, which has no time window.
+     */
+    StageRef next(StageRef stage) {
+        if (stage.stage() == Stage.CONFIRMING) {
+            return new StageRef(stage.roundNo(), Stage.CLOSED);
+        }
+        List<StageRef> withWindow = stagesOf(rounds);
+        int index = withWindow.indexOf(stage.stage() == Stage.CLOSED
+                ? new StageRef(stage.roundNo(), Stage.CONFIRMING)
+                : stage);
+        return index < 0 || index + 1 == withWindow.size() ? null : withWindow.get(index + 1);
+    }
+
+    /**
      * The time windows when the stage begins at the given moment (decision 0019, item 12). Before its planned
      * start only this stage and the one before it change: one ends and the other begins at that moment. After
      * the planned start this stage and all later ones move by the delay.

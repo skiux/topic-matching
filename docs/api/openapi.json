@@ -2838,32 +2838,29 @@
       "AdvancePreviewResponse" : {
         "type" : "object",
         "properties" : {
+          "applicationsToReturn" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "currentStage" : {
             "$ref" : "#/components/schemas/StageRef"
-          },
-          "freePlaces" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "majors" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/MajorPlacesResponse"
-            }
           },
           "nextStage" : {
             "$ref" : "#/components/schemas/StageRef"
           },
+          "supply" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SupplyResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
           "topicsToWithdraw" : {
             "type" : "integer",
             "format" : "int32"
-          },
-          "unmatched" : {
-            "type" : "integer",
-            "format" : "int64"
           }
         },
-        "required" : [ "currentStage", "freePlaces", "majors", "nextStage", "topicsToWithdraw", "unmatched" ]
+        "required" : [ "applicationsToReturn", "currentStage", "nextStage", "supply", "topicsToWithdraw" ]
       },
       "AdvanceRequest" : {
         "type" : "object",
@@ -2871,7 +2868,8 @@
           "confirmationReason" : {
             "type" : [ "string", "null" ],
             "maxLength" : 500,
-            "minLength" : 0
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*"
           },
           "currentStage" : {
             "$ref" : "#/components/schemas/StageRef"
@@ -3996,6 +3994,26 @@
           }
         },
         "required" : [ "roundId", "topicId" ]
+      },
+      "SupplyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "freePlaces" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "majors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MajorPlacesResponse"
+            }
+          },
+          "unmatched" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "freePlaces", "majors", "unmatched" ]
       },
       "TeacherAdmissionResponse" : {
         "type" : "object",

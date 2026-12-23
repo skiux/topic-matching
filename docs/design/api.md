@@ -202,11 +202,12 @@
 
 ### 2.9 推进阶段
 
-`{id}` 是推进后所在的轮次。目前只实现第一步：出题与审核期 → 第一轮填报，`{id}` 为第一轮；其余阶段在 M4 实现。
+`{id}` 是推进后所在的轮次，也就是第一个还没有关闭的轮次。调剂轮的推进在 M5 实现。
 
 - 请求体为 `{"currentStage": {"roundNo": null, "stage": "TOPIC_REVIEW"}, "confirmationReason": null}`。`currentStage` 是页面上显示的当前阶段，格式与查询批次的结果相同；与实际不符时返回 INVALID_STATE_TRANSITION，同一管理员的重复请求返回当前数据。响应与 `GET /admin/batches/{id}` 相同。
-- 依次检查：核对数据（RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID）；总量（SUPPLY_INSUFFICIENT）；各专业（CONFIRMATION_REQUIRED，`errors[]` 逐项列出“可录名额 / 未匹配人数”）。只有最后一项可以填写 `confirmationReason` 后继续，空白按没有填写处理。
-- 预览返回将撤下的题目数、总量和各专业的可录名额与未匹配人数，与推进时用同一份计算。
+- 每次推进先核对数据，不一致时返回 RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID。
+- 一轮开始前做供需检查，`errors[]` 逐项列出“可录名额 / 未匹配人数”。第一轮总量不足返回 SUPPLY_INSUFFICIENT，不能继续；单个专业不足，以及之后各轮的总量不足，返回 CONFIRMATION_REQUIRED，填写 `confirmationReason` 后可以继续。空白的原因返回 VALIDATION_FAILED。
+- 预览返回将撤下的题目数、将退回的申请数，以及一轮开始前的供需；与推进时用同一份计算。
 
 ### 2.10 公示
 
