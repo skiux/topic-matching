@@ -7,6 +7,9 @@ import lombok.Setter;
 @Setter
 public class Round {
 
+    /** Applications per topic in the first round (BR-10). */
+    public static final int MAX_FIRST_APPLICATION_LIMIT = 6;
+
     private Long id;
     private long batchId;
     private int roundNo;

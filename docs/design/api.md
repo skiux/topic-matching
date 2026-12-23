@@ -56,10 +56,13 @@
 | GET | `/admin/batches/{id}` | 批次、各轮次、各阶段的时间窗和当前阶段 | FR-01 |
 | POST | `/admin/batches/{id}/start` | 启动批次（校验批次结构和时间窗） | FR-01 |
 | PUT | `/admin/batches/{id}/rounds` | 配置双选轮数、K、默认选报上限、调剂志愿个数上限和时间窗，见第 2.5 节 | FR-01 |
-| PUT | `/admin/batches/{id}/teacher-quotas` | 配置教师名额 | FR-02 |
-| PUT | `/admin/rounds/{id}/topic-limits` | 配置选报上限 | FR-02 |
+| GET | `/admin/batches/{id}/teacher-quotas` | 分页列出全部教师及其名额、占用和有效题目的容量之和，可按部分工号或姓名 `keyword` 筛选 | FR-02 |
+| PUT | `/admin/batches/{id}/teacher-quotas` | 批量配置教师名额，包括首次设置，见第 2.7 节 | FR-02 |
+| GET | `/admin/batches/{id}/quota-statistics` | 名额、容量和配额的占用，以及总量和按专业的供需 | FR-02 |
+| PUT | `/admin/rounds/{id}/topic-limits` | 批量配置选报上限 | FR-02 |
+| GET | `/admin/topics/{id}/quotas` | 题目的容量、占用、各专业配额和各轮选报上限 | FR-02 |
 | PUT | `/admin/topics/{id}/capacity` | 调整题目容量（发布后只限管理员） | FR-02 |
-| PUT | `/admin/topics/{id}/major-quotas` | 覆盖专业配额（须填原因） | FR-02 |
+| PUT | `/admin/topics/{id}/major-quotas` | 覆盖专业配额（须填原因），可以一次覆盖多个专业 | FR-02 |
 | GET | `/admin/topics` | 查询题目 | FR-03 |
 | POST | `/admin/topics/{id}/review` | 审核通过或退回，可填审核意见 | FR-03 |
 | POST | `/admin/topics/{id}/withdraw` | 管理员撤题 | FR-08、决策 0013 |
@@ -140,6 +143,21 @@
 - `capacity` 不填为 1；`eligibleMajorIds` 不填为当时全部参与学生的专业，保存为具体的专业。空列表、重复或不存在的专业返回 VALIDATION_FAILED；批次还没有参与学生时必须填写。
 
 在该批次没有教师名额记录的教师不属于该批次（决策 0019 第 5 条），以上接口都返回 ACCESS_DENIED。
+
+### 2.7 名额、配额与选报上限
+
+| 路径 | 请求体 |
+| --- | --- |
+| `/admin/batches/{id}/teacher-quotas` | `{"quotas": [{"teacherId", "capacity"}]}` |
+| `/admin/topics/{id}/capacity` | `{"capacity"}` |
+| `/admin/topics/{id}/major-quotas` | `{"overrides": [{"majorId", "overrideQuota"}], "reason"}`；`overrideQuota` 为空表示取消覆盖，回到计算配额；没有列出的专业不变 |
+| `/admin/rounds/{id}/topic-limits` | `{"limits": [{"topicId", "applicationLimit"}]}` |
+
+- 列表整份成功或整份失败。某一项不满足时，`errors[]` 用 `quotas[2].capacity` 这样的位置指出全部不满足的项；同一对象在列表中重复出现返回 VALIDATION_FAILED。这适用于各错误码，不限于 VALIDATION_FAILED。
+- 批次有进行中的轮次时，调减返回 STAGE_CLOSED。专业配额按有效配额的变化判断：取消覆盖后有效配额变小，也是调减。选报上限在该轮开始后不能修改。提交的值与现值相同时不作检查，也不写入。
+- 选报上限只用于已通过的题目，其他状态返回 INVALID_STATE_TRANSITION；专业配额同样如此。
+- 响应为修改后的现状：两个批量接口返回所列教师或题目的数据，题目的两个接口返回与 `GET /admin/topics/{id}/quotas` 相同的内容。
+- 供需统计与推进时的供需检查用同一份计算（`QuotaOverviewService.getSupply`）：未匹配人数只计匹配状态为 UNMATCHED 的学生，题目只计已通过的。
 
 ## 3. 错误、时间与分页格式
 

@@ -26,6 +26,9 @@ class QuotaAdjustmentTests {
     private QuotaService quotaService;
 
     @Autowired
+    private TeacherQuotaService teacherQuotaService;
+
+    @Autowired
     private TestData testData;
 
     @Autowired
@@ -63,12 +66,10 @@ class QuotaAdjustmentTests {
         occupy(topicId, computing, 1);
         occupy(topicId, software, 1);
 
-        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
-                () -> quotaService.updateTeacherQuota(batchId, teacherId, 1, admin));
+        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> updateTeacherQuota(teacherId, 1));
         // With a capacity of 1 each major would still have a quota of 1, so only the topic is too full
         assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> quotaService.updateTopicCapacity(topicId, 1, admin));
-        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
-                () -> quotaService.updateMajorQuotaOverride(topicId, computing, 0, "原因", admin));
+        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> override(topicId, computing, 0, "原因"));
 
         assertThat(teacherCapacity()).isEqualTo(5);
         assertThat(topicCapacity(topicId)).isEqualTo(3);
@@ -81,7 +82,7 @@ class QuotaAdjustmentTests {
     void aLargerCapacityRaisesTheCalculatedQuotas() {
         long topicId = topic(2);
         assertThat(quotasOf(topicId)).containsExactly("2", "1", "1");
-        quotaService.updateMajorQuotaOverride(topicId, network, 0, "该方向不适合", admin);
+        override(topicId, network, 0, "该方向不适合");
 
         quotaService.updateTopicCapacity(topicId, 4, admin);
 
@@ -98,7 +99,7 @@ class QuotaAdjustmentTests {
     void aSmallerCapacityLowersTheOverrides() {
         long topicId = topic(3);
         occupy(topicId, software, 1);
-        quotaService.updateMajorQuotaOverride(topicId, software, 3, "原因", admin);
+        override(topicId, software, 3, "原因");
 
         quotaService.updateTopicCapacity(topicId, 2, admin);
 
@@ -131,11 +132,10 @@ class QuotaAdjustmentTests {
         setReviewStatus(topic(1), "DRAFT");
         setReviewStatus(topic(1), "WITHDRAWN");
 
-        assertRejected(ErrorCode.QUOTA_SUM_EXCEEDED,
-                () -> quotaService.updateTeacherQuota(batchId, teacherId, 2, admin));
+        assertRejected(ErrorCode.QUOTA_SUM_EXCEEDED, () -> updateTeacherQuota(teacherId, 2));
         assertThat(teacherCapacity()).isEqualTo(5);
 
-        quotaService.updateTeacherQuota(batchId, teacherId, 3, admin);
+        updateTeacherQuota(teacherId, 3);
         assertThat(teacherCapacity()).isEqualTo(3);
         assertThat(testData.operationLogs()).containsExactly("UPDATE_TEACHER_QUOTA TEACHER_QUOTA " + teacherId
                 + " by root-admin {\"capacity\": 5} -> {\"capacity\": 3}");
@@ -160,8 +160,7 @@ class QuotaAdjustmentTests {
     void occupiedPlacesAreReportedFirst() {
         occupy(topic(3), computing, 2);
 
-        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
-                () -> quotaService.updateTeacherQuota(batchId, teacherId, 1, admin));
+        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> updateTeacherQuota(teacherId, 1));
     }
 
     @Test
@@ -183,16 +182,14 @@ class QuotaAdjustmentTests {
     void overridesStayWithinTheCapacity() {
         long topicId = topic(3);
 
-        assertRejected(ErrorCode.VALIDATION_FAILED,
-                () -> quotaService.updateMajorQuotaOverride(topicId, computing, 4, "原因", admin));
-        quotaService.updateMajorQuotaOverride(topicId, computing, 3, "原因", admin);
+        assertRejected(ErrorCode.VALIDATION_FAILED, () -> override(topicId, computing, 4, "原因"));
+        override(topicId, computing, 3, "原因");
         assertThat(quotasOf(topicId)).containsExactly("2 -> 3", "1", "1");
 
         occupy(topicId, computing, 3);
-        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED,
-                () -> quotaService.updateMajorQuotaOverride(topicId, computing, null, "原因", admin));
+        assertRejected(ErrorCode.CAPACITY_BELOW_OCCUPIED, () -> override(topicId, computing, null, "原因"));
         occupy(topicId, computing, -1);
-        quotaService.updateMajorQuotaOverride(topicId, computing, null, "原因", admin);
+        override(topicId, computing, null, "原因");
         assertThat(quotasOf(topicId)).containsExactly("2", "1", "1");
         assertThat(jdbcTemplate.queryForList("""
                 SELECT override_by FROM topic_major_quota
@@ -205,17 +202,24 @@ class QuotaAdjustmentTests {
     void unchangedValuesAndUnsuitableObjects() {
         long topicId = topic(2);
 
-        quotaService.updateTeacherQuota(batchId, teacherId, 5, admin);
+        updateTeacherQuota(teacherId, 5);
         quotaService.updateTopicCapacity(topicId, 2, admin);
-        quotaService.updateMajorQuotaOverride(topicId, computing, null, "原因", admin);
-        assertRejected(ErrorCode.NOT_FOUND, () -> quotaService.updateTeacherQuota(batchId, 0, 5, admin));
+        override(topicId, computing, null, "原因");
+        assertRejected(ErrorCode.NOT_FOUND, () -> updateTeacherQuota(0, 5));
         assertRejected(ErrorCode.NOT_FOUND, () -> quotaService.updateTopicCapacity(0, 5, admin));
-        assertRejected(ErrorCode.NOT_FOUND,
-                () -> quotaService.updateMajorQuotaOverride(topicId, 0, 1, "原因", admin));
+        assertRejected(ErrorCode.NOT_FOUND, () -> override(topicId, 0, 1, "原因"));
         setReviewStatus(topicId, "WITHDRAWN");
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION, () -> quotaService.updateTopicCapacity(topicId, 3, admin));
 
         assertThat(testData.operationLogs()).isEmpty();
+    }
+
+    private void updateTeacherQuota(long teacher, int capacity) {
+        teacherQuotaService.updateAll(batchId, List.of(new TeacherCapacity(teacher, capacity)), admin);
+    }
+
+    private void override(long topicId, long majorId, Integer quota, String reason) {
+        quotaService.updateOverrides(topicId, List.of(new MajorOverride(majorId, quota)), reason, admin);
     }
 
     private long topic(int capacity) {

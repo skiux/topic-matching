@@ -2,6 +2,11 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.quota.QuotaMapper">
 
+    <select id="selectTeacherIds" resultType="long">
+        SELECT id FROM teacher WHERE id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">#{id}</foreach>
+    </select>
+
     <sql id="teacherQuota">
         SELECT capacity, occupied
         FROM teacher_quota
@@ -16,6 +21,10 @@
         <include refid="teacherQuota"/>
         FOR UPDATE
     </select>
+
+    <insert id="insertTeacherQuotaIfMissing">
+        INSERT IGNORE INTO teacher_quota (batch_id, teacher_id, capacity) VALUES (#{batchId}, #{teacherId}, 0)
+    </insert>
 
     <sql id="topic">
         SELECT batch_id, teacher_id, capacity, occupied,

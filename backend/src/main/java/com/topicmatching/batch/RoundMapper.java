@@ -16,6 +16,8 @@ interface RoundMapper {
     /** The round that has started last. */
     Round selectCurrent(long batchId);
 
+    boolean selectRoundInProgress(long batchId);
+
     boolean selectAllocationClosed(long batchId);
 
     /** Inserts a round that has not started and sets its generated id. */

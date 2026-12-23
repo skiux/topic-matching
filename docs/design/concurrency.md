@@ -32,7 +32,9 @@
 | 教师录取 | ① 共享 → ② → ③④⑤ 条件更新 occupied + 1（`WHERE occupied + 1 <= capacity`，影响行数为 0 表示该层已满；三层都执行后，按题目、专业、教师的顺序报告，已加的计数随事务回滚）→ ⑥ 扣减该生其余志愿的计数 → ⑦ 本申请 SUBMITTED → ADMITTED，其余 SUBMITTED → CANCELLED（STUDENT_ADMITTED）→ ⑧ INSERT PENDING（保存 teacher、topic、major 快照）→ 更新 match_status → ⑨ |
 | 学生确认 | ① 共享 → ② → ⑦ ADMITTED → CONFIRMED → ⑧ PENDING → EFFECTIVE → ⑨（不触碰名额行） |
 | 拒绝、解除 | ① 共享 → ② → ③④⑤ 计数 − 1（按录取行上保存的 id）→ 拒绝或解除 PENDING 时 ⑥ active_count − 1、⑦ ADMITTED → CANCELLED；解除 EFFECTIVE 时志愿保持 CONFIRMED，不触碰 ⑥⑦ → ⑧ 条件更新 → 更新 match_status → ⑨ |
-| 调额、改容量、覆盖配额 | ① 共享 → ③ → ④ → ⑤ → 校验 BR-07（容量之和 ≤ 教师名额）和 BR-15（各层 ≥ 已占用）→ 更新 → ⑨ |
+| 改容量、覆盖配额 | ① 共享 → ③（只在改容量时）→ ④ → ⑤（只在题目已通过时）→ 调减时校验没有进行中的轮次（STAGE_CLOSED）→ 校验 BR-15（各层 ≥ 已占用）和 BR-07（容量之和 ≤ 教师名额）→ 更新 → ⑨ |
+| 批量设置教师名额 | ① 共享 → ③ 按 teacher_id 升序逐行加锁，还没有名额的用 `INSERT IGNORE` 插入一行再加锁：两人同时首次设置时，后到的等待先到的提交，再修改同一行 → 校验同上 → 更新 → ⑨ |
+| 批量设置选报上限 | ① 共享 → ④（轮次开始前作为这些题目限额的守护行）→ 校验轮次未开始（STAGE_CLOSED）、题目已通过 → ⑥ 按 topic_id 升序插入或更新 → ⑨。轮次在排他锁下开始，所以共享锁内的判断不会过期 |
 | 教师提交、修改、撤下题目，管理员审核通过 | ① 共享 → ③（该教师的名额行，作为 BR-07 合计的守护行）→ ④ → 修改和撤下时校验题目已占用为 0 → 校验 BR-07（同一教师名下有效题目的容量之和 ≤ 教师名额；草稿、已退回的题目修改时和撤下时不校验）→ 更新题目；审核通过时按 `docs/design/database.md` 第 4 节预生成该题的配额与限额行→ ⑨。同一教师的两个并发请求在 ③ 上串行，不会都通过合计校验 |
 | 人工指派、预分配 | ① 共享 → ② → ③④⑤ 条件更新 occupied + 1（同教师录取）→ ⑧ INSERT EFFECTIVE（保存 teacher、topic、major 快照）→ 更新 match_status → ⑨。这两类学生（MANUAL；第一轮填报开始前的 UNMATCHED）没有 SUBMITTED 的志愿，不触碰 ⑥⑦ |
 | 标记或取消 EXCLUDED | ① 共享 → ② → ⑥（该生 SUBMITTED 志愿涉及的题目）→ ⑦ SUBMITTED → CANCELLED（STUDENT_EXCLUDED）→ 更新 match_status → ⑨ |

@@ -22,7 +22,6 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
     static final int DEFAULT_DUAL_SELECTION_ROUNDS = 2;
 
     private static final int MAX_DUAL_SELECTION_ROUNDS = 3;
-    private static final int MAX_FIRST_APPLICATION_LIMIT = 6;
     /** A time outside of these years can only be a mistake; the database cannot store every one of them. */
     private static final Instant EARLIEST = Instant.parse("2000-01-01T00:00:00Z");
     private static final Instant LATEST = Instant.parse("2100-01-01T00:00:00Z");
@@ -101,8 +100,8 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         if (rounds.subList(0, allocation).stream().anyMatch(round -> round.getDefaultApplicationLimit() == null)) {
             throw invalid("双选轮须填写每题选报上限");
         }
-        if (rounds.get(0).getDefaultApplicationLimit() > MAX_FIRST_APPLICATION_LIMIT) {
-            throw invalid("第一轮的每题选报上限不能超过 " + MAX_FIRST_APPLICATION_LIMIT);
+        if (rounds.get(0).getDefaultApplicationLimit() > Round.MAX_FIRST_APPLICATION_LIMIT) {
+            throw invalid("第一轮的每题选报上限不能超过 " + Round.MAX_FIRST_APPLICATION_LIMIT);
         }
     }
 

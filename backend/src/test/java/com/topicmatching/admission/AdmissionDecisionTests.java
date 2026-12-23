@@ -14,12 +14,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.quota.MajorOverride;
 import com.topicmatching.quota.QuotaService;
+import com.topicmatching.quota.TeacherCapacity;
+import com.topicmatching.quota.TeacherQuotaService;
 
 class AdmissionDecisionTests extends SelectionScenario {
 
     @Autowired
     private QuotaService quotaService;
+
+    @Autowired
+    private TeacherQuotaService teacherQuotaService;
 
     @Test
     @DisplayName("AC-13 确认录取：录取 EFFECTIVE、申请 CONFIRMED，已占用不变，学生仍为 MATCHED；下一轮不能再报")
@@ -201,17 +207,16 @@ class AdmissionDecisionTests extends SelectionScenario {
                 () -> admissionService.decline(student, admissionId),
                 () -> admissionService.revoke(admin, admissionId, "原因"),
                 () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"),
-                () -> quotaService.updateTeacherQuota(batchId, teacherId, 6, admin),
+                () -> updateTeacherQuota(teacherId, 6),
                 () -> quotaService.updateTopicCapacity(topicId, 2, admin),
-                () -> quotaService.updateMajorQuotaOverride(topicId, majorId, 0, "原因", admin))) {
+                () -> updateMajorQuota(topicId, 0))) {
             assertRejected(ErrorCode.STAGE_CLOSED, write);
         }
 
         assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, studentId, 0, "原因"));
         assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, 0, topicId, "原因"));
-        assertRejected(ErrorCode.NOT_FOUND, () -> quotaService.updateTeacherQuota(batchId, 0, 6, admin));
-        assertRejected(ErrorCode.VALIDATION_FAILED,
-                () -> quotaService.updateMajorQuotaOverride(topicId, majorId, 9, "原因", admin));
+        assertRejected(ErrorCode.NOT_FOUND, () -> updateTeacherQuota(0, 6));
+        assertRejected(ErrorCode.VALIDATION_FAILED, () -> updateMajorQuota(topicId, 9));
     }
 
     @Test
@@ -229,13 +234,21 @@ class AdmissionDecisionTests extends SelectionScenario {
 
         assertRejected(ErrorCode.NOT_FOUND, () -> applicationService.save(student, roundId, otherTopic, null));
         Admission admission = admit(apply(topicId));
-        quotaService.updateTeacherQuota(batchId, teacherId, 1, admin);
+        updateTeacherQuota(teacherId, 6);
         admissionService.decline(student, admission.getId());
 
         assertThat(rowsOf(otherBatch)).isEqualTo(before);
         assertThat(jdbcTemplate.queryForObject("SELECT match_status FROM batch_student WHERE batch_id = ?",
                 String.class, batchId)).isEqualTo("UNMATCHED");
         reconciliation.verify();
+    }
+
+    private void updateTeacherQuota(long teacher, int capacity) {
+        teacherQuotaService.updateAll(batchId, List.of(new TeacherCapacity(teacher, capacity)), admin);
+    }
+
+    private void updateMajorQuota(long topicId, int override) {
+        quotaService.updateOverrides(topicId, List.of(new MajorOverride(majorId, override)), "原因", admin);
     }
 
     private List<Map<String, Object>> rowsOf(long batch) {

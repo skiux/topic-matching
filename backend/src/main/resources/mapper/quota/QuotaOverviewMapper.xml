@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- The columns are in the order of the components of the records, which is how MyBatis maps them. It then reads
+     them by name, so no two columns of a query may have the same name -->
+<mapper namespace="com.topicmatching.quota.QuotaOverviewMapper">
+
+    <sql id="teachers">
+        SELECT t.id, t.teacher_no, t.name, q.capacity, COALESCE(q.occupied, 0),
+               (SELECT COALESCE(SUM(topic.capacity), 0) FROM topic
+                WHERE topic.batch_id = #{batchId} AND topic.teacher_id = t.id
+                  AND topic.review_status IN ('PENDING_REVIEW', 'APPROVED'))
+        FROM teacher t
+        LEFT JOIN teacher_quota q ON q.batch_id = #{batchId} AND q.teacher_id = t.id
+    </sql>
+
+    <sql id="matchesKeyword">
+        <if test="keyword != null">
+            WHERE INSTR(t.teacher_no, #{keyword}) > 0 OR INSTR(t.name, #{keyword}) > 0
+        </if>
+    </sql>
+
+    <select id="selectTeacherPage" resultType="com.topicmatching.quota.TeacherQuotaResponse">
+        <include refid="teachers"/>
+        <include refid="matchesKeyword"/>
+        ORDER BY t.teacher_no
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="countTeachers" resultType="long">
+        SELECT COUNT(*) FROM teacher t
+        <include refid="matchesKeyword"/>
+    </select>
+
+    <select id="selectTeachers" resultType="com.topicmatching.quota.TeacherQuotaResponse">
+        <include refid="teachers"/>
+        WHERE t.id IN
+        <foreach collection="teacherIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        ORDER BY t.teacher_no
+    </select>
+
+    <select id="selectTopic" resultType="com.topicmatching.quota.TopicCapacity">
+        SELECT capacity, occupied FROM topic WHERE id = #{topicId}
+    </select>
+
+    <select id="selectMajorQuotas" resultType="com.topicmatching.quota.TopicQuotasResponse$MajorQuotaResponse">
+        SELECT q.major_id, m.name, q.calculated_quota, q.override_quota, q.override_reason, q.effective_quota,
+               q.occupied
+        FROM topic_major_quota q
+        JOIN topic t ON t.id = q.topic_id AND t.review_status = 'APPROVED'
+        JOIN major m ON m.id = q.major_id
+        WHERE q.topic_id = #{topicId}
+        ORDER BY q.major_id
+    </select>
+
+    <select id="selectRoundLimits" resultType="com.topicmatching.quota.TopicQuotasResponse$RoundLimitResponse">
+        SELECT r.id, r.round_no, r.round_type, l.application_limit, COALESCE(l.active_count, 0)
+        FROM topic t
+        JOIN selection_round r ON r.batch_id = t.batch_id
+        LEFT JOIN round_topic_limit l ON l.round_id = r.id AND l.topic_id = t.id AND t.review_status = 'APPROVED'
+        WHERE t.id = #{topicId}
+        ORDER BY r.round_no
+    </select>
+
+    <select id="selectTotals" resultType="com.topicmatching.quota.QuotaTotals">
+        SELECT q.capacity AS teacher_capacity, q.occupied AS teacher_occupied, t.capacity, t.occupied
+        FROM (SELECT COALESCE(SUM(capacity), 0) AS capacity, COALESCE(SUM(occupied), 0) AS occupied
+              FROM teacher_quota WHERE batch_id = #{batchId}) q
+        CROSS JOIN (SELECT COALESCE(SUM(capacity), 0) AS capacity, COALESCE(SUM(occupied), 0) AS occupied
+                    FROM topic WHERE batch_id = #{batchId} AND review_status = 'APPROVED') t
+    </select>
+
+    <select id="selectMajorSupplies" resultType="com.topicmatching.quota.MajorSupply">
+        SELECT m.id, m.name, COALESCE(q.quota, 0), COALESCE(q.occupied, 0), COALESCE(q.free_places, 0),
+               COALESCE(p.unmatched, 0)
+        FROM major m
+        LEFT JOIN (SELECT mq.major_id, SUM(mq.effective_quota) AS quota, SUM(mq.occupied) AS occupied,
+                          SUM(LEAST(t.capacity - t.occupied, mq.effective_quota - mq.occupied)) AS free_places
+                   FROM topic t
+                   JOIN topic_major_quota mq ON mq.topic_id = t.id
+                   WHERE t.batch_id = #{batchId} AND t.review_status = 'APPROVED'
+                   GROUP BY mq.major_id) q ON q.major_id = m.id
+        LEFT JOIN (SELECT major_id, SUM(match_status = 'UNMATCHED') AS unmatched
+                   FROM batch_student
+                   WHERE batch_id = #{batchId}
+                   GROUP BY major_id) p ON p.major_id = m.id
+        WHERE q.major_id IS NOT NULL OR p.major_id IS NOT NULL
+        ORDER BY m.id
+    </select>
+</mapper>

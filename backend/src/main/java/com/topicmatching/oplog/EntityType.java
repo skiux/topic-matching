@@ -7,6 +7,7 @@ public enum EntityType {
     TEACHER_QUOTA,
     TOPIC,
     MAJOR_QUOTA,
+    APPLICATION_LIMIT,
     ROUND,
     APPLICATION,
     ADMISSION,

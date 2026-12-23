@@ -20,7 +20,12 @@ class MajorQuota {
     private int occupied;
 
     int effectiveQuota() {
-        return overrideQuota == null ? calculatedQuota : overrideQuota;
+        return effectiveQuota(overrideQuota);
+    }
+
+    /** With another override; null for none. */
+    int effectiveQuota(Integer override) {
+        return override == null ? calculatedQuota : override;
     }
 
     /** For the operation log. */
