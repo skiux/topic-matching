@@ -97,7 +97,7 @@
 
 | 方法 | 路径 | 用途 | 对应 |
 | --- | --- | --- | --- |
-| GET | `/student/topics`、`/student/topics/{id}` | 题目列表与详情 | FR-11 |
+| GET | `/student/topics`、`/student/topics/{id}` | 已发布且面向本人专业的题目：列表须给出 `batchId`，可按关键字 `keyword`（题目名称或教师姓名）和“仅显示可报” `availableOnly` 筛选；不能报的题目带原因 | FR-11 |
 | GET / POST | `/student/applications` | 查询或提交志愿 | FR-12 |
 | PUT | `/student/rounds/{id}/application-order` | 保存志愿顺序 | FR-12 |
 | POST | `/student/applications/{id}/withdraw` | 撤回志愿 | FR-12 |
@@ -107,6 +107,8 @@
 | PUT | `/student/profile` | 维护个人简介和技能 | §4.4 |
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
+
+`/student/topics` 的响应为 `{"round": {...}, "topics": {"items": [...], "total": 123}}`。`round` 是最近开始的一轮，含 K、本人的有效志愿数，以及本人目前不能提交的原因；第一轮开始前为 null，题目列表为空。两处的 `unavailableReason` 都是提交志愿时会返回的错误码；一道题目有多个原因时，取提交时先校验的一项。
 
 创建账号和重置密码的响应为 `{"user": {...}, "password": "..."}`。密码由系统随机生成，只在这个响应中出现一次；每次重置都生成新密码，不作为重复请求处理。
 
@@ -148,4 +150,5 @@
 
 - 登录和退出不按此表，单独列出：登录为 400、401、403、500，退出为 403、500。
 - 以 `Response` 结尾的 record 是响应对象，文档把它的全部字段标为必有；可能为 null 的字段加 `@Nullable`。请求对象的必填字段由 `@NotNull` 等校验注解决定。
+- 查询条件用 record 接收时，在类型上标注 `@ParameterObject`，文档才会把各字段列为单独的查询参数。
 - `docs/api/openapi.json` 由 `OpenApiDocumentTests` 写出和比对，前端类型由 `npm run generate:api` 生成，命令见 `README.md`。

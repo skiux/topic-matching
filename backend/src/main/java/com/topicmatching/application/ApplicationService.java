@@ -57,7 +57,7 @@ public class ApplicationService {
     public Application save(long userId, long roundId, long topicId, String applyReason) {
         long studentId = personService.getStudentId(userId);
         long batchId = roundService.get(roundId).getBatchId();
-        getVisibleTopic(batchId, topicId, getParticipation(batchId, studentId));
+        getVisibleTopic(batchId, topicId, personService.getParticipation(batchId, studentId));
 
         batchGuard.lockShared(batchId);
         Round round = getFillingRound(roundId);
@@ -127,7 +127,7 @@ public class ApplicationService {
     public List<Application> updateOrder(long userId, long roundId, List<Long> applicationIds) {
         long studentId = personService.getStudentId(userId);
         long batchId = roundService.get(roundId).getBatchId();
-        getParticipation(batchId, studentId);
+        personService.getParticipation(batchId, studentId);
         applicationIds.forEach(applicationId -> getOwn(studentId, applicationId));
         Set<Long> ids = new HashSet<>(applicationIds);
         if (ids.size() != applicationIds.size()) {
@@ -249,11 +249,6 @@ public class ApplicationService {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         return application;
-    }
-
-    private Participant getParticipation(long batchId, long studentId) {
-        return personService.getParticipant(batchId, studentId)
-                .orElseThrow(() -> new BusinessException(ErrorCode.ACCESS_DENIED, "不在本批次的参与名单中"));
     }
 
     private Application getAdmitted(long applicationId) {

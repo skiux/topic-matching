@@ -35,6 +35,16 @@ public class PersonService {
         return Optional.ofNullable(personMapper.selectParticipant(batchId, studentId));
     }
 
+    /** The participant behind a request of the student, who may only see the own batches. */
+    @Transactional(readOnly = true)
+    public Participant getParticipation(long batchId, long studentId) {
+        Participant participant = personMapper.selectParticipant(batchId, studentId);
+        if (participant == null) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "不在本批次的参与名单中");
+        }
+        return participant;
+    }
+
     /**
      * Locks the row that guards the student's applications, admission and match status. Everything that
      * changes them holds this lock or the exclusive lock on the batch.
