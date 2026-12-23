@@ -3,7 +3,7 @@ import type { DOMWrapper } from '@vue/test-utils'
 import type { components } from '@/api/schema'
 import type { StudentApplication, StudentApplications } from '@/api/studentApplications'
 import { button, click, fakeServer, openApp, problem } from '@/__tests__/testApp'
-import { focus, round } from './studentData'
+import { allocationRound, focus, round } from './studentData'
 
 type Page = DOMWrapper<Element>
 type Saved = components['schemas']['ApplicationResponse']
@@ -29,6 +29,12 @@ const application = (id: number, fields: Partial<StudentApplication> = {}): Stud
 const submitted = (...ids: number[]): StudentApplications => ({
   round: round({ activeApplications: ids.length }),
   applications: ids.map((id, i) => application(id, { preferenceRank: i + 1 })),
+})
+
+/** The same as preferences for the allocation */
+const preferences = (...ids: number[]): StudentApplications => ({
+  round: allocationRound({ activeApplications: ids.length }),
+  applications: ids.map((id, i) => application(id, { roundNo: 3, preferenceRank: i + 1 })),
 })
 
 /** What the server returns for one of them after a change */
@@ -74,6 +80,7 @@ const choices = (page: Page) =>
       .map((cell) => cell.text())
       .join(' '),
   )
+const headings = (page: Page) => page.findAll('h2').map((found) => found.text())
 const buttons = (page: Page) => page.findAll('main button').map((found) => found.text())
 const isDisabled = (page: Page, text: string) => button(page, text).element.disabled
 
@@ -89,6 +96,18 @@ describe('我的志愿', () => {
 
     expect(choices(page)).toEqual(['1 题目 2', '— 题目 1'])
     expect(row(page, '题目 1').find('a').exists()).toBe(false)
+  })
+
+  it('学生退出本批次时撤销的志愿没有志愿序号：恢复后重新填报的从 1 开始编号', async () => {
+    const { page } = await openApplications(() => ({
+      round: round(),
+      applications: [
+        application(1, { status: 'CANCELLED', reasonCode: 'STUDENT_EXCLUDED' }),
+        application(2, { preferenceRank: 1 }),
+      ],
+    }))
+
+    expect(choices(page)).toEqual(['1 题目 2', '— 题目 1'])
   })
 
   it('按轮次列出志愿的状态、教师的退回理由和申请理由，文本原样显示；已撤回的没有志愿序号', async () => {
@@ -320,5 +339,102 @@ describe('志愿顺序', () => {
 
     expect(choices(page)).toEqual(['1 题目 1', '2 题目 2'])
     expect(buttons(page)).toEqual([])
+  })
+})
+
+describe('调剂志愿', () => {
+  it('可以调整顺序和撤回；填报结束后被拒绝（409），刷新后不能再修改（AC-64 ⑥）', async () => {
+    let present = preferences(1, 2, 3)
+    const order = '/api/student/rounds/3/application-order'
+    const { page, writes } = await openApplications(() => present, {
+      [`PUT ${order}`]: ({ body }) => {
+        if (present.round!.stage === 'PREF_CLOSED') return problem(409, 'STAGE_CLOSED')
+        const { applicationIds } = JSON.parse(body!)
+        present = preferences(...applicationIds)
+        return { status: 200, body: applicationIds.map((id: number) => saved(id, { roundId: 3 })) }
+      },
+      'POST /api/student/applications/1/withdraw': () => {
+        present = preferences(3, 2)
+        present.applications.push(application(1, { roundNo: 3, status: 'WITHDRAWN' }))
+        return { status: 200, body: saved(1, { roundId: 3, status: 'WITHDRAWN' }) }
+      },
+    })
+
+    await click(button(row(page, '题目 3'), '上移'))
+    await click(button(row(page, '题目 3'), '上移'))
+    await click(button(page, '保存顺序'))
+    expect(choices(page)).toEqual(['1 题目 3', '2 题目 1', '3 题目 2'])
+    await click(button(row(page, '题目 1'), '撤回'))
+    await click(button(page, '确定'))
+
+    expect(writes()).toEqual([
+      { url: order, body: { applicationIds: [3, 1, 2] } },
+      { url: '/api/student/applications/1/withdraw', body: null },
+    ])
+    expect(main(page)).toContain('已报 2 / 3 个调剂志愿')
+    expect(choices(page)).toEqual(['1 题目 3', '2 题目 2', '— 题目 1'])
+
+    present.round = allocationRound({
+      stage: 'PREF_CLOSED',
+      stageEndAt: null,
+      activeApplications: 2,
+      unavailableReason: 'STAGE_CLOSED',
+    })
+    await click(button(row(page, '题目 2'), '上移'))
+    await click(button(page, '保存顺序'))
+
+    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+    expect(main(page)).toContain('调剂志愿填报已结束，等待调剂结果')
+    expect(choices(page)).toEqual(['1 题目 3', '2 题目 2', '— 题目 1'])
+    expect(buttons(page)).toEqual([])
+  })
+
+  it('说明调剂的规则，不说明分段处理；与双选轮的志愿分开列出', async () => {
+    const present = preferences(5)
+    present.applications.push(
+      application(1, { roundNo: 2, status: 'RETURNED', reasonCode: 'TEACHER' }),
+    )
+    const { page } = await openApplications(() => present)
+
+    expect(main(page)).toContain(
+      '调剂按随机的顺序逐人处理。轮到您时，按您的志愿顺序取第一道还能分配的题目；' +
+        '都不能分配时，从其他可分配的题目中随机抽取一道。',
+    )
+    expect(main(page)).not.toContain('教师分段处理志愿')
+    expect(headings(page)).toEqual(['调剂志愿', '第 2 轮'])
+  })
+
+  it('调剂提交后显示命中和未命中的志愿（AC-17）', async () => {
+    const { page } = await openApplications(() => ({
+      round: allocationRound({
+        stage: 'COMMITTED',
+        stageEndAt: null,
+        unavailableReason: 'STAGE_CLOSED',
+      }),
+      applications: [
+        application(1, { roundNo: 3, status: 'CANCELLED', reasonCode: 'ALLOCATION_CLOSED' }),
+        application(2, { roundNo: 3, status: 'CONFIRMED' }),
+      ],
+    }))
+
+    expect(main(page)).toContain('调剂已结束')
+    expect(headings(page)).toEqual(['调剂志愿'])
+    expect(row(page, '题目 1').text()).toContain('已撤销（调剂中未命中）')
+    expect(row(page, '题目 2').text()).toContain('已确认')
+  })
+
+  it.each([
+    ['STUDENT_ALREADY_ADMITTED', 'PREF_FILLING', '您已匹配，只能浏览'],
+    ['STAGE_CLOSED', 'PREF_CLOSED', '调剂志愿填报已结束，等待调剂结果'],
+  ] as const)('因 %s 不能填报时（%s），没有志愿的学生只看到原因', async (reason, stage, text) => {
+    const { page } = await openApplications(() => ({
+      round: allocationRound({ stage, activeApplications: 0, unavailableReason: reason }),
+      applications: [],
+    }))
+
+    expect(main(page)).toContain(text)
+    expect(main(page)).toContain('没有填报志愿')
+    expect(main(page)).not.toContain('还没有填报志愿')
+    expect(main(page)).not.toContain('调剂按随机的顺序')
   })
 })

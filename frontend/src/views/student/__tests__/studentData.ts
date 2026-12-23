@@ -13,6 +13,10 @@ export const round = (fields: Partial<CurrentRound> = {}): CurrentRound => ({
   ...fields,
 })
 
+/** The allocation round, here the third one, while students can submit preferences */
+export const allocationRound = (fields: Partial<CurrentRound> = {}): CurrentRound =>
+  round({ id: 3, roundNo: 3, stage: 'PREF_FILLING', ...fields })
+
 /** The user returns to the window */
 export async function focus() {
   window.dispatchEvent(new Event('focus'))

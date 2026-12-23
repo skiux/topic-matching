@@ -6,6 +6,7 @@ import {
   listStudentAdmissions,
   type StudentAdmission,
 } from '@/api/studentAdmissions'
+import AllocationResult from '@/components/AllocationResult.vue'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { useRefresh } from '@/utils/refresh'
 import { ADMISSION_STATUS_NAMES, answerPeriod, sourceName } from '@/utils/selection'
@@ -47,6 +48,7 @@ async function decline({ id: admissionId, topicTitle }: StudentAdmission) {
 <template>
   <UserBatchHeader :id="id" />
   <h1>录取结果</h1>
+  <AllocationResult :batch-id="id" />
   <template v-if="admissions">
     <section v-if="pending" class="pending">
       <h2>待确认的录取：{{ pending.topicTitle }}（{{ pending.teacherName }}）</h2>

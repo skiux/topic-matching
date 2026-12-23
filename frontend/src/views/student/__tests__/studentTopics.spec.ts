@@ -16,7 +16,7 @@ import {
   problem,
   type FakeResponse,
 } from '@/__tests__/testApp'
-import { focus, round } from './studentData'
+import { allocationRound, focus, round } from './studentData'
 
 type Page = DOMWrapper<Element>
 
@@ -32,6 +32,20 @@ const topic = (id: number, fields: Partial<StudentTopic> = {}): StudentTopic => 
   applicationLimit: 6,
   applied: false,
   unavailableReason: null,
+  ...fields,
+})
+
+/** What the server returns for a new application */
+const application = (
+  fields: Partial<components['schemas']['ApplicationResponse']> = {},
+): components['schemas']['ApplicationResponse'] => ({
+  id: 9,
+  roundId: 1,
+  topicId: 5,
+  preferenceRank: 2,
+  status: 'SUBMITTED',
+  applyReason: null,
+  submittedAt: '2027-03-08T01:00:00Z',
   ...fields,
 })
 
@@ -120,6 +134,7 @@ describe('可选题目列表', () => {
     ['TOPIC_QUOTA_EXHAUSTED', '题目已录满'],
     ['MAJOR_QUOTA_EXHAUSTED', '本专业配额已满'],
     ['REAPPLY_NOT_ALLOWED', '已被退回或已拒绝，不能再报'],
+    ['INVALID_STATE_TRANSITION', '本轮报过这道题，不能再报'],
   ] as const)('题目因 %s 不可选时置灰，说明为“%s”（AC-57）', async (unavailableReason, text) => {
     const { page } = await openPage(LIST, () => list(round(), [topic(5, { unavailableReason })]))
 
@@ -134,6 +149,9 @@ describe('可选题目列表', () => {
     ['STUDENT_EXCLUDED_FROM_BATCH', 'FILLING', '您已退出本批次，只能浏览'],
     ['STAGE_CLOSED', 'FILLING', '本轮填报已截止，只能浏览'],
     ['STAGE_CLOSED', 'PROCESSING_1', '现在不是填报阶段，只能浏览'],
+    ['STAGE_CLOSED', 'PREF_CLOSED', '调剂志愿填报已结束，等待调剂结果'],
+    ['STAGE_CLOSED', 'FROZEN', '调剂志愿填报已结束，等待调剂结果'],
+    ['STAGE_CLOSED', 'COMMITTED', '调剂已结束'],
   ] as const)(
     '因 %s 不能提交志愿时（%s），列表和详情都提示“%s”，不能填报（AC-57、AC-58）',
     async (unavailableReason, stage, text) => {
@@ -146,6 +164,59 @@ describe('可选题目列表', () => {
 
       await follow(page, '题目 5')
       expect(main(page)).toContain(text)
+      expect(button(page, '填报').element.disabled).toBe(true)
+    },
+  )
+
+  it('填报调剂志愿时说明调剂的规则，列出服务器给出的题目，提交到调剂轮（AC-64 ①）', async () => {
+    let present = list(allocationRound({ activeApplications: 0 }), [topic(5), topic(6)])
+    const { page, submitted } = await openPage(LIST, () => present, {
+      'POST /api/student/applications': () => {
+        present = list(allocationRound(), [topic(5, { applied: true }), topic(6)])
+        return { status: 201, body: application({ roundId: 3 }) }
+      },
+    })
+    expect(main(page)).toContain('第 3 轮调剂志愿填报，已报 0 / 3 个调剂志愿')
+    expect(main(page)).toContain('从还有余量的题目中选择至多 3 个，按您的顺序优先分配')
+    expect(main(page)).toContain('不填写视为服从随机分配')
+    expect(main(page)).toContain('调剂结果提交后直接生效，不需要确认，也不能拒绝')
+    expect(rows(page).map((row) => row.find('td').text())).toEqual(['题目 5', '题目 6'])
+
+    await click(button(rows(page)[0]!, '填报'))
+    // Nobody would read a reason
+    expect(page.find('.el-dialog textarea').exists()).toBe(false)
+    await page.get('.el-dialog form').trigger('submit')
+    await flushPromises()
+
+    expect(submitted()).toEqual([{ roundId: 3, topicId: 5, applyReason: null }])
+    expect(main(page)).toContain('已报 1 / 3 个调剂志愿')
+    expect(rows(page)[0]!.text()).toContain('本人已报')
+  })
+
+  it('报满 K 个调剂志愿时提示，不能再填报，仍说明调剂的规则（AC-64 ②）', async () => {
+    const { page } = await openPage(LIST, () =>
+      list(
+        allocationRound({ activeApplications: 3, unavailableReason: 'PREFERENCE_LIMIT_REACHED' }),
+      ),
+    )
+
+    expect(main(page)).toContain('已报 3 / 3 个调剂志愿')
+    expect(main(page)).toContain('已报满 3 个志愿')
+    expect(main(page)).toContain('按您的顺序优先分配')
+    expect(button(page, '填报').element.disabled).toBe(true)
+  })
+
+  it.each([
+    ['STUDENT_ALREADY_ADMITTED', '您已匹配，只能浏览'],
+    ['STUDENT_EXCLUDED_FROM_BATCH', '您已退出本批次，只能浏览'],
+    ['STAGE_CLOSED', '本轮填报已截止，只能浏览'],
+  ] as const)(
+    '因 %s 不能填报调剂志愿时，只提示“%s”，不说明如何填报（AC-64）',
+    async (unavailableReason, text) => {
+      const { page } = await openPage(LIST, () => list(allocationRound({ unavailableReason })))
+
+      expect(main(page)).toContain(text)
+      expect(main(page)).not.toContain('现在填报调剂志愿')
       expect(button(page, '填报').element.disabled).toBe(true)
     },
   )
@@ -297,20 +368,11 @@ describe.each([LIST, '/student/topics/5'])('在 %s 填报', (path) => {
     [' ', { applyReason: null }],
   ])('申请理由可以不填（%j）；提交后显示本人已报，不能再填报', async (reason, sent) => {
     let applied = false
-    const application: components['schemas']['ApplicationResponse'] = {
-      id: 9,
-      roundId: 1,
-      topicId: 5,
-      preferenceRank: 2,
-      status: 'SUBMITTED',
-      submittedAt: '2027-03-08T01:00:00Z',
-      ...sent,
-    }
     const { page, submitted } = await openTopic(
       () => topic(5, { applied }),
       () => {
         applied = true
-        return { status: 201, body: application }
+        return { status: 201, body: application(sent) }
       },
     )
 

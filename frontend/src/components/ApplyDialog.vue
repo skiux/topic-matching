@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { submitApplication } from '@/api/studentApplications'
-import type { StudentTopic } from '@/api/studentTopics'
+import type { CurrentRound, StudentTopic } from '@/api/studentTopics'
+import { isAllocation } from '@/utils/studentTopic'
 import { useSubmit } from '@/utils/submit'
 
-const { roundId, topic, reload } = defineProps<{
-  roundId: number
+const { round, topic, reload } = defineProps<{
+  round: CurrentRound
   topic: StudentTopic
   reload: () => Promise<void>
 }>()
@@ -23,7 +24,7 @@ function finish() {
 function apply() {
   return submit(async () => {
     const applyReason = reason.value.trim() || null
-    await submitApplication({ roundId, topicId: topic.id, applyReason }, finish)
+    await submitApplication({ roundId: round.id, topicId: topic.id, applyReason }, finish)
     await finish()
   })
 }
@@ -38,7 +39,9 @@ function apply() {
     @update:model-value="emit('close')"
   >
     <el-form label-position="top" @submit.prevent="apply">
-      <el-form-item label="申请理由（可以不填）" :error="errors.applyReason">
+      <!-- Teachers do not see preferences for the allocation -->
+      <p v-if="isAllocation(round)">提交后可以在“我的志愿”中调整顺序或撤回。</p>
+      <el-form-item v-else label="申请理由（可以不填）" :error="errors.applyReason">
         <el-input v-model="reason" type="textarea" :rows="4" maxlength="500" show-word-limit />
       </el-form-item>
       <el-button type="primary" native-type="submit" :loading="submitting">提交</el-button>

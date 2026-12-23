@@ -90,7 +90,8 @@ class OpenApiConfig {
         if (write || path.matches("/api/(admin|teacher|student|publications)(/.*)?")) {
             errors.add(403);
         }
-        if (write || path.contains("{")) {
+        // Without an id in the path, but not there before the allocation is committed
+        if (write || path.contains("{") || path.equals("/api/student/allocation-result")) {
             errors.add(404);
         }
         if (write) {

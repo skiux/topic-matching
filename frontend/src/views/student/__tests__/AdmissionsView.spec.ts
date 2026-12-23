@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { DOMWrapper } from '@vue/test-utils'
+import type { AllocationResult } from '@/api/allocationResult'
 import type { components } from '@/api/schema'
 import type { StudentAdmission } from '@/api/studentAdmissions'
 import { button, click, fakeServer, openApp, problem } from '@/__tests__/testApp'
@@ -58,6 +59,7 @@ async function openAdmissions(
   const requests = fakeServer({
     'GET /api/auth/me': () => ({ status: 200, body: { username: '2023', role: 'STUDENT' } }),
     'GET /api/student/admissions': () => ({ status: 200, body: get() }),
+    'GET /api/student/allocation-result': () => problem(404, 'NOT_FOUND'),
     ...handlers,
   })
   const page = await openApp('/student/batches/7/admissions')
@@ -170,5 +172,63 @@ describe('录取结果', () => {
     expect(page.get('[role="alert"]').text()).toContain('确认时间已过')
     expect(main(page)).toContain('等待管理员结算')
     expect(buttons(page)).toEqual([])
+  })
+})
+
+describe('调剂结果', () => {
+  const RESULT = 'GET /api/student/allocation-result'
+  /** The first preference was missed and the second one met */
+  const met: AllocationResult = {
+    sequenceNo: 4,
+    matchType: 'ALLOCATION_PREFERENCE',
+    topicTitle: '选题系统',
+    teacherName: '李老师',
+    preferenceRank: 2,
+    preferenceMisses: [{ preferenceRank: 1, reason: 'TOPIC_FULL' }],
+  }
+
+  it('显示处理顺序、命中的志愿和之前的志愿未命中的原因（AC-17）', async () => {
+    const { page } = await openAdmissions(
+      () => [decided('EFFECTIVE', { source: 'ALLOCATION_PREFERENCE', roundNo: 3 })],
+      { [RESULT]: () => ({ status: 200, body: met }) },
+    )
+
+    expect(main(page)).toContain('处理顺序第 4 位')
+    expect(main(page)).toContain('志愿命中（第 2 志愿）：选题系统（李老师）')
+    expect(page.findAll('main li').map((miss) => miss.text())).toEqual(['第 1 志愿：题目已录满'])
+  })
+
+  it('没有分到题目时，说明由管理员安排；之后的人工指派在下方的录取中（AC-19）', async () => {
+    const body: AllocationResult = {
+      ...met,
+      matchType: 'UNASSIGNED',
+      topicTitle: null,
+      teacherName: null,
+      preferenceRank: null,
+      preferenceMisses: [],
+    }
+    const { page } = await openAdmissions(
+      () => [decided('EFFECTIVE', { source: 'MANUAL', roundNo: null })],
+      { [RESULT]: () => ({ status: 200, body }) },
+    )
+
+    expect(main(page)).toContain('轮到您时没有可分配的题目，由管理员人工安排')
+    expect(main(page)).toContain('管理员之后的调整见下方的录取列表')
+    expect(main(page)).not.toContain('未命中的调剂志愿')
+    expect(cells(page)).toEqual([['选题系统', '李老师', 'li@example.com', '人工', '已生效']])
+  })
+
+  it('没有结果时（404）不显示这一部分，也不提示错误', async () => {
+    const urls: string[] = []
+    const { page } = await openAdmissions(() => [], {
+      [RESULT]: ({ url }) => {
+        urls.push(url)
+        return problem(404, 'NOT_FOUND')
+      },
+    })
+
+    expect(urls).toEqual(['/api/student/allocation-result?batchId=7'])
+    expect(main(page)).not.toContain('调剂结果')
+    expect(page.find('[role="alert"]').exists()).toBe(false)
   })
 })
