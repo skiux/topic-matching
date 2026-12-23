@@ -40,12 +40,15 @@ public class BatchService {
     /** The batches that the user can open: all of them for administrators, otherwise those the user belongs to. */
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public List<BatchDetails> list(long userId, Role role) {
-        List<Batch> batches = switch (role) {
-            case ADMIN -> batchMapper.selectAll();
-            case TEACHER -> batchMapper.selectByTeacherUser(userId);
-            case STUDENT -> batchMapper.selectByStudentUser(userId);
-        };
-        return batches.stream().map(batch -> load(batch.getId())).toList();
+        return select(userId, role).stream().map(batch -> load(batch.getId())).toList();
+    }
+
+    /** Refuses users who cannot open the batch, see {@link #list}. */
+    @Transactional(readOnly = true)
+    public void requireAccess(long batchId, long userId, Role role) {
+        if (select(userId, role).stream().noneMatch(batch -> batch.getId() == batchId)) {
+            throw new BusinessException(role == Role.ADMIN ? ErrorCode.NOT_FOUND : ErrorCode.ACCESS_DENIED);
+        }
     }
 
     /** From one snapshot, because the batch, its rounds and its windows are read one after the other. */
@@ -113,6 +116,14 @@ public class BatchService {
         operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
                 .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
         return new BatchDetails(batch, schedule);
+    }
+
+    private List<Batch> select(long userId, Role role) {
+        return switch (role) {
+            case ADMIN -> batchMapper.selectAll();
+            case TEACHER -> batchMapper.selectByTeacherUser(userId);
+            case STUDENT -> batchMapper.selectByStudentUser(userId);
+        };
     }
 
     private BatchDetails load(long batchId) {

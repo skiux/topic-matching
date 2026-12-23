@@ -50,7 +50,7 @@
 | GET | `/auth/me` | 当前用户；未登录返回 401 并下发 CSRF cookie | ADR 0002 |
 | POST | `/auth/logout` | 退出，返回 204 | ADR 0002 |
 | GET | `/batches` | 有权访问的批次，带当前阶段和截止时间：管理员为全部批次；学生为参与名单中有本人的批次，教师为有本人名额的批次，都不含草稿 | 支撑能力 |
-| GET | `/publications` | 授权范围内已发布的公示 | FR-06 |
+| GET | `/publications?batchId=`、`/publications/{id}` | 本批次的公示：全部版本的列表（新的在前），某个版本的内容；不属于本批次的学生和教师返回 403 | FR-06 |
 
 ### 2.2 管理员
 
@@ -95,7 +95,7 @@
 | POST | `/admin/batches/{id}/manual-assignments` | 人工指派或预分配（须填原因） | FR-14 |
 | POST | `/admin/admissions/{id}/revoke` | 解除录取（须填原因） | FR-14 |
 | POST | `/admin/batches/{id}/participants/{studentId}/exclude`、`/admin/batches/{id}/participants/{studentId}/unexclude` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
-| POST | `/admin/rounds/{id}/publications` | 发布本轮公示 | FR-06 |
+| POST | `/admin/rounds/{id}/publications` | 发布本轮公示，见第 2.10 节 | FR-06 |
 | POST | `/admin/batches/{id}/publications` | 发布最终公示 | FR-06 |
 | POST | `/admin/batches/{id}/close` | 结束批次 | FR-04 |
 | GET | `/admin/batches/{id}/results/export` | 导出 .xlsx | FR-07 |
@@ -205,6 +205,12 @@
 - 依次检查：核对数据（RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID）；总量（SUPPLY_INSUFFICIENT）；各专业（CONFIRMATION_REQUIRED，`errors[]` 逐项列出“可录名额 / 未匹配人数”）。只有最后一项可以填写 `confirmationReason` 后继续，空白按没有填写处理。
 - 预览返回将撤下的题目数、总量和各专业的可录名额与未匹配人数，与推进时用同一份计算。
 
+### 2.10 公示
+
+- 双选轮结算后可以发布，之前返回 STAGE_CLOSED；调剂轮返回 INVALID_STATE_TRANSITION，它的结果在最终公示中发布。
+- 内容为本轮产生、发布时仍生效的双选录取，按学号排序；每项为学号、姓名、录取时的专业、班级、题目、指导教师、来源和轮次。内容保存为快照，不随之后的修改变化。
+- 版本号在每一轮内从 1 开始。结果与最新版本相同时不产生新版本：同一管理员得到现有的公示，其他管理员得到 INVALID_STATE_TRANSITION。
+
 ## 3. 错误、时间与分页格式
 
 错误体、错误码和 HTTP 状态见需求规格 §9；时间格式见 ADR 0003。
@@ -225,7 +231,7 @@
 | --- | --- |
 | 401、500 | 所有接口 |
 | 400 | 有参数或请求体的接口 |
-| 403 | 角色区域内的接口和所有写接口（CSRF） |
+| 403 | 角色区域内的接口、公示查询和所有写接口（CSRF） |
 | 404 | 路径中有标识的接口和所有写接口 |
 | 409 | 所有写接口 |
 

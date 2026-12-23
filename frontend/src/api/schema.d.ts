@@ -771,6 +771,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/rounds/{id}/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicationResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rounds/{id}/topic-limits": {
         parameters: {
             query?: never;
@@ -1479,6 +1522,89 @@ export interface paths {
                     };
                 };
                 401: components["responses"]["401"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    batchId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicationSummaryResponse"][];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/publications/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PublicationResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
                 500: components["responses"]["500"];
             };
         };
@@ -2278,6 +2404,32 @@ export interface components {
             status: number;
             title: string;
             traceId: string;
+        };
+        PublicationResponse: {
+            admissions: components["schemas"]["PublishedAdmissionResponse"][];
+            publication: components["schemas"]["PublicationSummaryResponse"];
+        };
+        PublicationSummaryResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            publishedAt: string;
+            /** Format: int32 */
+            roundNo: number | null;
+            /** Format: int32 */
+            versionNo: number;
+        };
+        PublishedAdmissionResponse: {
+            className: string;
+            majorName: string;
+            /** Format: int32 */
+            roundNo: number | null;
+            /** @enum {string} */
+            source: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+            studentName: string;
+            studentNo: string;
+            teacherName: string;
+            topicTitle: string;
         };
         QuotaStatisticsResponse: {
             /** Format: int64 */

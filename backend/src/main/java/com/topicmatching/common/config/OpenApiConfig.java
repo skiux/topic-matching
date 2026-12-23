@@ -87,7 +87,7 @@ class OpenApiConfig {
         if (operation.getParameters() != null || operation.getRequestBody() != null) {
             errors.add(400);
         }
-        if (write || path.matches("/api/(admin|teacher|student)/.*")) {
+        if (write || path.matches("/api/(admin|teacher|student|publications)(/.*)?")) {
             errors.add(403);
         }
         if (write || path.contains("{")) {

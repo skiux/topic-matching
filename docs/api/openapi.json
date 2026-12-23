@@ -927,6 +927,50 @@
         "tags" : [ "admin-round-controller" ]
       }
     },
+    "/api/admin/rounds/{id}/publications" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "publication-controller" ]
+      }
+    },
     "/api/admin/rounds/{id}/topic-limits" : {
       "put" : {
         "parameters" : [ {
@@ -1703,6 +1747,88 @@
           }
         },
         "tags" : [ "batch-controller" ]
+      }
+    },
+    "/api/publications" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/PublicationSummaryResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "publication-controller" ]
+      }
+    },
+    "/api/publications/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "publication-controller" ]
       }
     },
     "/api/student/applications" : {
@@ -3043,6 +3169,75 @@
           }
         },
         "required" : [ "code", "detail", "errors", "status", "title", "traceId" ]
+      },
+      "PublicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "admissions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PublishedAdmissionResponse"
+            }
+          },
+          "publication" : {
+            "$ref" : "#/components/schemas/PublicationSummaryResponse"
+          }
+        },
+        "required" : [ "admissions", "publication" ]
+      },
+      "PublicationSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "publishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "versionNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "publishedAt", "roundNo", "versionNo" ]
+      },
+      "PublishedAdmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "className" : {
+            "type" : "string"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+          },
+          "studentName" : {
+            "type" : "string"
+          },
+          "studentNo" : {
+            "type" : "string"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "topicTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "className", "majorName", "roundNo", "source", "studentName", "studentNo", "teacherName", "topicTitle" ]
       },
       "QuotaStatisticsResponse" : {
         "type" : "object",

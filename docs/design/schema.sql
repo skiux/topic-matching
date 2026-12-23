@@ -108,6 +108,23 @@ CREATE TABLE `operation_log` (
   KEY `idx_operation_log_topic` (`topic_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `publication` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `batch_id` bigint NOT NULL,
+  `round_id` bigint DEFAULT NULL,
+  `version_no` int unsigned NOT NULL,
+  `content_snapshot` json NOT NULL,
+  `published_at` datetime(3) NOT NULL,
+  `publisher_id` bigint NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_publication_version` (`batch_id`,`round_id`,`version_no`),
+  KEY `fk_publication_round` (`round_id`),
+  KEY `fk_publication_publisher` (`publisher_id`),
+  CONSTRAINT `fk_publication_batch` FOREIGN KEY (`batch_id`) REFERENCES `selection_batch` (`id`),
+  CONSTRAINT `fk_publication_publisher` FOREIGN KEY (`publisher_id`) REFERENCES `sys_user` (`id`),
+  CONSTRAINT `fk_publication_round` FOREIGN KEY (`round_id`) REFERENCES `selection_round` (`id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE `round_stage` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `round_id` bigint NOT NULL,
