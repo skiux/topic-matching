@@ -34,6 +34,7 @@ public enum ErrorCode {
     RECONCILIATION_FAILED(HttpStatus.CONFLICT, "数据核对不一致"),
     ALLOCATION_NOT_READY(HttpStatus.CONFLICT, "现在不能执行调剂"),
     ALLOCATION_ALREADY_EXECUTED(HttpStatus.CONFLICT, "调剂结果已经提交"),
+    ALLOCATION_SNAPSHOT_MISMATCH(HttpStatus.CONFLICT, "数据与冻结时不一致"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 
     private final HttpStatus status;

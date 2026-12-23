@@ -6,6 +6,7 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 import java.lang.reflect.Method;
 
+import org.springframework.core.annotation.AliasFor;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.resilience.retry.MethodRetryPredicate;
@@ -25,6 +26,10 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 @Retryable(includes = PessimisticLockingFailureException.class, predicate = WriteTransaction.Outermost.class,
         maxRetries = 3, delay = 50, jitter = 50)
 public @interface WriteTransaction {
+
+    /** The exceptions after which the changes are kept although the request fails. */
+    @AliasFor(annotation = Transactional.class)
+    Class<? extends Throwable>[] noRollbackFor() default {};
 
     /**
      * Repeats only the outermost method. The retry runs outside the transaction of its own method, so an

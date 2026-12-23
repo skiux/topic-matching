@@ -136,7 +136,7 @@
 | POST | `/student/applications/{id}/withdraw` | 撤回志愿 | FR-12 |
 | GET | `/student/admissions?batchId=` | 本人在该批次的全部录取，新的在前；待确认的带确认阶段的时间和目前不能确认的原因 | FR-13 |
 | POST | `/student/admissions/{id}/confirm`、`/student/admissions/{id}/decline` | 确认或拒绝录取 | FR-13 |
-| GET | `/student/allocation-result` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因；调剂提交前返回 404 | FR-05、§7.8 |
+| GET | `/student/allocation-result?batchId=` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因；调剂提交前、没有参加调剂时返回 404 | FR-05、§7.8 |
 | GET / PUT | `/student/profile` | 查询本人资料；维护个人简介和技能 `profile` | §4.4 |
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
@@ -233,6 +233,8 @@
 ### 2.11 调剂
 
 - 冻结的请求体为 `{"confirmationReason": null}`。供需不足时返回 CONFIRMATION_REQUIRED，`errors[]` 与推进时相同，填写原因后可以继续。响应为运行记录；同一管理员重复冻结得到同一条记录。请求中没有种子，种子由服务端生成。
+- 提交没有请求体，提交的是本轮 PLANNED 的运行记录。数据与快照不一致时，运行记录由系统作废，请求返回 ALLOCATION_SNAPSHOT_MISMATCH；这是唯一一种返回错误而数据有变化的情形，页面须重新加载。
+- 作废的请求体为 `{"reason": "..."}`。冻结、提交和作废的响应都是运行记录。
 - 运行记录的 `triggeredBy`、`committedBy`、`voidedBy` 为管理员的用户名；系统作废时 `voidedBy` 为 null。
 - 明细按处理顺序排列。`matchType` 为 ALLOCATION_PREFERENCE、ALLOCATION_RANDOM 或 UNASSIGNED；`preferenceMisses` 按志愿顺序列出未命中的志愿和原因（TOPIC_FULL、MAJOR_QUOTA_FULL、NOT_ASSIGNABLE）；随机分配的 `candidateCount` 为候选数，`drawnIndex` 为抽中的位置，从 0 起。
 

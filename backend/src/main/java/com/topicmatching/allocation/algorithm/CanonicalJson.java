@@ -124,7 +124,8 @@ public final class CanonicalJson {
         return '"' + name + "\":" + json;
     }
 
-    private static String sha256(String text) {
+    /** The digest of a text that has been stored. */
+    public static String sha256(String text) {
         try {
             byte[] digest = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(digest);

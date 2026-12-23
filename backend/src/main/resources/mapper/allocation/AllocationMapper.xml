@@ -9,12 +9,25 @@
         FROM allocation_run
     </sql>
 
+    <select id="selectRun" resultType="com.topicmatching.allocation.AllocationRun">
+        <include refid="run"/> WHERE id = #{id}
+    </select>
+
+    <select id="selectLatestRun" resultType="com.topicmatching.allocation.AllocationRun">
+        <include refid="run"/> WHERE round_id = #{roundId} ORDER BY run_no DESC LIMIT 1
+    </select>
+
     <select id="selectRunByStatus" resultType="com.topicmatching.allocation.AllocationRun">
         <include refid="run"/> WHERE round_id = #{roundId} AND status = #{status}
     </select>
 
-    <select id="countRuns" resultType="int">
-        SELECT COUNT(*) FROM allocation_run WHERE round_id = #{roundId}
+    <!-- In the order of the record's components, which is how MyBatis maps them -->
+    <select id="selectDetails" resultType="com.topicmatching.allocation.algorithm.AllocationDetail">
+        SELECT sequence_no, student_id, major_id, match_type, topic_id, teacher_id, preference_rank, application_id,
+               candidate_count, drawn_index, preference_misses, unmatched_reason_code
+        FROM allocation_detail
+        WHERE run_id = #{runId}
+        ORDER BY sequence_no
     </select>
 
     <insert id="insertRun" useGeneratedKeys="true" keyProperty="id">
@@ -38,4 +51,19 @@
              #{detail.unmatchedReasonCode})
         </foreach>
     </insert>
+
+    <update id="updateEnd">
+        UPDATE allocation_run
+        SET status = #{status}, committed_by = #{committedBy}, committed_at = #{committedAt},
+            voided_by = #{voidedBy}, voided_at = #{voidedAt}, void_reason = #{voidReason}
+        WHERE id = #{id} AND status = 'PLANNED'
+    </update>
+
+    <update id="updateAdmissionIds">
+        UPDATE allocation_detail d
+        JOIN allocation_run r ON r.id = d.run_id
+        JOIN admission a ON a.batch_id = r.batch_id AND a.student_id = d.student_id AND a.active_flag = 1
+        SET d.admission_id = a.id
+        WHERE d.run_id = #{runId}
+    </update>
 </mapper>

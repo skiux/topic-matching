@@ -6,9 +6,11 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import org.springframework.stereotype.Service;
 
+import com.topicmatching.admission.AdmissionService;
 import com.topicmatching.allocation.algorithm.AllocRsd1;
 import com.topicmatching.allocation.algorithm.AllocationDetail;
 import com.topicmatching.allocation.algorithm.AllocationDetail.MatchType;
@@ -16,6 +18,7 @@ import com.topicmatching.allocation.algorithm.AllocationInput;
 import com.topicmatching.allocation.algorithm.AllocationInput.Student;
 import com.topicmatching.allocation.algorithm.AllocationSnapshot;
 import com.topicmatching.allocation.algorithm.CanonicalJson;
+import com.topicmatching.application.ApplicationService;
 import com.topicmatching.batch.Batch;
 import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.BatchService;
@@ -53,6 +56,8 @@ public class AllocationService {
     private final BatchService batchService;
     private final RoundService roundService;
     private final PersonService personService;
+    private final ApplicationService applicationService;
+    private final AdmissionService admissionService;
     private final QuotaOverviewService quotaOverviewService;
     private final ReconciliationService reconciliationService;
     private final OperationLogService operationLogService;
@@ -88,7 +93,9 @@ public class AllocationService {
         AllocationInput input = allocationInputLoader.load(round, MatchStatus.UNMATCHED);
         AllocationSnapshot snapshot = new AllocationSnapshot(AllocRsd1.VERSION, input, getSeed(batch));
         List<AllocationDetail> details = AllocRsd1.allocate(snapshot);
+        AllocationRun last = allocationMapper.selectLatestRun(roundId);
         AllocationRun run = createRun(snapshot, details);
+        run.setRunNo(last == null ? 1 : last.getRunNo() + 1);
         run.setTriggeredBy(actorId);
         run.setStartedAt(startedAt);
         run.setFinishedAt(clock.instant());
@@ -102,15 +109,145 @@ public class AllocationService {
         after.putAll(Map.of("stage", Stage.FROZEN, "status", AllocationRunStatus.PLANNED, "runNo", run.getRunNo(),
                 "poolSize", run.getPoolSize(), "inputSha256", run.getInputSha256(),
                 "snapshotSha256", run.getSnapshotSha256()));
+        if (last != null) {
+            after.put("inputDifference", InputDifference.between(parseInput(last), input));
+        }
         operationLogService.save(log(run).actorId(actorId).action(OperationType.FREEZE_ALLOCATION)
                 .before(Map.of("stage", Stage.PREF_CLOSED)).after(after)
                 .reason(confirmed.isEmpty() ? null : confirmationReason).build());
-        int changed = changePool(run, input.students(), MatchStatus.UNMATCHED, MatchStatus.ALLOCATING,
+        changePool(run, studentIds(input), MatchStatus.UNMATCHED, MatchStatus.ALLOCATING,
                 OperationType.FREEZE_ALLOCATION);
-        if (changed != run.getPoolSize()) {
-            throw new IllegalStateException(changed + " students instead of " + run.getPoolSize());
+        return run;
+    }
+
+    /**
+     * Gives the students the topics of the plan (AS-4). If the plan does not fit the present data any more, nobody
+     * gets a topic: the system voids the plan, and that is kept although the request is rejected (AS-6).
+     */
+    @WriteTransaction(noRollbackFor = SnapshotMismatchException.class)
+    public AllocationRun commit(long roundId, long actorId) {
+        Batch batch = batchGuard.lockExclusive(roundService.get(roundId).getBatchId());
+        long batchId = batch.getId();
+        Round round = roundService.get(roundId);
+        requireNotCommitted(roundId);
+        AllocationRun run = allocationMapper.selectRunByStatus(roundId, AllocationRunStatus.PLANNED);
+        if (run == null) {
+            throw new BusinessException(ErrorCode.ALLOCATION_NOT_READY, "没有可以提交的方案，请先冻结");
+        }
+        reconciliationService.requireConsistent(batchId);
+        AllocationInput present = allocationInputLoader.load(round, MatchStatus.ALLOCATING);
+        Map<String, Object> mismatch = findMismatch(run, batch, present);
+        if (!mismatch.isEmpty()) {
+            discard(run, round, studentIds(present), null, null, mismatch);
+            throw new SnapshotMismatchException();
+        }
+
+        List<AllocationDetail> details = allocationMapper.selectDetails(run.getId());
+        details.stream().filter(detail -> detail.topicId() != null).forEach(detail -> admissionService.allocate(
+                batchId, roundId, detail.studentId(), detail.teacherId(), detail.topicId(), detail.applicationId()));
+        allocationMapper.updateAdmissionIds(run.getId());
+        changePool(run, details.stream().filter(detail -> detail.topicId() == null)
+                        .map(AllocationDetail::studentId).toList(),
+                MatchStatus.ALLOCATING, MatchStatus.MANUAL, OperationType.COMMIT_ALLOCATION);
+        int cancelled = applicationService.cancelPreferences(batchId, roundId);
+
+        run.setStatus(AllocationRunStatus.COMMITTED);
+        run.setCommittedBy(actorId);
+        run.setCommittedAt(clock.instant());
+        end(run);
+        roundService.updateAllocationStage(round, Stage.COMMITTED, actorId);
+        operationLogService.save(log(run).actorId(actorId).action(OperationType.COMMIT_ALLOCATION)
+                .before(Map.of("stage", Stage.FROZEN, "status", AllocationRunStatus.PLANNED))
+                .after(Map.of("stage", Stage.COMMITTED, "status", AllocationRunStatus.COMMITTED,
+                        "preferences", run.getPreferenceCount(), "random", run.getRandomCount(),
+                        "unassigned", run.getUnassignedCount(), "cancelledPreferences", cancelled)).build());
+        return run;
+    }
+
+    /** The administrator gives the plan up (AS-5) and can then change the data and freeze the round again. */
+    @WriteTransaction
+    public AllocationRun voidPlan(long runId, String reason, long actorId) {
+        long batchId = getRun(runId).getBatchId();
+        batchGuard.lockExclusive(batchId);
+        AllocationRun run = getRun(runId);
+        if (run.getStatus() == AllocationRunStatus.VOIDED && Objects.equals(run.getVoidedBy(), actorId)) {
+            return run;
+        }
+        if (run.getStatus() != AllocationRunStatus.PLANNED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "只能作废尚未提交的方案");
+        }
+        List<Long> pool = allocationInputMapper.selectStudents(batchId, MatchStatus.ALLOCATING).stream()
+                .map(Student::studentId).toList();
+        discard(run, roundService.get(run.getRoundId()), pool, actorId, reason, null);
+        return run;
+    }
+
+    /**
+     * The round is as it was before it was frozen (RUN-3).
+     *
+     * @param pool    the students who are still in the pool
+     * @param actorId null for the system, which has a mismatch instead of a reason
+     */
+    private void discard(AllocationRun run, Round round, List<Long> pool, Long actorId, String reason,
+            Map<String, Object> mismatch) {
+        String reasonCode = mismatch == null ? null : ErrorCode.ALLOCATION_SNAPSHOT_MISMATCH.name();
+        run.setStatus(AllocationRunStatus.VOIDED);
+        run.setVoidedBy(actorId);
+        run.setVoidedAt(clock.instant());
+        run.setVoidReason(mismatch == null ? reason : reasonCode);
+        end(run);
+        roundService.updateAllocationStage(round, Stage.PREF_CLOSED, actorId);
+
+        Map<String, Object> after = new HashMap<>(Map.of("stage", Stage.PREF_CLOSED,
+                "status", AllocationRunStatus.VOIDED));
+        if (mismatch != null) {
+            after.put("mismatch", mismatch);
+        }
+        operationLogService.save(log(run).actorId(actorId).action(OperationType.VOID_ALLOCATION)
+                .before(Map.of("stage", Stage.FROZEN, "status", AllocationRunStatus.PLANNED)).after(after)
+                .reasonCode(reasonCode).reason(reason).build());
+        changePool(run, pool, MatchStatus.ALLOCATING, MatchStatus.UNMATCHED, OperationType.VOID_ALLOCATION);
+    }
+
+    /** What does not fit the plan any more (docs/design/allocation.md, section 5.3); empty if everything does. */
+    private Map<String, Object> findMismatch(AllocationRun run, Batch batch, AllocationInput present) {
+        Map<String, Object> mismatch = new HashMap<>();
+        if (!Objects.equals(batch.getRandomSeed(), run.getSeed())) {
+            mismatch.put("batchSeed", batch.getRandomSeed());
+        }
+        String snapshotSha256 = CanonicalJson.sha256(run.getSnapshotJson());
+        if (!snapshotSha256.equals(run.getSnapshotSha256())) {
+            mismatch.put("snapshotSha256", snapshotSha256);
+        } else if (!CanonicalJson.inputSha256(present).equals(run.getInputSha256())) {
+            mismatch.put("input", InputDifference.between(parseInput(run), present));
+        }
+        List<Student> unmatched = allocationInputMapper.selectStudents(batch.getId(), MatchStatus.UNMATCHED);
+        if (!unmatched.isEmpty()) {
+            mismatch.put("unmatched", unmatched);
+        }
+        return mismatch;
+    }
+
+    private void end(AllocationRun run) {
+        if (allocationMapper.updateEnd(run) != 1) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+    }
+
+    private AllocationRun getRun(long runId) {
+        AllocationRun run = allocationMapper.selectRun(runId);
+        if (run == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
         }
         return run;
+    }
+
+    private static AllocationInput parseInput(AllocationRun run) {
+        return CanonicalJson.parse(run.getSnapshotJson()).input();
+    }
+
+    private static List<Long> studentIds(AllocationInput input) {
+        return input.students().stream().map(Student::studentId).toList();
     }
 
     private void requireNotCommitted(long roundId) {
@@ -134,7 +271,6 @@ public class AllocationService {
         AllocationRun run = new AllocationRun();
         run.setBatchId(input.batchId());
         run.setRoundId(input.roundId());
-        run.setRunNo(allocationMapper.countRuns(input.roundId()) + 1);
         run.setStatus(AllocationRunStatus.PLANNED);
         run.setAlgorithmVersion(snapshot.algorithmVersion());
         run.setSeed(snapshot.seed());
@@ -152,14 +288,21 @@ public class AllocationService {
         return (int) details.stream().filter(detail -> detail.matchType() == matchType).count();
     }
 
-    /** Changes the match status of the students in the pool, with an entry in the business log for each of them. */
-    private int changePool(AllocationRun run, List<Student> students, MatchStatus from, MatchStatus to,
+    /**
+     * Changes the match status of students in the pool, with an entry in the business log for each of them.
+     *
+     * @param students all participants with the first status
+     */
+    private void changePool(AllocationRun run, List<Long> students, MatchStatus from, MatchStatus to,
             OperationType action) {
-        operationLogService.saveAll(students.stream().map(student -> OperationLog.builder()
+        int changed = personService.updateMatchStatuses(run.getBatchId(), from, to);
+        if (changed != students.size()) {
+            throw new IllegalStateException(changed + " students instead of " + students.size());
+        }
+        operationLogService.saveAll(students.stream().map(studentId -> OperationLog.builder()
                 .batchId(run.getBatchId()).roundId(run.getRoundId()).action(action)
-                .entityType(EntityType.PARTICIPANT).entityId(student.studentId()).studentId(student.studentId())
+                .entityType(EntityType.PARTICIPANT).entityId(studentId).studentId(studentId)
                 .before(Map.of("status", from)).after(Map.of("status", to)).build()).toList());
-        return personService.updateMatchStatuses(run.getBatchId(), from, to);
     }
 
     private static OperationLog.OperationLogBuilder log(AllocationRun run) {

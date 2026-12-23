@@ -156,17 +156,4 @@ class AllocationFreezeTests extends AllocationScenario {
         assertThat(stage()).isEqualTo("FROZEN IN_PROGRESS");
         reconciliation.verify();
     }
-
-    /** In the order of processing, for example {@code S1 ALLOCATION_PREFERENCE B 2 1:TOPIC_FULL}. */
-    private List<String> details(AllocationRun run) {
-        return jdbcTemplate.queryForList("""
-                SELECT CONCAT_WS(' ', s.student_no, d.match_type, t.title, d.preference_rank, d.candidate_count,
-                                 d.drawn_index, NULLIF(d.preference_misses, ''), d.unmatched_reason_code)
-                FROM allocation_detail d
-                JOIN student s ON s.id = d.student_id
-                LEFT JOIN topic t ON t.id = d.topic_id
-                WHERE d.run_id = ?
-                ORDER BY d.sequence_no
-                """, String.class, run.getId());
-    }
 }
