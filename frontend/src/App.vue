@@ -2,8 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-
-const ROLE_NAMES = { ADMIN: '管理员', TEACHER: '教师', STUDENT: '学生' }
+import { ROLE_NAMES } from '@/utils/role'
 
 const auth = useAuthStore()
 const router = useRouter()

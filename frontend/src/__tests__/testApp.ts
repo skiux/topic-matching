@@ -41,7 +41,7 @@ export function deleteCsrfCookie() {
  * Stands in for the server by replacing XMLHttpRequest, so that the tests include axios. Like the
  * server, it sets the CSRF cookie if there is none and rejects a write without the matching header.
  *
- * @param handlers by method and path, for example 'GET /api/auth/me'
+ * @param handlers by method and path, for example 'GET /api/auth/me'; the query is left out
  * @returns the requests received so far
  */
 export function fakeServer(handlers: Record<string, Handler>) {
@@ -71,7 +71,8 @@ export function fakeServer(handlers: Record<string, Handler>) {
       this.request.body = body
       requests.push(this.request)
 
-      const handler = { ...DEFAULT_HANDLERS, ...handlers }[`${method} ${url}`]
+      const path = url.replace(/\?.*/, '')
+      const handler = { ...DEFAULT_HANDLERS, ...handlers }[`${method} ${path}`]
       if (!handler) throw new Error(`Unexpected request: ${method} ${url}`)
       // A redirect loop would otherwise block the test run for ever
       if (requests.length > 20) throw new Error('Too many requests')
