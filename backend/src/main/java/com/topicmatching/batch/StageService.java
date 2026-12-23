@@ -35,10 +35,16 @@ public class StageService {
         return isOpen(roundMapper.selectCurrentTopicReview(batchId));
     }
 
-    /** @param stage a stage with a time window */
+    /** The time window of the stage that the round is in; empty if there is no such stage or it has no window. */
     @Transactional(readOnly = true)
-    public boolean isOpen(long roundId, Stage stage) {
-        return isOpen(roundMapper.selectCurrentStage(roundId, stage));
+    public Optional<StageWindow> getCurrentStage(long roundId) {
+        return Optional.ofNullable(roundMapper.selectCurrentStage(roundId));
+    }
+
+    /** Whether the stage that the round is in is open. */
+    @Transactional(readOnly = true)
+    public boolean isOpen(long roundId) {
+        return isOpen(roundMapper.selectCurrentStage(roundId));
     }
 
     private boolean isOpen(StageWindow window) {

@@ -79,7 +79,7 @@
         SELECT r.round_no, s.stage_type, s.start_at, s.end_at
         FROM round_stage s
         JOIN selection_round r ON r.id = s.round_id AND r.stage = s.stage_type
-        WHERE s.round_id = #{roundId} AND s.stage_type = #{stage}
+        WHERE s.round_id = #{roundId}
     </select>
 
     <insert id="insertStage">

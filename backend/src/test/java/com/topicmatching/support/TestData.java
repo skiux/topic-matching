@@ -77,11 +77,30 @@ public class TestData {
                 """, batchId, roundNo);
     }
 
-    /** Puts the round into the stage, without what the application does when a stage begins or ends. */
+    /**
+     * Puts the round into the stage, without what the application does when a stage begins or ends. A stage that
+     * has no time window yet gets one that began an hour ago and ends in an hour.
+     */
     public void stage(long roundId, String stage) {
         jdbcClient.sql("UPDATE selection_round SET status = ?, stage = ? WHERE id = ?")
                 .params(List.of("CLOSED", "COMMITTED", "SKIPPED").contains(stage) ? "CLOSED" : "IN_PROGRESS",
                         stage, roundId).update();
+        if (!List.of("CLOSED", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED").contains(stage)) {
+            jdbcClient.sql("""
+                    INSERT IGNORE INTO round_stage (round_id, stage_type, start_at, end_at)
+                    VALUES (?, ?, NOW(3) - INTERVAL 1 HOUR, NOW(3) + INTERVAL 1 HOUR)
+                    """).params(roundId, stage).update();
+        }
+    }
+
+    /** The time of the stage is over, but the administrator has not gone on. */
+    public void endTime(long roundId) {
+        jdbcClient.sql("""
+                UPDATE round_stage s
+                JOIN selection_round r ON r.id = s.round_id AND r.stage = s.stage_type
+                SET s.end_at = NOW(3)
+                WHERE r.id = ?
+                """).param(roundId).update();
     }
 
     /** The account of a student. */

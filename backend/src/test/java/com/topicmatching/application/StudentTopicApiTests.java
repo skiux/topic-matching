@@ -61,6 +61,7 @@ class StudentTopicApiTests {
         roundId = testData.dualSelectionRound(batchId, 2);
         testData.stage(earlierRound, "CLOSED");
         testData.stage(roundId, "FILLING");
+        jdbcTemplate.update("UPDATE round_stage SET end_at = '2099-01-01'");
         studentId = testData.student("S001", computing);
         testData.participant(batchId, studentId);
         testData.participant(batchId, testData.student("S002", software));
@@ -82,8 +83,8 @@ class StudentTopicApiTests {
         jdbcTemplate.update("UPDATE topic SET occupied = 1 WHERE id = ?", shared);
 
         assertThat(list("")).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"round": {"id": %d, "roundNo": 2, "stage": "FILLING", "preferenceLimit": 3, "activeApplications": 1,
-                           "unavailableReason": null},
+                {"round": {"id": %d, "roundNo": 2, "stage": "FILLING", "stageEndAt": "2099-01-01T00:00:00Z",
+                           "preferenceLimit": 3, "activeApplications": 1, "unavailableReason": null},
                  "topics": {"total": 2, "items": [
                   {"id": %d, "title": "推荐系统", "topicType": null, "topicSource": null, "teacherName": "教师 T001",
                    "capacity": 2, "remainingPlaces": 2, "activeApplications": 0, "applicationLimit": 6,
@@ -132,6 +133,7 @@ class StudentTopicApiTests {
             STUDENT_ALREADY_ADMITTED    | UPDATE batch_student SET match_status = 'MATCHED'
             STUDENT_EXCLUDED_FROM_BATCH | UPDATE batch_student SET match_status = 'EXCLUDED'
             STAGE_CLOSED                | UPDATE selection_round SET stage = 'PROCESSING_1' WHERE stage = 'FILLING'
+            STAGE_CLOSED                | UPDATE round_stage SET end_at = NOW(3)
             PREFERENCE_LIMIT_REACHED    | UPDATE selection_round SET preference_limit = 1
             """)
     @DisplayName("AC-57 已匹配、EXCLUDED、不在填报阶段或已报满 K 个志愿：可以浏览，标注不能提交的原因，与提交时的错误码一致")
@@ -172,13 +174,15 @@ class StudentTopicApiTests {
         apply(topicId);
 
         assertThat(get(topicId)).hasStatusOk().bodyJson().isStrictlyEqualTo("""
-                {"topic": {"id": %d, "title": "推荐系统", "topicType": "设计", "topicSource": "科研",
+                {"round": {"id": %d, "roundNo": 2, "stage": "FILLING", "stageEndAt": "2099-01-01T00:00:00Z",
+                           "preferenceLimit": 3, "activeApplications": 1, "unavailableReason": null},
+                 "topic": {"id": %d, "title": "推荐系统", "topicType": "设计", "topicSource": "科研",
                            "teacherName": "教师 T001", "capacity": 2, "remainingPlaces": 2, "activeApplications": 1,
                            "applicationLimit": 6, "applied": true, "unavailableReason": null},
                  "requirements": "要求", "content": "内容", "reviewComment": "同意",
                  "eligibleMajors": ["计算机", "软件"], "teacherTitle": "教授", "teacherResearchArea": "数据挖掘",
                  "teacherContact": "A101"}
-                """.formatted(topicId));
+                """.formatted(roundId, topicId));
     }
 
     @Test

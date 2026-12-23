@@ -37,8 +37,8 @@ interface RoundMapper {
     /** Null if the batch is not in this stage: not started, or the first round has begun. */
     StageWindow selectCurrentTopicReview(long batchId);
 
-    /** Null if the round is not in this stage. */
-    StageWindow selectCurrentStage(@Param("roundId") long roundId, @Param("stage") Stage stage);
+    /** Null if the round is in no stage or in one without a time window. */
+    StageWindow selectCurrentStage(long roundId);
 
     int insertStage(@Param("batchId") long batchId, @Param("window") StageWindow window);
 

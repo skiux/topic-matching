@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.Round;
 import com.topicmatching.batch.RoundService;
+import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.transaction.WriteTransaction;
@@ -46,6 +47,7 @@ public class ApplicationService {
     private final ApplicationMapper applicationMapper;
     private final BatchGuard batchGuard;
     private final RoundService roundService;
+    private final StageService stageService;
     private final PersonService personService;
     private final QuotaService quotaService;
     private final ApplicationLimitService applicationLimitService;
@@ -281,7 +283,7 @@ public class ApplicationService {
 
     private Round getFillingRound(long roundId) {
         Round round = roundService.get(roundId);
-        if (!round.isFilling()) {
+        if (!round.isFilling() || !stageService.isOpen(roundId)) {
             throw new BusinessException(ErrorCode.STAGE_CLOSED);
         }
         return round;

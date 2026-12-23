@@ -9,6 +9,7 @@ const round = (fields: Partial<CurrentRound> = {}): CurrentRound => ({
   id: 1,
   roundNo: 1,
   stage: 'FILLING',
+  stageEndAt: '2027-03-10T04:00:00Z',
   preferenceLimit: 3,
   activeApplications: 1,
   unavailableReason: null,
@@ -36,6 +37,7 @@ const list = (
 ): StudentTopics => ({ round: present, topics: { items, total: items.length && 45 } })
 
 const DETAILS = {
+  round: round(),
   topic: topic(5),
   requirements: '熟悉 Java',
   content: '<b>第一行</b>\n第二行',

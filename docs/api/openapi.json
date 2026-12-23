@@ -1706,6 +1706,42 @@
       }
     },
     "/api/student/applications" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentApplicationsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-application-controller" ]
+      },
       "post" : {
         "requestBody" : {
           "content" : {
@@ -1727,6 +1763,107 @@
               }
             },
             "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-application-controller" ]
+      }
+    },
+    "/api/student/applications/{id}/withdraw" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApplicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "student-application-controller" ]
+      }
+    },
+    "/api/student/rounds/{id}/application-order" : {
+      "put" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateOrderRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "type" : "array",
+                  "items" : {
+                    "$ref" : "#/components/schemas/ApplicationResponse"
+                  }
+                }
+              }
+            },
+            "description" : "OK"
           },
           "400" : {
             "$ref" : "#/components/responses/400"
@@ -2406,12 +2543,16 @@
             "type" : "string",
             "enum" : [ "TOPIC_REVIEW", "FILLING", "PROCESSING_1", "PROCESSING_2", "PROCESSING_3", "CONFIRMING", "CLOSED", "PREF_FILLING", "PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED" ]
           },
+          "stageEndAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
             "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
           }
         },
-        "required" : [ "activeApplications", "id", "preferenceLimit", "roundNo", "stage", "unavailableReason" ]
+        "required" : [ "activeApplications", "id", "preferenceLimit", "roundNo", "stage", "stageEndAt", "unavailableReason" ]
       },
       "CurrentUserResponse" : {
         "type" : "object",
@@ -2957,6 +3098,71 @@
         },
         "required" : [ "endAt", "stage", "startAt" ]
       },
+      "StudentApplicationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applyReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "preferenceRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonCode" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "TEACHER", "PHASE_TIMEOUT", "STUDENT_DECLINED", "CONFIRM_TIMEOUT", "STUDENT_ADMITTED", "TOPIC_WITHDRAWN", "ADMIN_REVOKED", "ALLOCATION_CLOSED", "STUDENT_EXCLUDED" ]
+          },
+          "reasonText" : {
+            "type" : [ "string", "null" ]
+          },
+          "roundNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "SUBMITTED", "WITHDRAWN", "RETURNED", "ADMITTED", "CONFIRMED", "CANCELLED" ]
+          },
+          "submittedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "applyReason", "id", "preferenceRank", "reasonCode", "reasonText", "roundNo", "status", "submittedAt", "teacherName", "topicId", "topicTitle" ]
+      },
+      "StudentApplicationsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "applications" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StudentApplicationResponse"
+            }
+          },
+          "round" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/CurrentRoundResponse"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        },
+        "required" : [ "applications", "round" ]
+      },
       "StudentResponse" : {
         "type" : "object",
         "properties" : {
@@ -2997,6 +3203,9 @@
           "reviewComment" : {
             "type" : [ "string", "null" ]
           },
+          "round" : {
+            "$ref" : "#/components/schemas/CurrentRoundResponse"
+          },
           "teacherContact" : {
             "type" : [ "string", "null" ]
           },
@@ -3010,7 +3219,7 @@
             "$ref" : "#/components/schemas/StudentTopicResponse"
           }
         },
-        "required" : [ "content", "eligibleMajors", "requirements", "reviewComment", "teacherContact", "teacherResearchArea", "teacherTitle", "topic" ]
+        "required" : [ "content", "eligibleMajors", "requirements", "reviewComment", "round", "teacherContact", "teacherResearchArea", "teacherTitle", "topic" ]
       },
       "StudentTopicResponse" : {
         "type" : "object",
@@ -3392,6 +3601,21 @@
           }
         },
         "required" : [ "overrides", "reason" ]
+      },
+      "UpdateOrderRequest" : {
+        "type" : "object",
+        "properties" : {
+          "applicationIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            },
+            "maxItems" : 3,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "applicationIds" ]
       },
       "UpdateRoundsRequest" : {
         "type" : "object",

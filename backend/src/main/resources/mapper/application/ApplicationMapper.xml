@@ -21,6 +21,29 @@
         ORDER BY r.round_no, a.preference_rank, a.id
     </select>
 
+    <!-- A withdrawal leaves a gap, which is closed when the filling stage ends (DS-2). Up to then the rank is the
+         place among the submitted ones. Needs the application a and its round r. -->
+    <sql id="rank">
+        IF(r.stage IN ('FILLING', 'PREF_FILLING') AND a.status = 'SUBMITTED',
+           (SELECT COUNT(*)
+            FROM application o
+            WHERE o.round_id = a.round_id AND o.student_id = a.student_id AND o.status = 'SUBMITTED'
+              AND o.preference_rank &lt;= a.preference_rank),
+           a.preference_rank)
+    </sql>
+
+    <!-- The columns are in the order of the record's components, which is how MyBatis maps them -->
+    <select id="selectDetailsByStudent" resultType="com.topicmatching.application.StudentApplicationResponse">
+        SELECT a.id, r.round_no, a.topic_id, t.title, p.name, <include refid="rank"/>, a.status, a.reason_code,
+               a.reason_text, a.apply_reason, a.submitted_at
+        FROM selection_round r
+        JOIN application a ON a.round_id = r.id
+        JOIN topic t ON t.id = a.topic_id
+        JOIN teacher p ON p.id = t.teacher_id
+        WHERE r.batch_id = #{batchId} AND a.student_id = #{studentId}
+        ORDER BY r.round_no DESC, a.status = 'WITHDRAWN', a.preference_rank, a.id
+    </select>
+
     <select id="selectSubmittedByTopic" resultType="com.topicmatching.application.Application">
         SELECT <include refid="columns"/>
         FROM selection_round r

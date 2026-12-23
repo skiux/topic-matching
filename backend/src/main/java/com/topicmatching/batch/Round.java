@@ -9,6 +9,8 @@ public class Round {
 
     /** Applications per topic in the first round (BR-10). */
     public static final int MAX_FIRST_APPLICATION_LIMIT = 6;
+    /** Applications per student in a round (BR-10). */
+    public static final int MAX_PREFERENCE_LIMIT = 3;
 
     private Long id;
     private long batchId;
