@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.Round;
 import com.topicmatching.batch.RoundService;
+import com.topicmatching.batch.RoundType;
 import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
@@ -164,6 +165,37 @@ public class ApplicationService {
         return ordered;
     }
 
+    /**
+     * The teacher returns an application (APP-5). The student cannot apply for the topic again (BR-17).
+     *
+     * @param reason shown to the student; null for none
+     */
+    @WriteTransaction
+    public Application returnToStudent(long userId, long applicationId, String reason) {
+        Application application = loadForTeacher(userId, applicationId);
+        long batchId = roundService.get(application.getRoundId()).getBatchId();
+
+        batchGuard.lockShared(batchId);
+        personService.lockParticipant(batchId, application.getStudentId());
+        application = load(applicationId);
+        if (application.getReasonCode() == ApplicationReason.TEACHER) {
+            return application;
+        }
+        checkDecidable(application);
+        if (application.getStatus() != ApplicationStatus.SUBMITTED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+
+        applicationLimitService.release(application.getRoundId(), application.getTopicId());
+        application.setReasonText(reason);
+        changeStatus(application, ApplicationStatus.RETURNED, ApplicationReason.TEACHER);
+        operationLogService.save(log(batchId, application).actorId(userId).action(OperationType.RETURN_APPLICATION)
+                .before(Map.of("status", ApplicationStatus.SUBMITTED))
+                .after(Map.of("status", ApplicationStatus.RETURNED))
+                .reasonCode(ApplicationReason.TEACHER.name()).reason(reason).build());
+        return application;
+    }
+
     /** The record of a withdrawn application for the topic in this round, or null if there is no record. */
     private static Application getWithdrawn(List<Application> all, long roundId, long topicId) {
         Application application = all.stream()
@@ -201,11 +233,22 @@ public class ApplicationService {
 
     @Transactional(readOnly = true)
     public Application get(long applicationId) {
-        Application application = applicationMapper.selectById(applicationId);
-        if (application == null) {
-            throw new BusinessException(ErrorCode.NOT_FOUND);
-        }
-        return application;
+        return load(applicationId);
+    }
+
+    /** The application if it is for a topic of the teacher, who never sees preferences for the allocation. */
+    @Transactional(readOnly = true)
+    public Application getForTeacher(long userId, long applicationId) {
+        return loadForTeacher(userId, applicationId);
+    }
+
+    /**
+     * Refuses a decision of the teacher unless the present stage is the one for the rank of the application and
+     * is open (BR-16). Call it while the batch is locked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireDecidable(Application application) {
+        checkDecidable(application);
     }
 
     /**
@@ -265,8 +308,36 @@ public class ApplicationService {
         changeStatus(application, ApplicationStatus.CANCELLED, reason);
     }
 
+    private Application load(long applicationId) {
+        Application application = applicationMapper.selectById(applicationId);
+        if (application == null) {
+            throw new BusinessException(ErrorCode.NOT_FOUND);
+        }
+        return application;
+    }
+
+    private Application loadForTeacher(long userId, long applicationId) {
+        long teacherId = personService.getTeacherId(userId);
+        Application application = load(applicationId);
+        if (quotaService.getTeacherId(application.getTopicId()) != teacherId
+                || roundService.get(application.getRoundId()).getRoundType() != RoundType.DUAL_SELECTION) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED);
+        }
+        return application;
+    }
+
+    private void checkDecidable(Application application) {
+        int rank = roundService.get(application.getRoundId()).getStage().processedRank();
+        if (rank == 0 || !stageService.isOpen(application.getRoundId())) {
+            throw new BusinessException(ErrorCode.STAGE_CLOSED);
+        }
+        if (application.getPreferenceRank() != rank) {
+            throw new BusinessException(ErrorCode.NOT_CURRENT_PREFERENCE_STAGE);
+        }
+    }
+
     private Application getOwn(long studentId, long applicationId) {
-        Application application = get(applicationId);
+        Application application = load(applicationId);
         if (application.getStudentId() != studentId) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
@@ -274,7 +345,7 @@ public class ApplicationService {
     }
 
     private Application getAdmitted(long applicationId) {
-        Application application = get(applicationId);
+        Application application = load(applicationId);
         if (application.getStatus() != ApplicationStatus.ADMITTED) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }

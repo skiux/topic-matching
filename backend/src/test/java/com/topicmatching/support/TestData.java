@@ -93,6 +93,14 @@ public class TestData {
         }
     }
 
+    /** Puts the round into the stage in which the teacher decides on the application. */
+    public void processingStage(long applicationId) {
+        Map<String, Object> application = jdbcClient
+                .sql("SELECT round_id, preference_rank FROM application WHERE id = ?").param(applicationId)
+                .query().singleRow();
+        stage((long) application.get("round_id"), "PROCESSING_" + application.get("preference_rank"));
+    }
+
     /** The time of the stage is over, but the administrator has not gone on. */
     public void endTime(long roundId) {
         jdbcClient.sql("""

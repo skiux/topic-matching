@@ -110,8 +110,8 @@
 | POST | `/teacher/topics/{id}/submit` | 提交审核 | FR-08 |
 | POST | `/teacher/topics/{id}/withdraw` | 撤下本人题目（发布前） | FR-08 |
 | GET | `/teacher/applications` | 本段可处理的申请 | FR-09 |
-| POST | `/teacher/applications/{id}/admit` | 录取 | FR-10 |
-| POST | `/teacher/applications/{id}/return` | 退回（可填理由） | FR-10 |
+| POST | `/teacher/applications/{id}/admit` | 录取，返回待确认的录取 | FR-10 |
+| POST | `/teacher/applications/{id}/return` | 退回；`reason` 可以不填，填写的学生可见 | FR-10 |
 | PUT | `/teacher/profile` | 维护联系方式、职称、研究方向 | §4.4 |
 
 ### 2.4 学生

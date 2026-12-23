@@ -14,6 +14,7 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
     IMPORT_INVALID(HttpStatus.BAD_REQUEST, "导入文件没有通过校验"),
     STAGE_CLOSED(HttpStatus.CONFLICT, "当前阶段不允许此操作"),
+    NOT_CURRENT_PREFERENCE_STAGE(HttpStatus.CONFLICT, "现在不处理这一志愿序号的申请"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "当前状态不允许此操作"),
     DUPLICATE_APPLICATION(HttpStatus.CONFLICT, "已提交过该题目的志愿"),
     APPLICATION_LIMIT_REACHED(HttpStatus.CONFLICT, "该题目的选报人数已满"),

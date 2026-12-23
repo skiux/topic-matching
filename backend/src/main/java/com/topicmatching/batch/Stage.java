@@ -27,4 +27,14 @@ public enum Stage {
     SKIPPED("已跳过");
 
     private final String title;
+
+    /** The rank of the applications that teachers decide on in this stage (BR-16); 0 if they decide on none. */
+    public int processedRank() {
+        return switch (this) {
+            case PROCESSING_1 -> 1;
+            case PROCESSING_2 -> 2;
+            case PROCESSING_3 -> 3;
+            default -> 0;
+        };
+    }
 }

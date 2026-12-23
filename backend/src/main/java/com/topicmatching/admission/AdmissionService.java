@@ -48,12 +48,7 @@ public class AdmissionService {
     /** A teacher admits a student who applied for one of the teacher's topics (APP-4). The student has to confirm. */
     @WriteTransaction
     public Admission admit(long userId, long applicationId) {
-        Application application = applicationService.get(applicationId);
-        long topicId = application.getTopicId();
-        long teacherId = quotaService.getTeacherId(topicId);
-        if (teacherId != personService.getTeacherId(userId)) {
-            throw new BusinessException(ErrorCode.ACCESS_DENIED);
-        }
+        Application application = applicationService.getForTeacher(userId, applicationId);
         long batchId = roundService.get(application.getRoundId()).getBatchId();
 
         batchGuard.lockShared(batchId);
@@ -62,13 +57,14 @@ public class AdmissionService {
         if (application.getStatus() == ApplicationStatus.ADMITTED) {
             return admissionMapper.selectPendingByApplication(applicationId);
         }
+        applicationService.requireDecidable(application);
         student.requireStatus(MatchStatus.UNMATCHED);
         if (application.getStatus() != ApplicationStatus.SUBMITTED) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }
 
-        Admission admission = create(student, teacherId, topicId, AdmissionSource.DUAL_SELECTION,
-                AdmissionStatus.PENDING, application);
+        Admission admission = create(student, personService.getTeacherId(userId), application.getTopicId(),
+                AdmissionSource.DUAL_SELECTION, AdmissionStatus.PENDING, application);
         operationLogService.save(log(admission).actorId(userId).action(OperationType.ADMIT)
                 .before(Map.of("application", ApplicationStatus.SUBMITTED, "student", MatchStatus.UNMATCHED))
                 .after(Map.of("status", AdmissionStatus.PENDING, "application", ApplicationStatus.ADMITTED,

@@ -34,6 +34,7 @@ class TransitionMatrixTests extends SelectionScenario {
             entry("SUBMITTED withdraw", "WITHDRAWN"), // APP-2
             entry("WITHDRAWN submit", "SUBMITTED"), // APP-3
             entry("SUBMITTED admit", "ADMITTED"), // APP-4
+            entry("SUBMITTED return", "RETURNED TEACHER"), // APP-5
             // Repeated requests
             entry("WITHDRAWN withdraw", UNCHANGED),
             entry("ADMITTED admit", UNCHANGED),
@@ -63,13 +64,14 @@ class TransitionMatrixTests extends SelectionScenario {
     void applicationTransitions(ApplicationStatus status, String operation, String expected) {
         long topicId = topic();
         long applicationId = applicationWith(status, topicId);
-        testData.stage(roundId, operation.equals("admit") ? "PROCESSING_1" : "FILLING");
+        testData.stage(roundId, List.of("admit", "return").contains(operation) ? "PROCESSING_1" : "FILLING");
 
         verify(expected, () -> applications().get(0), () -> {
             switch (operation) {
                 case "submit" -> applicationService.save(student, roundId, topicId, null);
                 case "withdraw" -> applicationService.withdraw(student, applicationId);
                 case "reorder" -> applicationService.updateOrder(student, roundId, List.of(applicationId));
+                case "return" -> applicationService.returnToStudent(teacher, applicationId, null);
                 default -> admissionService.admit(teacher, applicationId);
             }
         });
@@ -92,7 +94,8 @@ class TransitionMatrixTests extends SelectionScenario {
     }
 
     static Stream<Arguments> applicationCases() {
-        return cases(ApplicationStatus.values(), List.of("submit", "withdraw", "reorder", "admit"), APPLICATIONS);
+        return cases(ApplicationStatus.values(),
+                List.of("submit", "withdraw", "reorder", "admit", "return"), APPLICATIONS);
     }
 
     static Stream<Arguments> admissionCases() {

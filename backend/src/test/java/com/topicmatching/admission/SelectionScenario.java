@@ -74,7 +74,7 @@ abstract class SelectionScenario {
     }
 
     protected Admission admit(long applicationId) {
-        testData.stage(roundId, "PROCESSING_1");
+        testData.processingStage(applicationId);
         return admissionService.admit(teacher, applicationId);
     }
 
