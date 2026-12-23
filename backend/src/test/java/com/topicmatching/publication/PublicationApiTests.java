@@ -96,6 +96,8 @@ class PublicationApiTests {
         assertRejected(publishAs("root-admin"), HttpStatus.CONFLICT, "STAGE_CLOSED");
         roundId = testData.allocationRound(batchId, 3);
         assertRejected(publishAs("root-admin"), HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION");
+        jdbcTemplate.update("UPDATE selection_batch SET status = 'CLOSED'");
+        assertRejected(publishAs("root-admin"), HttpStatus.CONFLICT, "STAGE_CLOSED");
         roundId = 0;
         assertRejected(publishAs("root-admin"), HttpStatus.NOT_FOUND, "NOT_FOUND");
 

@@ -148,6 +148,20 @@ class StudentTopicApiTests {
     }
 
     @Test
+    @DisplayName("AC-57 调剂轮被跳过后，已匹配的学生仍可以浏览题目：当前轮次为最后一个双选轮")
+    void showsTheTopicsAfterTheAllocationIsSkipped() {
+        jdbcTemplate.update("UPDATE batch_student SET match_status = 'MATCHED'");
+        testData.stage(roundId, "CLOSED");
+        testData.stage(testData.allocationRound(batchId, 3), "SKIPPED");
+
+        assertThat(list("")).bodyJson().isLenientlyEqualTo("""
+                {"round": {"roundNo": 2, "stage": "CLOSED", "unavailableReason": "STAGE_CLOSED"},
+                 "topics": {"total": 1}}
+                """);
+        assertThat(get(topicId)).hasStatusOk();
+    }
+
+    @Test
     @DisplayName("服务端分页；关键字匹配题目名称或教师姓名")
     void pagesAndSearches() {
         topic("推荐算法", 1, computing);

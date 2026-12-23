@@ -4,23 +4,23 @@
 <mapper namespace="com.topicmatching.person.ProfileMapper">
 
     <select id="selectTeacher" resultType="com.topicmatching.person.TeacherProfileResponse">
-        SELECT teacher_no, name, title, research_area, contact FROM teacher WHERE user_id = #{userId}
+        SELECT teacher_no, name, title, research_area, contact FROM teacher WHERE id = #{teacherId}
     </select>
 
     <update id="updateTeacher">
         UPDATE teacher
         SET title = #{profile.title}, research_area = #{profile.researchArea}, contact = #{profile.contact}
-        WHERE user_id = #{userId}
+        WHERE id = #{teacherId}
     </update>
 
     <select id="selectStudent" resultType="com.topicmatching.person.StudentProfileResponse">
         SELECT s.student_no, s.name, m.name AS major_name, s.class_name, s.profile
         FROM student s
         JOIN major m ON m.id = s.major_id
-        WHERE s.user_id = #{userId}
+        WHERE s.id = #{studentId}
     </select>
 
     <update id="updateStudent">
-        UPDATE student SET profile = #{profile} WHERE user_id = #{userId}
+        UPDATE student SET profile = #{profile} WHERE id = #{studentId}
     </update>
 </mapper>

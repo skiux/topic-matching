@@ -166,16 +166,15 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
 
     /**
      * The time windows when the round is closed at the given moment. No stage begins with that; the later ones
-     * only move if the confirmation stage ends later than planned.
+     * only move if the next one should have begun already, as in {@link #advance}.
      */
     BatchSchedule close(int roundNo, Instant now) {
         List<StageWindow> windows = new ArrayList<>(stages);
         int index = indexOf(stages, new StageRef(roundNo, Stage.CONFIRMING));
-        StageWindow confirming = stages.get(index);
-        if (now.isBefore(confirming.endAt())) {
-            windows.set(index, confirming.endedAt(now));
-        } else {
-            delay(windows, index + 1, Duration.between(confirming.endAt(), now));
+        windows.set(index, stages.get(index).endedAt(now));
+        Instant next = stages.get(index + 1).startAt();
+        if (now.isAfter(next)) {
+            delay(windows, index + 1, Duration.between(next, now));
         }
         return new BatchSchedule(rounds, List.copyOf(windows));
     }
@@ -287,7 +286,7 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         });
     }
 
-    private static void requirePlausible(Instant time) {
+    static void requirePlausible(Instant time) {
         if (time.isBefore(EARLIEST) || !time.isBefore(LATEST)) {
             throw invalid("时间须在 2000 年至 2099 年之间");
         }

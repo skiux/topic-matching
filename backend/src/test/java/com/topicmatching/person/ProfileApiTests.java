@@ -18,6 +18,8 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.support.TestData;
+import com.topicmatching.user.Role;
+import com.topicmatching.user.UserService;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -28,6 +30,9 @@ class ProfileApiTests {
 
     @Autowired
     private UserDetailsService accounts;
+
+    @Autowired
+    private UserService userService;
 
     @Autowired
     private TestData testData;
@@ -84,6 +89,18 @@ class ProfileApiTests {
                 .hasStatus(HttpStatus.BAD_REQUEST);
         assertThat(get("S001", "teacher")).hasStatus(HttpStatus.FORBIDDEN);
         assertThat(get("T001", "student")).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    @Test
+    @DisplayName("没有对应学生或教师的账号（开发环境）：查询和修改都返回 403 ACCESS_DENIED")
+    void needsAPerson() {
+        userService.save("student", "password", Role.STUDENT);
+        userService.save("teacher", "password", Role.TEACHER);
+
+        for (String role : new String[] {"student", "teacher"}) {
+            assertThat(get(role, role)).hasStatus(HttpStatus.FORBIDDEN);
+            assertThat(put(role, role, "{}")).hasStatus(HttpStatus.FORBIDDEN);
+        }
     }
 
     private MvcTestResult get(String username, String area) {

@@ -13,26 +13,29 @@ import lombok.RequiredArgsConstructor;
 class ProfileService {
 
     private final ProfileMapper profileMapper;
+    private final PersonService personService;
 
     @Transactional(readOnly = true)
     public TeacherProfileResponse getTeacher(long userId) {
-        return profileMapper.selectTeacher(userId);
+        return profileMapper.selectTeacher(personService.getTeacherId(userId));
     }
 
     @WriteTransaction
     public TeacherProfileResponse updateTeacher(long userId, UpdateTeacherProfileRequest profile) {
-        profileMapper.updateTeacher(userId, profile);
-        return profileMapper.selectTeacher(userId);
+        long teacherId = personService.getTeacherId(userId);
+        profileMapper.updateTeacher(teacherId, profile);
+        return profileMapper.selectTeacher(teacherId);
     }
 
     @Transactional(readOnly = true)
     public StudentProfileResponse getStudent(long userId) {
-        return profileMapper.selectStudent(userId);
+        return profileMapper.selectStudent(personService.getStudentId(userId));
     }
 
     @WriteTransaction
     public StudentProfileResponse updateStudent(long userId, String profile) {
-        profileMapper.updateStudent(userId, profile);
-        return profileMapper.selectStudent(userId);
+        long studentId = personService.getStudentId(userId);
+        profileMapper.updateStudent(studentId, profile);
+        return profileMapper.selectStudent(studentId);
     }
 }

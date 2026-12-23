@@ -44,12 +44,12 @@ class PublicationService {
      */
     @WriteTransaction
     public PublicationResponse save(long roundId, long actorId) {
+        batchGuard.lockExclusive(roundService.get(roundId).getBatchId());
         Round round = roundService.get(roundId);
         if (round.getRoundType() != RoundType.DUAL_SELECTION) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "调剂结果在最终公示中发布");
         }
-        batchGuard.lockExclusive(round.getBatchId());
-        if (roundService.get(roundId).getStatus() != RoundStatus.CLOSED) {
+        if (round.getStatus() != RoundStatus.CLOSED) {
             throw new BusinessException(ErrorCode.STAGE_CLOSED, "本轮结算完成后才能发布公示");
         }
 

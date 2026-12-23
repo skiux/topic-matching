@@ -111,6 +111,15 @@ class StudentAdmissionApiTests {
     }
 
     @Test
+    @DisplayName("AC-29 ① 结算时被取消的录取：列表中的原因与请求的错误码都是 CONFIRM_EXPIRED")
+    void tellsThatASettledAdmissionHasExpired() {
+        jdbcTemplate.update("UPDATE admission SET status = 'CANCELLED'");
+        testData.stage(roundId, "CLOSED");
+
+        assertThatTheReasonIs("CONFIRM_EXPIRED");
+    }
+
+    @Test
     @DisplayName("没有双选轮次的录取（人工指派）也列出，不能确认或拒绝")
     void listsAManualAssignment() {
         jdbcTemplate.update("""
