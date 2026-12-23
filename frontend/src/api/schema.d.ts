@@ -4,6 +4,53 @@
  */
 
 export interface paths {
+    "/api/admin/admissions/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdmissionResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/allocation-runs/{id}": {
         parameters: {
             query?: never;
@@ -197,7 +244,7 @@ export interface paths {
             };
             requestBody: {
                 content: {
-                    "application/json": components["schemas"]["VoidRequest"];
+                    "application/json": components["schemas"]["ReasonRequest"];
                 };
             };
             responses: {
@@ -253,6 +300,100 @@ export interface paths {
                     };
                     content: {
                         "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/admissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string;
+                    source?: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultAdminAdmissionResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/manual-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AssignRequest"];
+                };
+            };
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdmissionResponse"];
                     };
                 };
                 400: components["responses"]["400"];
@@ -440,6 +581,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/batches/{batchId}/participants/{studentId}/assignable-topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    keyword?: string | null;
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path: {
+                    batchId: number;
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultAssignableTopicResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batches/{batchId}/participants/{studentId}/correct-major": {
         parameters: {
             query?: never;
@@ -462,6 +650,102 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": components["schemas"]["CorrectMajorRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/participants/{studentId}/exclude": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReasonRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/batches/{batchId}/participants/{studentId}/readmit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    batchId: number;
+                    studentId: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["ReasonRequest"];
                 };
             };
             responses: {
@@ -2999,6 +3283,28 @@ export interface components {
             reason: string;
             studentNo: string;
         };
+        AdminAdmissionResponse: {
+            className: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            majorName: string;
+            /** Format: int32 */
+            roundNo: number | null;
+            /** @enum {string} */
+            source: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+            /** @enum {string} */
+            status: "PENDING" | "EFFECTIVE" | "CANCELLED" | "REVOKED";
+            /** Format: int64 */
+            studentId: number;
+            studentName: string;
+            studentNo: string;
+            teacherName: string;
+            /** Format: int64 */
+            topicId: number;
+            topicTitle: string;
+        };
         AdminTopicResponse: {
             /** Format: int64 */
             batchId: number;
@@ -3156,6 +3462,27 @@ export interface components {
             /** Format: int64 */
             topicId: number;
         };
+        AssignRequest: {
+            exclusionConfirmed?: boolean | null;
+            reason: string;
+            /** Format: int64 */
+            studentId: number;
+            /** Format: int64 */
+            topicId: number;
+        };
+        AssignableTopicResponse: {
+            /** Format: int64 */
+            id: number;
+            /** Format: int32 */
+            majorPlaces: number;
+            ruledOut: boolean;
+            teacherName: string;
+            /** Format: int32 */
+            teacherPlaces: number;
+            title: string;
+            /** Format: int32 */
+            topicPlaces: number;
+        };
         BatchDetailsResponse: {
             /** Format: date-time */
             createdAt: string;
@@ -3306,8 +3633,18 @@ export interface components {
             occupied: number;
             title: string;
         };
+        PageResultAdminAdmissionResponse: {
+            items: components["schemas"]["AdminAdmissionResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
         PageResultAllocationDetailResponse: {
             items: components["schemas"]["AllocationDetailResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        PageResultAssignableTopicResponse: {
+            items: components["schemas"]["AssignableTopicResponse"][];
             /** Format: int64 */
             total: number;
         };
@@ -3430,6 +3767,9 @@ export interface components {
             topicOccupied: number;
             /** Format: int64 */
             unmatched: number;
+        };
+        ReasonRequest: {
+            reason: string;
         };
         ReturnRequest: {
             reason?: string | null;
@@ -3856,9 +4196,6 @@ export interface components {
             /** @enum {string} */
             role: "ADMIN" | "TEACHER" | "STUDENT";
             username: string;
-        };
-        VoidRequest: {
-            reason: string;
         };
     };
     responses: {

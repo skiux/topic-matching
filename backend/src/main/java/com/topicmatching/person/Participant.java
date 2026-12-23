@@ -18,9 +18,16 @@ public class Participant {
     /** The major when the student was added; quotas and eligibility use it, not the student's present major. */
     private long majorId;
     private MatchStatus matchStatus;
+    /** The administrator who excluded the student or took that back; null if the status has come about otherwise. */
+    private Long statusChangedBy;
     private Instant joinedAt;
     /** The administrator who added the student. */
     private Long addedBy;
+
+    /** Whether the administrator asks again for what the administrator has already done. */
+    boolean hasBeenBroughtTo(MatchStatus status, long actorId) {
+        return matchStatus == status && statusChangedBy != null && statusChangedBy == actorId;
+    }
 
     /** Rejects a student who cannot get an admission or apply for one at present. */
     public void requireStatus(MatchStatus expected) {

@@ -125,6 +125,7 @@ CREATE TABLE `batch_student` (
   `student_id` bigint NOT NULL,
   `major_id` bigint NOT NULL,
   `match_status` varchar(20) NOT NULL DEFAULT 'UNMATCHED',
+  `status_changed_by` bigint DEFAULT NULL,
   `joined_at` datetime(3) NOT NULL,
   `added_by` bigint DEFAULT NULL,
   PRIMARY KEY (`batch_id`,`student_id`),

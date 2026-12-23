@@ -33,8 +33,9 @@ import com.topicmatching.quota.QuotaService;
 import lombok.RequiredArgsConstructor;
 
 /**
- * The list of participants of a batch. Every change locks the whole batch, because until the first round starts
- * it changes the major quotas of all topics (decision 0019, item 18). Afterwards the quotas stay as they are.
+ * The list of participants of a batch. Every change of the list or of a major locks the whole batch, because until
+ * the first round starts it changes the major quotas of all topics (decision 0019, item 18). Afterwards the quotas
+ * stay as they are.
  */
 @Service
 @RequiredArgsConstructor
@@ -131,6 +132,41 @@ public class ParticipantService {
         return participantMapper.selectDetails(batchId, studentId);
     }
 
+    /**
+     * A student without an admission no longer takes part (MS-11, MS-12). What the student has submitted is
+     * cancelled.
+     */
+    @WriteTransaction
+    public ParticipantDetails exclude(long batchId, long studentId, String reason, long actorId) {
+        Participant participant = lock(batchId, studentId);
+        if (!participant.hasBeenBroughtTo(MatchStatus.EXCLUDED, actorId)) {
+            roundService.requireNotFrozen(batchId);
+            switch (participant.getMatchStatus()) {
+                case UNMATCHED, MANUAL -> applicationService.cancelForExcludedStudent(batchId, studentId);
+                case MATCHED -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION,
+                        "学生已有录取，解除后才能标记为退出");
+                default -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "学生已退出本批次");
+            }
+            changeStatus(participant, MatchStatus.EXCLUDED, OperationType.EXCLUDE_PARTICIPANT, reason, actorId);
+        }
+        return participantMapper.selectDetails(batchId, studentId);
+    }
+
+    /** An excluded student takes part again (MS-13, MS-14); the cancelled applications stay as they are. */
+    @WriteTransaction
+    public ParticipantDetails readmit(long batchId, long studentId, String reason, long actorId) {
+        Participant participant = lock(batchId, studentId);
+        MatchStatus status = roundService.isAllocationClosed(batchId) ? MatchStatus.MANUAL : MatchStatus.UNMATCHED;
+        if (!participant.hasBeenBroughtTo(status, actorId)) {
+            roundService.requireNotFrozen(batchId);
+            if (participant.getMatchStatus() != MatchStatus.EXCLUDED) {
+                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "学生没有退出本批次");
+            }
+            changeStatus(participant, status, OperationType.READMIT_PARTICIPANT, reason, actorId);
+        }
+        return participantMapper.selectDetails(batchId, studentId);
+    }
+
     /** Takes a student off the list (MS-15). */
     @WriteTransaction
     public void remove(long batchId, long studentId, long actorId) {
@@ -179,6 +215,23 @@ public class ParticipantService {
                 .map(participant -> log(participant, actorId, OperationType.ADD_PARTICIPANT)
                         .after(state(participant)).reason(reason).build())
                 .toList());
+    }
+
+    /** Enough for a change that concerns one student only. */
+    private Participant lock(long batchId, long studentId) {
+        get(batchId, studentId);
+        batchGuard.lockShared(batchId);
+        return personService.lockParticipant(batchId, studentId);
+    }
+
+    private void changeStatus(Participant participant, MatchStatus status, OperationType action, String reason,
+            long actorId) {
+        MatchStatus before = participant.getMatchStatus();
+        participant.setMatchStatus(status);
+        participant.setStatusChangedBy(actorId);
+        participantMapper.updateStatus(participant);
+        operationLogService.save(log(participant, actorId, action)
+                .before(Map.of("status", before)).after(Map.of("status", status)).reason(reason).build());
     }
 
     private Participant get(long batchId, long studentId) {

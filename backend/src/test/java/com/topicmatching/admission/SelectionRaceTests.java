@@ -167,10 +167,10 @@ class SelectionRaceTests extends SelectionScenario {
         long admitted = testData.student("S002", majorId);
         testData.participant(batchId, admitted);
         leaveToTheAdministrator();
-        admissionService.assign(admin, batchId, admitted, topicId, "原因");
+        admissionService.assign(admin, batchId, admitted, topicId, "原因", false);
 
         List<Outcome<Object>> outcomes = Race.run(List.of(
-                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"),
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false),
                 () -> {
                     pauseBriefly();
                     quotaService.updateTopicCapacity(topicId, 1, admin);

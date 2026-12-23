@@ -24,5 +24,8 @@ interface ParticipantMapper {
 
     int updateMajor(Participant participant);
 
+    /** Writes the status and who has changed it. */
+    int updateStatus(Participant participant);
+
     int delete(Participant participant);
 }

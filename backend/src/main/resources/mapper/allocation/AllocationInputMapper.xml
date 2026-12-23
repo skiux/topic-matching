@@ -53,6 +53,6 @@
         JOIN batch_student bs
             ON bs.batch_id = r.batch_id AND bs.student_id = a.student_id AND bs.match_status = #{poolStatus}
         WHERE r.batch_id = #{batchId}
-          AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED'))
+          AND <include refid="com.topicmatching.application.ApplicationMapper.rulesOut"/>
     </select>
 </mapper>

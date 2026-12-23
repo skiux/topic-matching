@@ -115,6 +115,20 @@ class StudentTopicApiTests {
     }
 
     @Test
+    @DisplayName("AC-71 ④ 取消排除后，本轮报过的题目标注不能再报，与提交时的错误码一致；下一轮可以报")
+    void showsThatACancelledApplicationIsFinal() {
+        jdbcTemplate.update("DELETE FROM application");
+        testData.application(roundId, studentId, topicId, 1, "CANCELLED", "STUDENT_EXCLUDED");
+
+        assertThatTheReasonIs("INVALID_STATE_TRANSITION");
+        assertRejected(apply(topicId), HttpStatus.CONFLICT, "INVALID_STATE_TRANSITION");
+
+        jdbcTemplate.update("UPDATE application SET round_id = ?", earlierRound);
+        assertThatTheReasonIs(null);
+        assertThat(apply(topicId)).hasStatus(HttpStatus.CREATED);
+    }
+
+    @Test
     @DisplayName("一道题目有多个不可选的原因时，取提交时先校验的一项")
     void showsTheReasonThatIsCheckedFirst() {
         jdbcTemplate.update("UPDATE topic SET occupied = capacity");

@@ -31,7 +31,7 @@
 | `teacher` | id, user_id, teacher_no, name, title, research_area, contact | 职称、研究方向、联系方式（决策 0014） |
 | `selection_batch` | id, name, status, started_by, random_seed, created_at | started_by 为启动批次的管理员，用来判断重复启动是否由同一人发出（需求规格 §9.3）；random_seed 在首次冻结时写入，之后不可修改（决策 0010） |
 | `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
-| `batch_student` | batch_id, student_id, major_id, match_status, joined_at, added_by | 参与名单，added_by 为加入该生的管理员，用来判断重复补充是否由同一人发出（需求规格 §9.3）；主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
+| `batch_student` | batch_id, student_id, major_id, match_status, status_changed_by, joined_at, added_by | 参与名单，added_by 为加入该生的管理员，用来判断重复补充是否由同一人发出（需求规格 §9.3）；主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护；status_changed_by 为标记或取消 EXCLUDED 的管理员，状态因其他原因改变时为空，用途同上 |
 | `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
 | `selection_round` | id, batch_id, round_no, round_type, status, stage, stage_changed_by, preference_limit, default_application_limit | stage_changed_by 为推进到当前阶段的管理员，用来判断重复推进是否由同一人发出（需求规格 §9.3），系统触发时为空；preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取参与学生人数（决策 0009、0020） |
 | `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
