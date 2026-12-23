@@ -1,6 +1,6 @@
 # 压测
 
-`submit-applications.js` 是冒烟压测：300 名学生登录后同时提交志愿，每人 3 条，集中在 20 道热门题。目的是确认响应时间的量级和不超额，不代替决策 0016 规定的正式压测（M6）。
+`submit-applications.js` 是冒烟压测：300 名学生登录后同时加载题目列表，各提交 3 条志愿，集中在 20 道热门题，之后每 20 秒刷新一次列表，共两次。目的是确认响应时间的量级和不超额，不代替决策 0016 规定的正式压测（M6）。
 
 需要 k6、本机的 MySQL 和 Python 3，在仓库根目录执行：
 
@@ -27,8 +27,8 @@
 4. 运行压测，然后执行核对：
 
    ```bash
-   k6 run -e ROUND_ID=<round_id> -e FIRST_TOPIC_ID=<first_topic_id> perf/submit-applications.js
+   k6 run -e BATCH_ID=<batch_id> -e ROUND_ID=<round_id> -e FIRST_TOPIC_ID=<first_topic_id> perf/submit-applications.js
    python3 perf/check_invariants.py topic_matching_perf <batch_id>
    ```
 
-`submit_accepted` 应等于有效志愿数，即 20 道题 × 选报上限 6 = 120；`submit_refused` 是规则要求的拒绝；`submit_failed` 必须为 0。
+`submit_accepted` 应等于有效志愿数，即 20 道题 × 选报上限 6 = 120；`submit_refused` 是规则要求的拒绝；`failed` 必须为 0。`submit_time`、`list_time` 分别是提交和加载列表的响应时间。
