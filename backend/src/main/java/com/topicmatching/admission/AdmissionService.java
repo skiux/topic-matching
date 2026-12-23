@@ -10,7 +10,10 @@ import com.topicmatching.application.ApplicationReason;
 import com.topicmatching.application.ApplicationService;
 import com.topicmatching.application.ApplicationStatus;
 import com.topicmatching.batch.BatchGuard;
+import com.topicmatching.batch.Round;
 import com.topicmatching.batch.RoundService;
+import com.topicmatching.batch.Stage;
+import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.transaction.WriteTransaction;
@@ -38,6 +41,7 @@ public class AdmissionService {
     private final AdmissionMapper admissionMapper;
     private final BatchGuard batchGuard;
     private final RoundService roundService;
+    private final StageService stageService;
     private final PersonService personService;
     private final QuotaService quotaService;
     private final PlaceService placeService;
@@ -81,7 +85,7 @@ public class AdmissionService {
         if (admission.hasBeenDecidedBy(userId, AdmissionStatus.EFFECTIVE)) {
             return admission;
         }
-        requirePending(admission);
+        requireConfirmable(admission);
 
         applicationService.confirm(admission.getApplicationId());
         decide(admission, AdmissionStatus.EFFECTIVE, userId);
@@ -100,7 +104,7 @@ public class AdmissionService {
         if (admission.hasBeenDecidedBy(userId, AdmissionStatus.CANCELLED)) {
             return admission;
         }
-        requirePending(admission);
+        requireConfirmable(admission);
 
         end(admission, student, AdmissionStatus.CANCELLED, userId, OperationType.DECLINE_ADMISSION,
                 ApplicationReason.STUDENT_DECLINED, null);
@@ -226,6 +230,20 @@ public class AdmissionService {
     private Participant lock(Admission admission) {
         batchGuard.lockShared(admission.getBatchId());
         return personService.lockParticipant(admission.getBatchId(), admission.getStudentId());
+    }
+
+    /** The student answers in the confirmation stage of the round; the settlement ends what is left (BR-03). */
+    private void requireConfirmable(Admission admission) {
+        if (admission.getSource() == AdmissionSource.DUAL_SELECTION) {
+            Round round = roundService.get(admission.getRoundId());
+            if (!round.hasBegun(Stage.CONFIRMING)) {
+                throw new BusinessException(ErrorCode.STAGE_CLOSED, "确认阶段还没有开始");
+            }
+            if (!stageService.isOpen(round.getId())) {
+                throw new BusinessException(ErrorCode.CONFIRM_EXPIRED);
+            }
+        }
+        requirePending(admission);
     }
 
     private static void requirePending(Admission admission) {

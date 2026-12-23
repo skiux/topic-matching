@@ -1,5 +1,8 @@
 package com.topicmatching.admission;
 
+import java.time.Instant;
+import java.util.List;
+
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
@@ -10,6 +13,10 @@ interface AdmissionMapper {
 
     /** The pending admission that belongs to an application. */
     Admission selectPendingByApplication(long applicationId);
+
+    /** The latest first. */
+    List<StudentAdmissionResponse> selectForStudent(@Param("batchId") long batchId,
+            @Param("studentId") long studentId, @Param("now") Instant now);
 
     /** Inserts the admission and sets its generated id. */
     int insert(Admission admission);

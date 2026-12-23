@@ -36,7 +36,7 @@ public class Round {
     }
 
     /** Whether one of the stages of this round is over or going on. */
-    boolean hasBegun(Stage other) {
+    public boolean hasBegun(Stage other) {
         return hasStarted() && stage.compareTo(other) >= 0;
     }
 

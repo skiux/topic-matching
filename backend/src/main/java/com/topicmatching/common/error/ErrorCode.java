@@ -26,6 +26,7 @@ public enum ErrorCode {
     TEACHER_QUOTA_EXHAUSTED(HttpStatus.CONFLICT, "教师名额已满"),
     STUDENT_ALREADY_ADMITTED(HttpStatus.CONFLICT, "学生在本批次已有录取"),
     STUDENT_EXCLUDED_FROM_BATCH(HttpStatus.CONFLICT, "学生已退出本批次"),
+    CONFIRM_EXPIRED(HttpStatus.CONFLICT, "确认时间已过"),
     CAPACITY_BELOW_OCCUPIED(HttpStatus.CONFLICT, "名额低于已占用的数量"),
     QUOTA_SUM_EXCEEDED(HttpStatus.CONFLICT, "题目容量之和超过教师名额"),
     SUPPLY_INSUFFICIENT(HttpStatus.CONFLICT, "可录名额不足"),

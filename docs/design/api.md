@@ -123,7 +123,7 @@
 | POST | `/student/applications` | 提交志愿，可以填写申请理由 | FR-12 |
 | PUT | `/student/rounds/{id}/application-order` | 保存志愿顺序：`applicationIds` 须恰好是本人本轮全部 SUBMITTED 的志愿 | FR-12 |
 | POST | `/student/applications/{id}/withdraw` | 撤回志愿 | FR-12 |
-| GET | `/student/admissions` | 本人录取结果 | FR-13 |
+| GET | `/student/admissions?batchId=` | 本人在该批次的全部录取，新的在前；待确认的带确认阶段的时间和目前不能确认的原因 | FR-13 |
 | POST | `/student/admissions/{id}/confirm`、`/student/admissions/{id}/decline` | 确认或拒绝录取 | FR-13 |
 | GET | `/student/allocation-result` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因；调剂提交前返回 404 | FR-05、§7.8 |
 | PUT | `/student/profile` | 维护个人简介和技能 | §4.4 |

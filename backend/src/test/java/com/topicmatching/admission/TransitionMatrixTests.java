@@ -144,6 +144,7 @@ class TransitionMatrixTests extends SelectionScenario {
 
     private long admissionWith(AdmissionStatus status) {
         long admissionId = admit(apply(topic())).getId();
+        testData.stage(roundId, "CONFIRMING");
         switch (status) {
             case PENDING -> { }
             case EFFECTIVE -> admissionService.confirm(student, admissionId);
