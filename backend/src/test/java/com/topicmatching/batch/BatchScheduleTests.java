@@ -26,6 +26,7 @@ class BatchScheduleTests {
     private static final Instant START = Instant.parse("2027-03-01T01:00:00Z");
     private static final RoundSettings DUAL = new RoundSettings(3, 6);
     private static final RoundSettings ALLOCATION = new RoundSettings(3, null);
+    private static final StageRef CONFIRMING = new StageRef(1, Stage.CONFIRMING);
 
     private final BatchSchedule template = BatchSchedule.create(2, START);
 
@@ -242,9 +243,9 @@ class BatchScheduleTests {
     @Test
     @DisplayName("决策 0019 第 12 条 关闭一轮：提前时只有确认阶段在此刻结束，下一轮的时间不变；逾期时之后各阶段顺延")
     void closingARoundMovesTheNextOneOnlyIfItIsLate() {
-        assertThat(days(template.close(1, START.plus(Duration.ofDays(17))))).contains("1 PROCESSING_3 14-16",
+        assertThat(days(template.end(CONFIRMING, START.plus(Duration.ofDays(17))))).contains("1 PROCESSING_3 14-16",
                 "1 CONFIRMING 16-17", "2 FILLING 18-21");
-        assertThat(days(template.close(1, START.plus(Duration.ofDays(20))))).contains("1 PROCESSING_3 14-16",
+        assertThat(days(template.end(CONFIRMING, START.plus(Duration.ofDays(20))))).contains("1 PROCESSING_3 14-16",
                 "1 CONFIRMING 16-18", "2 FILLING 20-23").endsWith("3 PREF_FILLING 31-33");
     }
 
@@ -263,10 +264,23 @@ class BatchScheduleTests {
     void closingARoundInAGapKeepsTheNextOne() {
         BatchSchedule withGap = adjust(template, 2, Stage.FILLING, 20, 23, 2);
 
-        assertThat(days(withGap.close(1, START.plus(Duration.ofDays(19))))).contains("1 CONFIRMING 16-18",
+        assertThat(days(withGap.end(CONFIRMING, START.plus(Duration.ofDays(19))))).contains("1 CONFIRMING 16-18",
                 "2 FILLING 20-23", "2 PROCESSING_1 23-25");
-        assertThat(days(withGap.close(1, START.plus(Duration.ofDays(21))))).contains("1 CONFIRMING 16-18",
+        assertThat(days(withGap.end(CONFIRMING, START.plus(Duration.ofDays(21))))).contains("1 CONFIRMING 16-18",
                 "2 FILLING 21-24", "2 PROCESSING_1 24-26");
+    }
+
+    @Test
+    @DisplayName("AS-2 调剂志愿填报结束：提前时在此刻结束，逾期时时间窗不变；之后的阶段没有时间窗，不能直接推进")
+    void theFillingStageOfTheAllocationRoundIsTheLastWindow() {
+        StageRef filling = new StageRef(3, Stage.PREF_FILLING);
+
+        assertThat(days(template.end(filling, START.plus(Duration.ofDays(30))))).endsWith("3 PREF_FILLING 29-30");
+        assertThat(template.end(filling, START.plus(Duration.ofDays(40))).stages()).isEqualTo(template.stages());
+        assertThat(template.next(filling)).isEqualTo(new StageRef(3, Stage.PREF_CLOSED));
+        for (Stage stage : List.of(Stage.PREF_CLOSED, Stage.FROZEN, Stage.COMMITTED, Stage.SKIPPED)) {
+            assertThat(template.next(new StageRef(3, stage))).isNull();
+        }
     }
 
     private static BatchSchedule advanceOnDay(BatchSchedule schedule, int day) {

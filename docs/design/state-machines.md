@@ -274,7 +274,7 @@ TOPIC_REVIEW 的时间窗同样可以提前推进或延长，之后各阶段按�
 
 | 编号 | 从 | 到 | 触发者 | 条件 | 原因码或结果 |
 | --- | --- | --- | --- | --- | --- |
-| AS-1 | —（轮次未开始） | PREF_FILLING | 管理员 | 最后一个双选轮已关闭；调剂轮未被跳过；核对通过（RECONCILIATION_FAILED） | 轮次 未开始 → 进行中（RND-1）；冻结调剂志愿个数上限和各题选报上限（默认调剂池人数） |
+| AS-1 | —（轮次未开始） | PREF_FILLING | 管理员 | 最后一个双选轮已关闭；调剂轮未被跳过；核对通过（RECONCILIATION_FAILED） | 轮次 未开始 → 进行中（RND-1）；冻结调剂志愿个数上限和各题选报上限（默认参与学生人数，决策 0020） |
 | AS-2 | PREF_FILLING | PREF_CLOSED | 管理员 | 核对通过 | 调剂志愿填报结束；每名学生的调剂志愿序号规范化为 1..n（决策 0019 第 3 条） |
 | AS-3 | PREF_CLOSED | FROZEN | 管理员（冻结） | 前置条件（SRS §7.1，ALLOCATION_NOT_READY）；本轮没有 COMMITTED 的运行记录（ALLOCATION_ALREADY_EXECUTED）；核对通过；供需检查的警告须管理员确认并填写原因（CONFIRMATION_REQUIRED） | 首次冻结时生成 seed 并写入批次；写入快照；调剂池学生按 MS-6 置为 ALLOCATING；运行记录按 RUN-1 新建为 PLANNED，写入明细；重新冻结时把输入差异写入流水 |
 | AS-4 | FROZEN | COMMITTED | 管理员（按调剂轮提交该轮 PLANNED 的运行记录） | 本轮没有 COMMITTED 的运行记录（ALLOCATION_ALREADY_EXECUTED）；是调剂轮，且处于 FROZEN，即本轮恰有一个 PLANNED 的运行记录（ALLOCATION_NOT_READY）；核对通过（RECONCILIATION_FAILED）；实时数据与快照一致（否则按 AS-6 处理） | 见第 8.2 节 |

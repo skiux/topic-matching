@@ -162,6 +162,42 @@ class StudentTopicApiTests {
     }
 
     @Test
+    @DisplayName("AC-64 ①⑤、AC-41 调剂轮只列出余量池中本人可以选的题目；提交其他题目被拒绝，不新增志愿")
+    void listsOnlyThePoolInTheAllocationRound() {
+        long full = topic("已满", 1, computing);
+        long majorFull = topic("本专业已满", 2, computing);
+        long software = topic("软件测试", 1, this.software);
+        long returned = topic("被退回", 1, computing);
+        long declined = topic("已拒绝", 1, computing);
+        jdbcTemplate.update("UPDATE topic SET occupied = 1 WHERE id = ?", full);
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota WHERE topic_id = ?", majorFull);
+        testData.application(earlierRound, studentId, returned, 2, "RETURNED", "TEACHER");
+        testData.application(roundId, studentId, declined, 1, "CANCELLED", "STUDENT_DECLINED");
+        testData.stage(roundId, "CLOSED");
+        roundId = testData.allocationRound(batchId, 3);
+        jdbcTemplate.update("""
+                INSERT INTO round_topic_limit (round_id, topic_id, application_limit) SELECT ?, id, 2 FROM topic
+                """, roundId);
+        testData.stage(roundId, "PREF_FILLING");
+
+        for (String parameters : new String[] {"", "&availableOnly=true"}) {
+            assertThat(list(parameters)).bodyJson().isLenientlyEqualTo("""
+                    {"round": {"roundNo": 3, "stage": "PREF_FILLING", "unavailableReason": null},
+                     "topics": {"total": 1, "items": [{"id": %d, "unavailableReason": null}]}}
+                    """.formatted(topicId));
+        }
+        assertRejected(apply(full), HttpStatus.CONFLICT, "TOPIC_QUOTA_EXHAUSTED");
+        assertRejected(apply(majorFull), HttpStatus.CONFLICT, "MAJOR_QUOTA_EXHAUSTED");
+        assertRejected(apply(software), HttpStatus.CONFLICT, "TOPIC_NOT_ELIGIBLE");
+        assertRejected(apply(returned), HttpStatus.CONFLICT, "REAPPLY_NOT_ALLOWED");
+        assertRejected(apply(declined), HttpStatus.CONFLICT, "REAPPLY_NOT_ALLOWED");
+        assertThat(apply(topicId)).hasStatus(HttpStatus.CREATED);
+        assertThat(jdbcTemplate.queryForList("SELECT topic_id FROM application WHERE round_id = ?", Long.class,
+                roundId)).containsExactly(topicId);
+        assertThat(get(full)).hasStatusOk();
+    }
+
+    @Test
     @DisplayName("服务端分页；关键字匹配题目名称或教师姓名")
     void pagesAndSearches() {
         topic("推荐算法", 1, computing);

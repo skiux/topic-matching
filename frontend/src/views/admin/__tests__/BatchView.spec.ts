@@ -115,7 +115,7 @@ describe('批次页面', () => {
     expect(page.text()).not.toContain('未保存的修改')
   })
 
-  it('增加的双选轮取默认值，清空调剂轮的选报上限表示取调剂池人数', async () => {
+  it('增加的双选轮取默认值，清空调剂轮的选报上限表示取参与学生人数', async () => {
     const batch = draft()
     batch.rounds[1]!.defaultApplicationLimit = 5
     const { page, writes } = await openBatch(() => batch, {

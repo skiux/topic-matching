@@ -72,7 +72,7 @@ const rounds = computed(() => [
         :precision="0"
         :disabled="!!round.frozen || undefined"
       />
-      <span v-if="round.field === 'allocationRound'" class="hint">留空表示取调剂池人数</span>
+      <span v-if="round.field === 'allocationRound'" class="hint">留空表示取参与学生人数</span>
     </el-form-item>
   </fieldset>
 </template>

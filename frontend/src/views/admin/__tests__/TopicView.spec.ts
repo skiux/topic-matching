@@ -271,12 +271,12 @@ describe('专业配额', () => {
 })
 
 describe('选报上限', () => {
-  it('按轮保存；调剂轮没有设置时取调剂池人数', async () => {
+  it('按轮保存；调剂轮没有设置时取参与学生人数', async () => {
     const { page, writes } = await openTopic(undefined, {
       'PUT /api/admin/rounds/2/topic-limits': () => ({ status: 200, body: [] }),
     })
     const input = round(page, 2).get('input')
-    expect(input.attributes('placeholder')).toBe('调剂池人数')
+    expect(input.attributes('placeholder')).toBe('参与学生人数')
 
     await input.setValue('8')
     await click(button(round(page, 2), '保存上限'))

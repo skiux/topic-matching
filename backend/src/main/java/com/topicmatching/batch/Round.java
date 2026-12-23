@@ -23,7 +23,7 @@ public class Round {
     private Long stageChangedBy;
     /** How many applications a student may have in this round. */
     private int preferenceLimit;
-    /** How many applications a topic may have unless it has a limit of its own; null for the size of the pool. */
+    /** How many applications a topic may have unless it has a limit of its own; null for one per participant. */
     private Integer defaultApplicationLimit;
 
     /** Whether students can change their applications. */

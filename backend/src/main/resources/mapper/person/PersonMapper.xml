@@ -39,6 +39,10 @@
         FOR UPDATE
     </select>
 
+    <select id="countParticipants" resultType="int">
+        SELECT COUNT(*) FROM batch_student WHERE batch_id = #{batchId}
+    </select>
+
     <select id="selectUnmatchedExists" resultType="boolean">
         SELECT EXISTS (SELECT 1 FROM batch_student WHERE batch_id = #{batchId} AND match_status = 'UNMATCHED')
     </select>

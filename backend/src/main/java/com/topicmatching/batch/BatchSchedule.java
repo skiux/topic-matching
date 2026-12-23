@@ -133,11 +133,15 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
 
     /**
      * The stage to which the administrator can go on from the given one; null if there is none. A dual selection
-     * round ends with CLOSED, which has no time window.
+     * round ends with CLOSED and the filling stage of the allocation round with PREF_CLOSED, which have no time
+     * window. From there on the allocation decides on the stage.
      */
     StageRef next(StageRef stage) {
         if (stage.stage() == Stage.CONFIRMING) {
             return new StageRef(stage.roundNo(), Stage.CLOSED);
+        }
+        if (stage.stage() == Stage.PREF_FILLING) {
+            return new StageRef(stage.roundNo(), Stage.PREF_CLOSED);
         }
         List<StageRef> withWindow = stagesOf(rounds);
         int index = withWindow.indexOf(stage.stage() == Stage.CLOSED
@@ -165,16 +169,15 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
     }
 
     /**
-     * The time windows when the round is closed at the given moment. No stage begins with that; the later ones
+     * The time windows when the stage is left at the given moment for one without a time window. The later ones
      * only move if the next one should have begun already, as in {@link #advance}.
      */
-    BatchSchedule close(int roundNo, Instant now) {
+    BatchSchedule end(StageRef stage, Instant now) {
         List<StageWindow> windows = new ArrayList<>(stages);
-        int index = indexOf(stages, new StageRef(roundNo, Stage.CONFIRMING));
+        int index = indexOf(stages, stage);
         windows.set(index, stages.get(index).endedAt(now));
-        Instant next = stages.get(index + 1).startAt();
-        if (now.isAfter(next)) {
-            delay(windows, index + 1, Duration.between(next, now));
+        if (index + 1 < stages.size() && now.isAfter(stages.get(index + 1).startAt())) {
+            delay(windows, index + 1, Duration.between(stages.get(index + 1).startAt(), now));
         }
         return new BatchSchedule(rounds, List.copyOf(windows));
     }

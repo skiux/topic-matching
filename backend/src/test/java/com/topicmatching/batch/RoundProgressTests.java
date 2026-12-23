@@ -11,6 +11,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
@@ -295,12 +296,10 @@ class RoundProgressTests extends RoundScenario {
     @ParameterizedTest(name = "{0}: {1} -> {2}")
     @CsvSource({"1, FILLING, 1 PROCESSING_1", "1, PROCESSING_1, 1 PROCESSING_2", "1, PROCESSING_2, 1 PROCESSING_3",
             "1, PROCESSING_3, 1 CONFIRMING", "1, CONFIRMING, 1 CLOSED", "1, CLOSED, 2 FILLING",
-            "2, FILLING, 2 PROCESSING_1"})
-    @DisplayName("AC-32 DS-1 至 DS-5 只能从当前阶段推进到下一阶段；同一管理员重复请求返回当前数据，他人和其他阶段被拒绝")
+            "2, FILLING, 2 PROCESSING_1", "2, CLOSED, 3 PREF_FILLING", "3, PREF_FILLING, 3 PREF_CLOSED"})
+    @DisplayName("AC-32 DS-1 至 DS-5、AS-1、AS-2 只能从当前阶段推进到下一阶段；同一管理员重复请求返回当前数据，他人和其他阶段被拒绝")
     void goesFromEachStageToTheNextOnly(int roundNo, Stage stage, String expected) {
-        if (roundNo == 2) {
-            testData.stage(firstRound, "CLOSED");
-        }
+        rounds.subList(0, roundNo - 1).forEach(round -> testData.stage(round.getId(), "CLOSED"));
         testData.stage(rounds.get(roundNo - 1).getId(), stage.name());
         jdbcTemplate.update("UPDATE selection_round SET stage_changed_by = NULL");
         StageRef present = new StageRef(roundNo, stage);
@@ -329,6 +328,19 @@ class RoundProgressTests extends RoundScenario {
         long otherAdmin = testData.admin("other-admin");
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
                 () -> advanceService.advance(target, present, null, otherAdmin));
+    }
+
+    @ParameterizedTest
+    @EnumSource(names = {"PREF_CLOSED", "FROZEN", "COMMITTED", "SKIPPED"})
+    @DisplayName("AS-2 之后的阶段由调剂决定，不能用推进接口改变")
+    void leavesTheRestToTheAllocation(Stage stage) {
+        rounds.subList(0, 2).forEach(round -> testData.stage(round.getId(), "CLOSED"));
+        long allocationRound = rounds.get(2).getId();
+        testData.stage(allocationRound, stage.name());
+
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION, () -> advanceService.getPreview(allocationRound));
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> advanceService.advance(allocationRound, new StageRef(3, stage), null, admin));
     }
 
     @Test

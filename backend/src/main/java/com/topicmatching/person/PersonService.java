@@ -94,6 +94,12 @@ public class PersonService {
         return participant;
     }
 
+    /** Whatever their match status is. */
+    @Transactional(readOnly = true)
+    public int countParticipants(long batchId) {
+        return personMapper.countParticipants(batchId);
+    }
+
     /** Whether there are participants without an admission who still take part. */
     @Transactional(readOnly = true)
     public boolean hasUnmatched(long batchId) {
