@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.person.ParticipantMapper">
+
+    <sql id="details">
+        SELECT s.id AS "student.id", s.student_no AS "student.number", s.name AS "student.name",
+               s.class_name AS "student.className", m.id AS "major.id", m.name AS "major.name",
+               pm.id AS "presentMajor.id", pm.name AS "presentMajor.name", bs.match_status
+        FROM batch_student bs
+        JOIN student s ON s.id = bs.student_id
+        JOIN major m ON m.id = bs.major_id
+        JOIN major pm ON pm.id = s.major_id
+    </sql>
+
+    <sql id="matchesQuery">
+        WHERE bs.batch_id = #{batchId}
+        <if test="query.keyword != null">
+            AND (INSTR(s.student_no, #{query.keyword}) > 0 OR INSTR(s.name, #{query.keyword}) > 0)
+        </if>
+        <if test="query.majorId != null">AND bs.major_id = #{query.majorId}</if>
+        <if test="query.matchStatus != null">AND bs.match_status = #{query.matchStatus}</if>
+    </sql>
+
+    <select id="selectDetails" resultType="com.topicmatching.person.ParticipantDetails">
+        <include refid="details"/>
+        WHERE bs.batch_id = #{batchId} AND bs.student_id = #{studentId}
+    </select>
+
+    <select id="selectPage" resultType="com.topicmatching.person.ParticipantDetails">
+        <include refid="details"/>
+        <include refid="matchesQuery"/>
+        ORDER BY s.student_no
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM batch_student bs
+        JOIN student s ON s.id = bs.student_id
+        <include refid="matchesQuery"/>
+    </select>
+
+    <select id="selectStudentIds" resultType="long">
+        SELECT student_id FROM batch_student WHERE batch_id = #{batchId}
+    </select>
+
+    <insert id="insert">
+        INSERT INTO batch_student (batch_id, student_id, major_id, match_status, joined_at, added_by)
+        VALUES
+        <foreach collection="participants" item="participant" separator=",">
+            (#{participant.batchId}, #{participant.studentId}, #{participant.majorId}, #{participant.matchStatus},
+             #{participant.joinedAt}, #{participant.addedBy})
+        </foreach>
+    </insert>
+
+    <update id="updateMajor">
+        UPDATE batch_student
+        SET major_id = #{majorId}
+        WHERE batch_id = #{batchId} AND student_id = #{studentId}
+    </update>
+
+    <delete id="delete">
+        DELETE FROM batch_student WHERE batch_id = #{batchId} AND student_id = #{studentId}
+    </delete>
+</mapper>

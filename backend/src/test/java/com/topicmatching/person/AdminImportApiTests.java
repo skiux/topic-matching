@@ -78,7 +78,8 @@ class AdminImportApiTests {
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(BrowserClient.<Map<String, Object>>json(response, "$"))
                 .containsEntry("created", 2).containsEntry("updated", 0).containsEntry("unchanged", 0);
-        assertThat(BrowserClient.<List<String>>json(response, "$.accounts[*].username")).containsExactly("S001", "S002");
+        assertThat(BrowserClient.<List<String>>json(response, "$.accounts[*].username"))
+                .containsExactly("S001", "S002");
         assertThat(BrowserClient.<List<String>>json(response, "$.accounts[*].name")).containsExactly("张三", "李四");
         assertThat(students()).containsExactly("S001 S001 STUDENT 张三 软件工程 一班", "S002 S002 STUDENT 李四 Network 二班");
 
@@ -87,9 +88,10 @@ class AdminImportApiTests {
         loggedIn("S001", passwords.get(0));
         loggedIn("S002", passwords.get(1));
         List<Long> accounts = jdbcTemplate.queryForList("SELECT user_id FROM student ORDER BY student_no", Long.class);
+        String created = " by admin -> {\"role\": \"STUDENT\", \"enabled\": true}";
         assertThat(testData.operationLogs()).containsExactly(
-                "CREATE_ACCOUNT ACCOUNT " + accounts.get(0) + " by admin -> {\"role\": \"STUDENT\", \"enabled\": true}",
-                "CREATE_ACCOUNT ACCOUNT " + accounts.get(1) + " by admin -> {\"role\": \"STUDENT\", \"enabled\": true}");
+                "CREATE_ACCOUNT ACCOUNT " + accounts.get(0) + created,
+                "CREATE_ACCOUNT ACCOUNT " + accounts.get(1) + created);
 
         assertThat(output.toString()).doesNotContain(passwords).doesNotContain("张三");
         // Spring MVC logs response objects at debug level
@@ -202,7 +204,8 @@ class AdminImportApiTests {
     @DisplayName("没有文件、请求体残缺或不是上传：400 VALIDATION_FAILED")
     void refusesRequestsWithoutAFile() {
         assertRejected(admin.post(STUDENTS, "{}"), ErrorCode.VALIDATION_FAILED);
-        assertRejected(admin.postMultipart(STUDENTS, BodyPublishers.ofString("--boundary--\r\n")), ErrorCode.VALIDATION_FAILED);
+        assertRejected(admin.postMultipart(STUDENTS, BodyPublishers.ofString("--boundary--\r\n")),
+                ErrorCode.VALIDATION_FAILED);
         assertRejected(admin.postMultipart(STUDENTS, BodyPublishers.ofString(
                 "--boundary\r\nContent-Disposition: form-data; name=\"file\"")), ErrorCode.VALIDATION_FAILED);
     }

@@ -11,5 +11,7 @@ public enum EntityType {
     ROUND,
     APPLICATION,
     ADMISSION,
-    ACCOUNT
+    ACCOUNT,
+    STUDENT,
+    PARTICIPANT
 }

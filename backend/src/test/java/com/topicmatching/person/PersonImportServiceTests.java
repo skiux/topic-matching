@@ -53,7 +53,8 @@ class PersonImportServiceTests {
         ImportResponse response = importService.saveStudents(rows, accounts(rows), admin);
 
         assertThat(response.created()).isEqualTo(1000);
-        assertThat(count("student s JOIN sys_user u ON u.id = s.user_id AND u.username = s.student_no")).isEqualTo(1000);
+        assertThat(count("student s JOIN sys_user u ON u.id = s.user_id AND u.username = s.student_no"))
+                .isEqualTo(1000);
         assertThat(count("operation_log l JOIN sys_user u ON u.id = l.entity_id")).isEqualTo(1000);
     }
 

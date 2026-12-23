@@ -207,6 +207,17 @@ public class ApplicationService {
     }
 
     /**
+     * Whether a teacher or the student still has to decide on an application of the student. There are none in
+     * closed rounds. Stable while the batch or the student is locked.
+     */
+    @Transactional(readOnly = true)
+    public boolean hasOpenApplications(long batchId, long studentId) {
+        return applicationMapper.selectByStudent(batchId, studentId).stream()
+                .anyMatch(application -> application.getStatus() == ApplicationStatus.SUBMITTED
+                        || application.getStatus() == ApplicationStatus.ADMITTED);
+    }
+
+    /**
      * Marks a submitted application as admitted and cancels the student's other submitted ones of the round
      * (APP-4, APP-7). Part of an admission, which holds the lock on the student and logs it.
      */

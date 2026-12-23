@@ -21,17 +21,18 @@ class NumberColumn {
     private final TableErrors errors;
     private final Map<String, Integer> rows = new HashMap<>();
 
-    /** Reports a number that is missing, invalid or repeated in the file. */
-    void check(TableRow row) {
+    /** Reports a number that is missing, invalid or repeated in the file, and returns false. */
+    boolean check(TableRow row) {
         String number = row.get(name);
         if (!VALID.matcher(number).matches()) {
             errors.add(row, name, number.isEmpty() ? "不能为空" : "只能包含字母、数字、“-”和“_”，最多 50 个字符");
-            return;
+            return false;
         }
         Integer first = rows.putIfAbsent(key(number), row.number());
         if (first != null) {
             errors.add(row, name, "与第 " + first + " 行重复");
         }
+        return first == null;
     }
 
     static List<String> of(List<TableRow> rows, String name) {

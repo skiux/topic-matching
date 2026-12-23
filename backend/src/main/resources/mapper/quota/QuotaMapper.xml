@@ -83,6 +83,22 @@
         FOR UPDATE
     </select>
 
+    <select id="selectApprovedTopicQuotas" resultType="com.topicmatching.quota.TopicMajorQuota">
+        SELECT t.id AS topic_id, t.title, t.capacity, m.id AS major_id, m.name AS major_name,
+               q.calculated_quota, q.override_quota, q.occupied
+        FROM topic t
+        JOIN topic_major_quota q ON q.topic_id = t.id
+        JOIN major m ON m.id = q.major_id
+        WHERE t.batch_id = #{batchId} AND t.review_status = 'APPROVED'
+        ORDER BY t.id, m.id
+    </select>
+
+    <update id="updateCalculatedQuota">
+        UPDATE topic_major_quota
+        SET calculated_quota = #{calculatedQuota}
+        WHERE topic_id = #{topicId} AND major_id = #{majorId}
+    </update>
+
     <insert id="insertMajorQuota">
         INSERT INTO topic_major_quota (topic_id, major_id, calculated_quota)
         VALUES (#{topicId}, #{majorId}, #{calculatedQuota})

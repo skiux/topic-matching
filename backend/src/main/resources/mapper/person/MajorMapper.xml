@@ -6,6 +6,10 @@
         SELECT id, name FROM major ORDER BY id
     </select>
 
+    <select id="selectById" resultType="com.topicmatching.person.Major">
+        SELECT id, name FROM major WHERE id = #{id}
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO major (name) VALUES (#{name})
     </insert>

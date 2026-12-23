@@ -1,5 +1,7 @@
 package com.topicmatching.person;
 
+import java.time.Instant;
+
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 
@@ -16,6 +18,9 @@ public class Participant {
     /** The major when the student was added; quotas and eligibility use it, not the student's present major. */
     private long majorId;
     private MatchStatus matchStatus;
+    private Instant joinedAt;
+    /** The administrator who added the student. */
+    private Long addedBy;
 
     /** Rejects a student who cannot get an admission or apply for one at present. */
     public void requireStatus(MatchStatus expected) {
