@@ -112,7 +112,7 @@
 | POST | `/admin/batches/{id}/publications` | 发布最终公示，见第 2.10 节 | FR-06 |
 | POST | `/admin/batches/{id}/close` | 结束批次，响应与 `GET /admin/batches/{id}` 相同，见第 2.10 节 | FR-04 |
 | GET | `/admin/batches/{id}/results/export` | 导出 .xlsx，见第 2.13 节 | FR-07 |
-| GET | `/admin/operation-logs` | 按学生、题目、批次查询流水 | BR-14 |
+| GET | `/admin/operation-logs?batchId=&studentNo=&topicId=&page=&size=` | 按批次、学号、题目查询流水，至少给出一个条件；按写入顺序排列。`actor` 为用户名，系统触发时为 null（SYSTEM）；`before`、`after` 为变更前后的状态 | BR-14 |
 
 ### 2.3 教师
 

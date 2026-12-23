@@ -1361,6 +1361,51 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/operation-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: {
+                    batchId?: number;
+                    studentNo?: string;
+                    topicId?: number;
+                    page?: number;
+                    size?: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PageResultOperationLogResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rounds/{id}/advance": {
         parameters: {
             query?: never;
@@ -3752,6 +3797,34 @@ export interface components {
             password: string;
             user: components["schemas"]["UserResponse"];
         };
+        OperationLogResponse: {
+            /** @enum {string} */
+            action: "CREATE_BATCH" | "UPDATE_ROUNDS" | "START_BATCH" | "ADVANCE_STAGE" | "EXTEND_STAGE" | "CLOSE_BATCH" | "CREATE_TOPIC" | "UPDATE_TOPIC" | "SUBMIT_TOPIC" | "REVIEW_TOPIC" | "WITHDRAW_TOPIC" | "UPDATE_TEACHER_QUOTA" | "UPDATE_TOPIC_CAPACITY" | "OVERRIDE_MAJOR_QUOTA" | "UPDATE_APPLICATION_LIMIT" | "SUBMIT_APPLICATION" | "WITHDRAW_APPLICATION" | "REORDER_APPLICATIONS" | "RETURN_APPLICATION" | "CANCEL_APPLICATION" | "ADMIT" | "CONFIRM_ADMISSION" | "DECLINE_ADMISSION" | "CANCEL_ADMISSION" | "REVOKE_ADMISSION" | "ALLOCATE" | "ASSIGN_MANUALLY" | "FREEZE_ALLOCATION" | "COMMIT_ALLOCATION" | "VOID_ALLOCATION" | "PUBLISH_RESULTS" | "EXPORT_RESULTS" | "CREATE_ACCOUNT" | "RESET_PASSWORD" | "DISABLE_ACCOUNT" | "CORRECT_STUDENT_MAJOR" | "ADD_PARTICIPANT" | "REMOVE_PARTICIPANT" | "CORRECT_PARTICIPANT_MAJOR" | "EXCLUDE_PARTICIPANT" | "READMIT_PARTICIPANT";
+            actor: string | null;
+            after: {
+                [key: string]: unknown;
+            } | null;
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            entityId: number;
+            /** @enum {string} */
+            entityType: "BATCH" | "TEACHER_QUOTA" | "TOPIC" | "MAJOR_QUOTA" | "APPLICATION_LIMIT" | "ROUND" | "APPLICATION" | "ADMISSION" | "ALLOCATION_RUN" | "PUBLICATION" | "ACCOUNT" | "STUDENT" | "PARTICIPANT";
+            /** Format: int64 */
+            id: number;
+            reason: string | null;
+            reasonCode: string | null;
+            /** Format: int32 */
+            roundNo: number | null;
+            studentName: string | null;
+            studentNo: string | null;
+            /** Format: int64 */
+            topicId: number | null;
+            topicTitle: string | null;
+        };
         OwnTopicResponse: {
             /** Format: int32 */
             capacity: number;
@@ -3773,6 +3846,11 @@ export interface components {
         };
         PageResultAssignableTopicResponse: {
             items: components["schemas"]["AssignableTopicResponse"][];
+            /** Format: int64 */
+            total: number;
+        };
+        PageResultOperationLogResponse: {
+            items: components["schemas"]["OperationLogResponse"][];
             /** Format: int64 */
             total: number;
         };

@@ -12,4 +12,33 @@
              #{row.log.reasonCode}, #{row.log.reason}, #{createdAt})
         </foreach>
     </insert>
+
+    <sql id="matchesQuery">
+        <where>
+            <if test="query.batchId != null">l.batch_id = #{query.batchId}</if>
+            <if test="query.studentNo != null">
+                AND l.student_id = (SELECT id FROM student WHERE student_no = #{query.studentNo})
+            </if>
+            <if test="query.topicId != null">AND l.topic_id = #{query.topicId}</if>
+        </where>
+    </sql>
+
+    <select id="selectPage" resultType="com.topicmatching.oplog.OperationLogEntry">
+        SELECT l.id, l.created_at, u.username AS actor, l.action, l.entity_type, l.entity_id, r.round_no,
+               s.student_no, s.name AS student_name, l.topic_id, t.title AS topic_title, l.before_state,
+               l.after_state, l.reason_code, l.reason
+        FROM operation_log l
+        LEFT JOIN sys_user u ON u.id = l.actor_id
+        LEFT JOIN selection_round r ON r.id = l.round_id
+        LEFT JOIN student s ON s.id = l.student_id
+        LEFT JOIN topic t ON t.id = l.topic_id
+        <include refid="matchesQuery"/>
+        ORDER BY l.id
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*) FROM operation_log l
+        <include refid="matchesQuery"/>
+    </select>
 </mapper>

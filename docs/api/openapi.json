@@ -1650,6 +1650,78 @@
         "tags" : [ "admin-major-controller" ]
       }
     },
+    "/api/admin/operation-logs" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "studentNo",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "topicId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultOperationLogResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "operation-log-controller" ]
+      }
+    },
     "/api/admin/rounds/{id}/advance" : {
       "post" : {
         "parameters" : [ {
@@ -4840,6 +4912,66 @@
         },
         "required" : [ "password", "user" ]
       },
+      "OperationLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "action" : {
+            "type" : "string",
+            "enum" : [ "CREATE_BATCH", "UPDATE_ROUNDS", "START_BATCH", "ADVANCE_STAGE", "EXTEND_STAGE", "CLOSE_BATCH", "CREATE_TOPIC", "UPDATE_TOPIC", "SUBMIT_TOPIC", "REVIEW_TOPIC", "WITHDRAW_TOPIC", "UPDATE_TEACHER_QUOTA", "UPDATE_TOPIC_CAPACITY", "OVERRIDE_MAJOR_QUOTA", "UPDATE_APPLICATION_LIMIT", "SUBMIT_APPLICATION", "WITHDRAW_APPLICATION", "REORDER_APPLICATIONS", "RETURN_APPLICATION", "CANCEL_APPLICATION", "ADMIT", "CONFIRM_ADMISSION", "DECLINE_ADMISSION", "CANCEL_ADMISSION", "REVOKE_ADMISSION", "ALLOCATE", "ASSIGN_MANUALLY", "FREEZE_ALLOCATION", "COMMIT_ALLOCATION", "VOID_ALLOCATION", "PUBLISH_RESULTS", "EXPORT_RESULTS", "CREATE_ACCOUNT", "RESET_PASSWORD", "DISABLE_ACCOUNT", "CORRECT_STUDENT_MAJOR", "ADD_PARTICIPANT", "REMOVE_PARTICIPANT", "CORRECT_PARTICIPANT_MAJOR", "EXCLUDE_PARTICIPANT", "READMIT_PARTICIPANT" ]
+          },
+          "actor" : {
+            "type" : [ "string", "null" ]
+          },
+          "after" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { }
+          },
+          "before" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { }
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "entityId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "entityType" : {
+            "type" : "string",
+            "enum" : [ "BATCH", "TEACHER_QUOTA", "TOPIC", "MAJOR_QUOTA", "APPLICATION_LIMIT", "ROUND", "APPLICATION", "ADMISSION", "ALLOCATION_RUN", "PUBLICATION", "ACCOUNT", "STUDENT", "PARTICIPANT" ]
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reason" : {
+            "type" : [ "string", "null" ]
+          },
+          "reasonCode" : {
+            "type" : [ "string", "null" ]
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "studentName" : {
+            "type" : [ "string", "null" ]
+          },
+          "studentNo" : {
+            "type" : [ "string", "null" ]
+          },
+          "topicId" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "topicTitle" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "actor", "after", "before", "createdAt", "entityId", "entityType", "id", "reason", "reasonCode", "roundNo", "studentName", "studentNo", "topicId", "topicTitle" ]
+      },
       "OwnTopicResponse" : {
         "type" : "object",
         "properties" : {
@@ -4900,6 +5032,22 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AssignableTopicResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
+      "PageResultOperationLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationLogResponse"
             }
           },
           "total" : {
