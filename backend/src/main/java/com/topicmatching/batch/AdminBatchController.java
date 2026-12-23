@@ -47,6 +47,13 @@ class AdminBatchController {
                 request.allocationRound(), request.stages(), user.getId()));
     }
 
+    @PostMapping("/{id}/extend-stage")
+    BatchDetailsResponse extendStage(@AuthenticationPrincipal CurrentUser user, @PathVariable long id,
+            @Valid @RequestBody ExtendStageRequest request) {
+        return BatchDetailsResponse.of(batchService.extendStage(id, request.stage(), request.endAt(),
+                request.reason(), user.getId()));
+    }
+
     @PostMapping("/{id}/start")
     BatchDetailsResponse start(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         return BatchDetailsResponse.of(batchService.start(id, user.getId()));

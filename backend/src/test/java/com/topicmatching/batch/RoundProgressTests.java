@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.IntStream;
@@ -35,6 +36,8 @@ import com.topicmatching.support.TestData;
  */
 @SpringBootTest
 class RoundProgressTests {
+
+    private static final String LATER = "须晚于原来的截止时间和现在的时间";
 
     @Autowired
     private AdvanceService advanceService;
@@ -284,6 +287,57 @@ class RoundProgressTests {
         assertThat(after.get(2).endAt()).isEqualTo(before.get(2).endAt());
         assertThat(after.subList(3, after.size())).isEqualTo(before.subList(3, before.size()));
         assertThat(testData.operationLogs()).last().asString().contains(after.get(2).startAt().toString());
+    }
+
+    @Test
+    @DisplayName("AC-55 ③ 截止时间已过、尚未推进时延长：该阶段重新开放，之后各阶段顺延，流水记录原因；相同的请求不再写入")
+    void extendsAStageThatIsOver() {
+        testData.endTime(firstRound);
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> apply(0, 0));
+        List<StageWindow> before = batchService.get(batchId).schedule().stages();
+        StageRef filling = new StageRef(1, Stage.FILLING);
+        Instant end = before.get(1).endAt().plus(Duration.ofHours(1));
+
+        List<StageWindow> after = batchService.extendStage(batchId, filling, end, "系统故障", admin).schedule().stages();
+
+        assertThat(after.subList(0, 1)).isEqualTo(before.subList(0, 1));
+        assertThat(after.get(1).startAt()).isEqualTo(before.get(1).startAt());
+        assertThat(after.get(1).endAt()).isEqualTo(end);
+        for (int index = 2; index < before.size(); index++) {
+            assertThat(Duration.between(before.get(index).startAt(), after.get(index).startAt())).hasHours(1);
+            assertThat(Duration.between(before.get(index).endAt(), after.get(index).endAt())).hasHours(1);
+        }
+        assertThat(batchService.get(batchId).schedule().stages()).isEqualTo(after);
+        assertThat(testData.operationLogs()).last().asString().startsWith("EXTEND_STAGE BATCH " + batchId
+                + " by root-admin ").endsWith(" 系统故障").contains(end.toString());
+        apply(0, 0);
+
+        Object extended = testData.businessRows();
+        batchService.extendStage(batchId, filling, end, "系统故障", admin);
+        assertThat(testData.businessRows()).isEqualTo(extended);
+    }
+
+    @Test
+    @DisplayName("AC-55 ④ 延长已推进的阶段、尚未开始的阶段和没有截止时间的阶段：INVALID_STATE_TRANSITION；提早或已过的时间：VALIDATION_FAILED")
+    void extendsThePresentStageOnly() {
+        advance();
+        Instant later = clock.instant().plus(Duration.ofDays(30));
+        for (StageRef stage : List.of(new StageRef(null, Stage.TOPIC_REVIEW), new StageRef(1, Stage.FILLING),
+                new StageRef(1, Stage.PROCESSING_2), new StageRef(2, Stage.PROCESSING_1))) {
+            assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                    () -> batchService.extendStage(batchId, stage, later, "原因", admin));
+        }
+        StageRef present = new StageRef(1, Stage.PROCESSING_1);
+        Instant end = batchService.get(batchId).stageEndAt();
+        assertRejected(ErrorCode.VALIDATION_FAILED,
+                () -> batchService.extendStage(batchId, present, end.minusMillis(1), "原因", admin), LATER);
+        testData.endTime(firstRound);
+        assertRejected(ErrorCode.VALIDATION_FAILED, () -> batchService.extendStage(batchId, present,
+                batchService.get(batchId).stageEndAt().plusMillis(1), "原因", admin), LATER);
+
+        testData.stage(firstRound, "CLOSED");
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
+                () -> batchService.extendStage(batchId, new StageRef(1, Stage.CLOSED), later, "原因", admin));
     }
 
     @Test

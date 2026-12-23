@@ -180,6 +180,18 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         return new BatchSchedule(rounds, List.copyOf(windows));
     }
 
+    /** The time windows when the stage ends later than planned; all later ones move by the same time. */
+    BatchSchedule extend(StageRef stage, Instant endAt) {
+        List<StageWindow> windows = new ArrayList<>(stages);
+        int index = indexOf(stages, stage);
+        StageWindow present = stages.get(index);
+        windows.set(index, new StageWindow(present.roundNo(), present.stage(), present.startAt(), endAt));
+        delay(windows, index + 1, Duration.between(present.endAt(), endAt));
+        BatchSchedule schedule = new BatchSchedule(rounds, List.copyOf(windows));
+        schedule.check(stages);
+        return schedule;
+    }
+
     private static void delay(List<StageWindow> windows, int first, Duration delay) {
         windows.subList(first, windows.size()).replaceAll(window -> new StageWindow(window.roundNo(),
                 window.stage(), window.startAt().plus(delay), window.endAt().plus(delay)));

@@ -43,4 +43,10 @@ interface RoundMapper {
     int insertStage(@Param("batchId") long batchId, @Param("window") StageWindow window);
 
     int deleteStages(long batchId);
+
+    /** Replaces all time windows of the batch. */
+    default void updateStages(long batchId, List<StageWindow> windows) {
+        deleteStages(batchId);
+        windows.forEach(window -> insertStage(batchId, window));
+    }
 }

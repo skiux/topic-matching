@@ -248,6 +248,16 @@ class BatchScheduleTests {
                 "1 CONFIRMING 16-18", "2 FILLING 20-23").endsWith("3 PREF_FILLING 31-33");
     }
 
+    @Test
+    @DisplayName("AC-55 ③ 延长当前阶段：之后各阶段整体顺延同样的时长，各自的时长不变")
+    void anExtensionMovesTheLaterStages() {
+        StageRef filling = new StageRef(1, Stage.FILLING);
+
+        assertThat(days(template.extend(filling, START.plus(Duration.ofDays(12))))).startsWith("TOPIC_REVIEW 0-7",
+                "1 FILLING 7-12", "1 PROCESSING_1 12-14").endsWith("3 PREF_FILLING 31-33");
+        assertInvalid(() -> template.extend(filling, Instant.parse("2100-01-01T00:00:00Z")));
+    }
+
     private static BatchSchedule advanceOnDay(BatchSchedule schedule, int day) {
         return schedule.advance(new StageRef(1, Stage.FILLING), START.plus(Duration.ofDays(day)));
     }
