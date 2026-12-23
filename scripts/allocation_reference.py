@@ -4,6 +4,9 @@
 Usage: allocation_reference.py INPUT_DIR OUTPUT_DIR
 For every canonical snapshot x.json it writes the expected details to x.tsv and prints both digests. The golden
 files in backend/src/test/resources/allocation come from it.
+
+Usage: allocation_reference.py --verify RUN_FILE
+Calculates an exported run (GET /api/admin/allocation-runs/{id}/export) again and compares every detail.
 """
 import hashlib
 import json
@@ -177,6 +180,31 @@ def sha256(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def camel_case(name):
+    first, *others = name.split("_")
+    return first + "".join(other.capitalize() for other in others)
+
+
+def verify(run_file):
+    run = json.loads(Path(run_file).read_text(encoding="utf-8"))
+    snapshot = json.loads(run["snapshot"])
+    if canonical_snapshot(snapshot) != run["snapshot"]:
+        sys.exit("The snapshot is not canonical")
+    if sha256(run["snapshot"]) != run["snapshotSha256"] or \
+            sha256(canonical_input(snapshot["input"])) != run["inputSha256"]:
+        sys.exit("The snapshot does not have the saved digests")
+    if snapshot["seed"] != run["seed"]:
+        sys.exit("The run has another seed than its snapshot")
+    expected = allocate(snapshot, Counter())
+    if len(expected) != len(run["details"]):
+        sys.exit(f"{len(run['details'])} details instead of {len(expected)}")
+    for row, detail in zip(expected, run["details"]):
+        for column, value in zip(COLUMNS, row):
+            if detail[camel_case(column)] != value:
+                sys.exit(f"sequence_no {row[0]}, {column}: {detail[camel_case(column)]!r} instead of {value!r}")
+    print(f"Run {run['runId']}: both digests and all {len(expected)} details are the same")
+
+
 def main(input_dir, output_dir):
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -198,4 +226,7 @@ def main(input_dir, output_dir):
 if __name__ == "__main__":
     if len(sys.argv) != 3:
         sys.exit(__doc__)
-    main(*sys.argv[1:])
+    if sys.argv[1] == "--verify":
+        verify(sys.argv[2])
+    else:
+        main(*sys.argv[1:])

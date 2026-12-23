@@ -58,4 +58,14 @@ class AdminAllocationController {
             @Valid PageQuery page) {
         return allocationOverviewService.listDetails(id, query, page);
     }
+
+    @GetMapping("/allocation-runs/{id}/verification")
+    AllocationVerificationResponse verify(@PathVariable long id) {
+        return allocationOverviewService.verify(id);
+    }
+
+    @GetMapping("/allocation-runs/{id}/export")
+    AllocationExportResponse export(@PathVariable long id) {
+        return allocationOverviewService.export(id);
+    }
 }

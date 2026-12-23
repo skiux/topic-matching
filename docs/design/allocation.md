@@ -350,15 +350,18 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 
 ## 6. 复现与复核
 
-### 6.1 离线复现
+### 6.1 复核与离线复现
 
-输入为一条运行记录（snapshot_json、seed、algorithm_version、两个摘要）及其明细。可以直接读数据库，也可以读导出的文件。步骤：
+两种方式的输入都是一条运行记录（snapshot_json、seed、algorithm_version、两个摘要）及其明细，步骤相同：
 
 1. 校验 snapshot_json 的 SHA-256 等于 snapshot_sha256；从中取出 input，重新规范化后的 SHA-256 等于 input_sha256；快照中的 seed 等于运行记录的 seed，也等于批次的 seed。
 2. 按 algorithm_version 选择算法实现，重算方案。
 3. 与明细逐条比较 sequence_no、student_id、match_type、topic_id、teacher_id、preference_rank、application_id、candidate_count、drawn_index、preference_misses、unmatched_reason_code。
 
-任何一项不同即为不一致，报告第一处不同的 sequence_no 和字段。复现基于保存的快照，不用同一个 seed 读取已经变化的数据库（决策 0010 第 7 条）。在线复核和离线复现调用同一个算法类；离线复现在新的 JVM 进程中运行，用于发现对进程状态的依赖，例如 HashMap 的迭代顺序。
+任何一项不同即为不一致，报告第一处不同。复现基于保存的快照，不用同一个 seed 读取已经变化的数据库（决策 0010 第 7 条）。
+
+- **在线复核**：`GET /api/admin/allocation-runs/{id}/verification`，由 `AllocationVerifier` 用执行调剂的同一个算法类重算。
+- **离线复现**：`GET /api/admin/allocation-runs/{id}/export` 导出运行记录、快照和明细（只有 ID 和数字），再执行 `python3 scripts/allocation_reference.py --verify <文件>`。脚本是按第 2、3 节独立编写的另一份实现，不依赖应用程序、数据库和 JVM，因此也能发现对进程状态的依赖，例如 HashMap 的迭代顺序。
 
 ### 6.2 “已变更”的标注
 
@@ -367,7 +370,7 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 | 明细 | 现状 | 标注 |
 | --- | --- | --- |
 | 分到题目 | admission_id 指向的录取关系仍为 EFFECTIVE | 一致 |
-| 分到题目 | 该录取关系已为 REVOKED | 已变更，附解除的原因、操作者和时间（取自流水） |
+| 分到题目 | 该录取关系已为 REVOKED | 已变更；原因、操作者和时间在该生的流水中查看 |
 | 未分配 | 该生之后获得了 MANUAL 的录取关系，或被标记为 EXCLUDED | 已变更 |
 | 未分配 | 该生仍为 MANUAL | 一致 |
 

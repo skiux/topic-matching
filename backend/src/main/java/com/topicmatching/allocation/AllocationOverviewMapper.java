@@ -24,6 +24,14 @@ interface AllocationOverviewMapper {
 
     long countDetails(@Param("runId") long runId, @Param("query") AllocationDetailQuery query);
 
+    /** How many results have been changed since the run was committed. */
+    int countChanged(long runId);
+
+    /** Whether the admissions are for other students or topics than the details that have led to them. */
+    boolean selectAdmissionsDiffer(long runId);
+
+    long selectBatchSeed(long batchId);
+
     /** The result of a student in the committed run of the batch; null if there is none. */
     AllocationDetailView selectCommittedDetail(@Param("batchId") long batchId, @Param("studentId") long studentId);
 }

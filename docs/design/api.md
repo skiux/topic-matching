@@ -99,6 +99,8 @@
 | GET | `/admin/rounds/{id}/allocation` | 调剂概况：填报了调剂志愿的人数、供需、已有的运行记录 | FR-05 |
 | GET | `/admin/allocation-runs/{id}` | 运行记录：方案的统计、种子、算法版本和摘要 | FR-05 |
 | GET | `/admin/allocation-runs/{id}/details?matchType=&keyword=&page=&size=` | 方案明细（预览）：洗牌序号、分配依据和未命中原因 | FR-05 |
+| GET | `/admin/allocation-runs/{id}/verification` | 用保存的快照重算并与明细比较，附提交后被人工修改的条数 | FR-05、NFR-05 |
+| GET | `/admin/allocation-runs/{id}/export` | 导出快照、摘要和明细，供离线复现 | NFR-05 |
 | POST | `/admin/rounds/{id}/allocation/commit` | 提交该调剂轮 PLANNED 的运行记录 | FR-05 |
 | POST | `/admin/allocation-runs/{id}/void` | 作废方案（须填原因） | FR-05 |
 | GET | `/admin/batches/{id}/manual-pool` | 人工兜底名单 | FR-14 |
@@ -236,7 +238,8 @@
 - 提交没有请求体，提交的是本轮 PLANNED 的运行记录。数据与快照不一致时，运行记录由系统作废，请求返回 ALLOCATION_SNAPSHOT_MISMATCH；这是唯一一种返回错误而数据有变化的情形，页面须重新加载。
 - 作废的请求体为 `{"reason": "..."}`。冻结、提交和作废的响应都是运行记录。
 - 运行记录的 `triggeredBy`、`committedBy`、`voidedBy` 为管理员的用户名；系统作废时 `voidedBy` 为 null。
-- 明细按处理顺序排列。`matchType` 为 ALLOCATION_PREFERENCE、ALLOCATION_RANDOM 或 UNASSIGNED；`preferenceMisses` 按志愿顺序列出未命中的志愿和原因（TOPIC_FULL、MAJOR_QUOTA_FULL、NOT_ASSIGNABLE）；随机分配的 `candidateCount` 为候选数，`drawnIndex` 为抽中的位置，从 0 起。
+- 明细按处理顺序排列。`matchType` 为 ALLOCATION_PREFERENCE、ALLOCATION_RANDOM 或 UNASSIGNED；`preferenceMisses` 按志愿顺序列出未命中的志愿和原因（TOPIC_FULL、MAJOR_QUOTA_FULL、NOT_ASSIGNABLE）；随机分配的 `candidateCount` 为候选数，`drawnIndex` 为抽中的位置，从 0 起。`changed` 表示提交后被管理员修改过。
+- 复核的响应为 `{"problem": null, "changed": 0}`。`problem` 是第一处不符的说明，一致时为 null；人工修改只计入 `changed`，不是不符。
 
 ## 3. 错误、时间与分页格式
 

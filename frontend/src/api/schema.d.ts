@@ -93,6 +93,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/allocation-runs/{id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationExportResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/allocation-runs/{id}/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationVerificationResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/allocation-runs/{id}/void": {
         parameters: {
             query?: never;
@@ -2955,9 +3039,34 @@ export interface components {
             confirmationReason?: string | null;
             currentStage: components["schemas"]["StageRef"];
         };
+        AllocationDetail: {
+            /** Format: int64 */
+            applicationId?: number;
+            /** Format: int32 */
+            candidateCount?: number;
+            /** Format: int32 */
+            drawnIndex?: number;
+            /** Format: int64 */
+            majorId?: number;
+            /** @enum {string} */
+            matchType?: "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "UNASSIGNED";
+            preferenceMisses?: string;
+            /** Format: int32 */
+            preferenceRank?: number;
+            /** Format: int32 */
+            sequenceNo?: number;
+            /** Format: int64 */
+            studentId?: number;
+            /** Format: int64 */
+            teacherId?: number;
+            /** Format: int64 */
+            topicId?: number;
+            unmatchedReasonCode?: string;
+        };
         AllocationDetailResponse: {
             /** Format: int32 */
             candidateCount: number | null;
+            changed: boolean;
             /** Format: int32 */
             drawnIndex: number | null;
             majorName: string;
@@ -2974,6 +3083,17 @@ export interface components {
             studentNo: string;
             teacherName: string | null;
             topicTitle: string | null;
+        };
+        AllocationExportResponse: {
+            algorithmVersion: string;
+            details: components["schemas"]["AllocationDetail"][];
+            inputSha256: string;
+            /** Format: int64 */
+            runId: number;
+            /** Format: int64 */
+            seed: number;
+            snapshot: string;
+            snapshotSha256: string;
         };
         AllocationOverviewResponse: {
             runs: components["schemas"]["AllocationRunResponse"][];
@@ -3015,6 +3135,11 @@ export interface components {
             /** Format: date-time */
             voidedAt: string | null;
             voidedBy: string | null;
+        };
+        AllocationVerificationResponse: {
+            /** Format: int32 */
+            changed: number;
+            problem: string | null;
         };
         ApplicationResponse: {
             applyReason: string | null;

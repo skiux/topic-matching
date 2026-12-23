@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 class AllocationOverviewService {
 
     private final AllocationOverviewMapper allocationOverviewMapper;
+    private final AllocationMapper allocationMapper;
     private final RoundService roundService;
     private final PersonService personService;
     private final QuotaOverviewService quotaOverviewService;
@@ -46,6 +47,23 @@ class AllocationOverviewService {
                 allocationOverviewMapper.countDetails(runId, query)).map(AllocationDetailResponse::of);
     }
 
+    /** Calculates the run again. It is no problem if administrators have changed the result by hand since then. */
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AllocationVerificationResponse verify(long runId) {
+        AllocationRun run = loadRun(runId);
+        String problem = AllocationVerifier.findProblem(run,
+                allocationOverviewMapper.selectBatchSeed(run.getBatchId()), allocationMapper.selectDetails(runId));
+        if (problem == null && allocationOverviewMapper.selectAdmissionsDiffer(runId)) {
+            problem = "录取关系与明细中的学生或题目不同";
+        }
+        return new AllocationVerificationResponse(problem, allocationOverviewMapper.countChanged(runId));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public AllocationExportResponse export(long runId) {
+        return AllocationExportResponse.of(loadRun(runId), allocationMapper.selectDetails(runId));
+    }
+
     /** Nobody but the administrators sees a plan before it is committed (decision 0019, item 4). */
     @Transactional(readOnly = true)
     public StudentAllocationResultResponse getForStudent(long userId, long batchId) {
@@ -56,6 +74,12 @@ class AllocationOverviewService {
             throw new BusinessException(ErrorCode.NOT_FOUND, "没有您的调剂结果");
         }
         return StudentAllocationResultResponse.of(detail);
+    }
+
+    /** With the snapshot. */
+    private AllocationRun loadRun(long runId) {
+        selectRun(runId);
+        return allocationMapper.selectRun(runId);
     }
 
     private AllocationRunResponse selectRun(long runId) {
