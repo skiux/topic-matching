@@ -23,6 +23,9 @@ interface ApplicationMapper {
     /** By topic, the order in which their counters are locked. */
     List<Application> selectSubmittedByRank(@Param("roundId") long roundId, @Param("rank") int rank);
 
+    /** By topic, like {@link #selectSubmittedByRank}. */
+    List<Application> selectSubmittedByRound(long roundId);
+
     /** Numbers the submitted applications of every student without gaps. */
     int updateRanks(@Param("roundId") long roundId, @Param("now") Instant now);
 

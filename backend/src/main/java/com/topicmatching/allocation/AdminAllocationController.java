@@ -15,7 +15,7 @@ import com.topicmatching.common.web.PageResult;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
-/** The administrator freezes the allocation round and looks at the plan (FR-05). */
+/** The administrator freezes the allocation round, looks at the plan and commits it or gives it up (FR-05). */
 @RestController
 @RequestMapping("/api/admin")
 @RequiredArgsConstructor
@@ -34,6 +34,18 @@ class AdminAllocationController {
             @Valid @RequestBody FreezeRequest request) {
         AllocationRun run = allocationService.freeze(id, request.confirmationReason(), admin.getId());
         return allocationOverviewService.getRun(run.getId());
+    }
+
+    @PostMapping("/rounds/{id}/allocation/commit")
+    AllocationRunResponse commit(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id) {
+        return allocationOverviewService.getRun(allocationService.commit(id, admin.getId()).getId());
+    }
+
+    @PostMapping("/allocation-runs/{id}/void")
+    AllocationRunResponse voidPlan(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id,
+            @Valid @RequestBody VoidRequest request) {
+        allocationService.voidPlan(id, request.reason(), admin.getId());
+        return allocationOverviewService.getRun(id);
     }
 
     @GetMapping("/allocation-runs/{id}")

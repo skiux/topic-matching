@@ -82,9 +82,63 @@ class AdminAllocationApiTests extends AllocationScenario {
         assertThat(get("/allocation-runs/0/details")).hasStatus(HttpStatus.NOT_FOUND);
     }
 
+    @Test
+    @DisplayName("作废须填写原因；提交后返回 COMMITTED 的运行记录，再次提交 409")
+    void voidsAndCommits() {
+        String run = "/allocation-runs/" + freeze().getId();
+
+        assertThat(post(run + "/void", "{\"reason\": \" \"}")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post(run + "/void", "{\"reason\": \"名额有误\"}")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"status": "VOIDED", "voidedBy": "root-admin", "voidReason": "名额有误", "committedBy": null}
+                """);
+        freeze();
+        String commit = "/rounds/" + roundId + "/allocation/commit";
+        assertThat(post(commit, "")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+                {"runNo": 2, "status": "COMMITTED", "committedBy": "root-admin", "voidedBy": null}
+                """);
+        assertThat(post(commit, "")).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
+                .isEqualTo("ALLOCATION_ALREADY_EXECUTED");
+        assertThat(get("/rounds/" + roundId + "/allocation")).bodyJson().extractingPath("$.runs[*].runNo").asArray()
+                .containsExactly(2, 1);
+    }
+
+    @Test
+    @DisplayName("§7.8 学生在提交后只看到本人的洗牌序号、结果和未命中原因；提交前、没有参加调剂的学生：404")
+    void showsStudentsTheirOwnResult() {
+        freeze();
+        assertThat(getResult("S1")).hasStatus(HttpStatus.NOT_FOUND);
+
+        allocationService.commit(roundId, admin);
+        String second = jdbcTemplate.queryForObject("""
+                SELECT CONCAT(s.student_no, ' ', d.sequence_no)
+                FROM allocation_detail d
+                JOIN student s ON s.id = d.student_id
+                WHERE d.preference_rank = 2
+                """, String.class);
+        assertThat(getResult(second.substring(0, 2))).hasStatusOk().bodyJson().isStrictlyEqualTo("""
+                {"sequenceNo": %s, "matchType": "ALLOCATION_PREFERENCE", "topicTitle": "B", "teacherName": "教师 T001",
+                 "preferenceRank": 2, "preferenceMisses": [{"preferenceRank": 1, "reason": "TOPIC_FULL"}]}
+                """.formatted(second.substring(3)));
+        assertThat(getResult("S4")).bodyJson().isLenientlyEqualTo("""
+                {"matchType": "UNASSIGNED", "topicTitle": null, "teacherName": null, "preferenceRank": null,
+                 "preferenceMisses": []}
+                """);
+        assertThat(getResult("S5")).hasStatus(HttpStatus.NOT_FOUND);
+        testData.student("S7", major("数学"));
+        assertThat(getResult("S7")).hasStatus(HttpStatus.FORBIDDEN);
+    }
+
+    private MvcTestResult getResult(String studentNo) {
+        return mvc.get().uri("/api/student/allocation-result?batchId=" + batchId)
+                .with(user(accounts.loadUserByUsername(studentNo))).exchange();
+    }
+
     private MvcTestResult freeze(String request) {
-        return mvc.post().uri("/api/admin/rounds/" + roundId + "/allocation/freeze")
-                .with(user(accounts.loadUserByUsername("root-admin"))).with(csrf())
+        return post("/rounds/" + roundId + "/allocation/freeze", request);
+    }
+
+    private MvcTestResult post(String path, String request) {
+        return mvc.post().uri("/api/admin" + path).with(user(accounts.loadUserByUsername("root-admin"))).with(csrf())
                 .contentType(MediaType.APPLICATION_JSON).content(request).exchange();
     }
 

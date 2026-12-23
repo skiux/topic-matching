@@ -342,6 +342,34 @@ public class ApplicationService {
         changeStatus(application, ApplicationStatus.CANCELLED, reason);
     }
 
+    /**
+     * The allocation has met this preference of the student (APP-11). Part of its commit, which holds the exclusive
+     * lock on the batch and logs the change.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void confirmPreference(long applicationId) {
+        Application application = load(applicationId);
+        if (application.getStatus() != ApplicationStatus.SUBMITTED) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        changeStatus(application, ApplicationStatus.CONFIRMED, null);
+    }
+
+    /**
+     * Cancels the preferences that the allocation has not met (APP-10). Part of its commit.
+     *
+     * @return how many there were
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int cancelPreferences(long batchId, long roundId) {
+        List<Application> unmet = applicationMapper.selectSubmittedByRound(roundId);
+        for (Application application : unmet) {
+            applicationLimitService.release(roundId, application.getTopicId());
+            endSubmitted(batchId, application, ApplicationStatus.CANCELLED, ApplicationReason.ALLOCATION_CLOSED);
+        }
+        return unmet.size();
+    }
+
     private Application load(long applicationId) {
         Application application = applicationMapper.selectById(applicationId);
         if (application == null) {

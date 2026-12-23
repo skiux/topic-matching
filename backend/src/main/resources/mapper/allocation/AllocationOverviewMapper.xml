@@ -26,12 +26,21 @@
         <include refid="run"/> WHERE r.id = #{id}
     </select>
 
-    <sql id="details">
+    <sql id="detail">
+        SELECT d.sequence_no, d.student_id, s.student_no, s.name AS student_name, m.name AS major_name, d.match_type,
+               t.title AS topic_title, p.name AS teacher_name, d.preference_rank, d.candidate_count, d.drawn_index,
+               d.preference_misses
+    </sql>
+
+    <sql id="detailTables">
         FROM allocation_detail d
         JOIN student s ON s.id = d.student_id
         JOIN major m ON m.id = d.major_id
         LEFT JOIN topic t ON t.id = d.topic_id
         LEFT JOIN teacher p ON p.id = d.teacher_id
+    </sql>
+
+    <sql id="matchesQuery">
         WHERE d.run_id = #{runId}
         <if test="query.matchType != null">AND d.match_type = #{query.matchType}</if>
         <if test="query.keyword != null">
@@ -41,16 +50,23 @@
     </sql>
 
     <select id="selectDetailPage" resultType="com.topicmatching.allocation.AllocationDetailView">
-        SELECT d.sequence_no, d.student_id, s.student_no, s.name AS student_name, m.name AS major_name, d.match_type,
-               t.title AS topic_title, p.name AS teacher_name, d.preference_rank, d.candidate_count, d.drawn_index,
-               d.preference_misses
-        <include refid="details"/>
+        <include refid="detail"/>
+        <include refid="detailTables"/>
+        <include refid="matchesQuery"/>
         ORDER BY d.sequence_no
         LIMIT #{page.size} OFFSET #{page.offset}
     </select>
 
     <select id="countDetails" resultType="long">
         SELECT COUNT(*)
-        <include refid="details"/>
+        <include refid="detailTables"/>
+        <include refid="matchesQuery"/>
+    </select>
+
+    <select id="selectCommittedDetail" resultType="com.topicmatching.allocation.AllocationDetailView">
+        <include refid="detail"/>
+        <include refid="detailTables"/>
+        JOIN allocation_run r ON r.id = d.run_id AND r.status = 'COMMITTED'
+        WHERE r.batch_id = #{batchId} AND d.student_id = #{studentId}
     </select>
 </mapper>

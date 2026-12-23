@@ -23,4 +23,7 @@ interface AllocationOverviewMapper {
             @Param("query") AllocationDetailQuery query, @Param("page") PageQuery page);
 
     long countDetails(@Param("runId") long runId, @Param("query") AllocationDetailQuery query);
+
+    /** The result of a student in the committed run of the batch; null if there is none. */
+    AllocationDetailView selectCommittedDetail(@Param("batchId") long batchId, @Param("studentId") long studentId);
 }

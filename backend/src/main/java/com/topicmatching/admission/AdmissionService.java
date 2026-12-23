@@ -70,8 +70,11 @@ public class AdmissionService {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         }
 
-        Admission admission = create(student, personService.getTeacherId(userId), application.getTopicId(),
-                AdmissionSource.DUAL_SELECTION, AdmissionStatus.PENDING, application);
+        long teacherId = personService.getTeacherId(userId);
+        placeService.occupy(batchId, teacherId, application.getTopicId(), student.getMajorId());
+        applicationService.admit(batchId, application);
+        Admission admission = insert(student, teacherId, application.getTopicId(), AdmissionSource.DUAL_SELECTION,
+                AdmissionStatus.PENDING, application.getRoundId(), applicationId);
         operationLogService.save(log(admission).actorId(userId).action(OperationType.ADMIT)
                 .before(Map.of("application", ApplicationStatus.SUBMITTED, "student", MatchStatus.UNMATCHED))
                 .after(Map.of("status", AdmissionStatus.PENDING, "application", ApplicationStatus.ADMITTED,
@@ -154,6 +157,35 @@ public class AdmissionService {
         return unconfirmed.size();
     }
 
+    /**
+     * The allocation gives a student a topic (ADM-2, ADM-3); it is effective at once. Part of the commit of the
+     * plan, which holds the exclusive lock on the batch.
+     *
+     * @param preferenceId the application that is met; null for a topic that has been drawn
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Admission allocate(long batchId, long roundId, long studentId, long teacherId, long topicId,
+            Long preferenceId) {
+        Participant student = personService.lockParticipant(batchId, studentId);
+        student.requireStatus(MatchStatus.ALLOCATING);
+
+        placeService.occupy(batchId, teacherId, topicId, student.getMajorId());
+        boolean drawn = preferenceId == null;
+        if (!drawn) {
+            applicationService.confirmPreference(preferenceId);
+        }
+        Admission admission = insert(student, teacherId, topicId,
+                drawn ? AdmissionSource.ALLOCATION_RANDOM : AdmissionSource.ALLOCATION_PREFERENCE,
+                AdmissionStatus.EFFECTIVE, roundId, preferenceId);
+        operationLogService.save(log(admission).action(OperationType.ALLOCATE)
+                .before(drawn ? Map.of("student", MatchStatus.ALLOCATING)
+                        : Map.of("student", MatchStatus.ALLOCATING, "application", ApplicationStatus.SUBMITTED))
+                .after(state(AdmissionStatus.EFFECTIVE, MatchStatus.MATCHED,
+                        drawn ? null : ApplicationStatus.CONFIRMED))
+                .build());
+        return admission;
+    }
+
     /** The administrator admits a student who was left over by the allocation (ADM-4); it is effective at once. */
     @WriteTransaction
     public Admission assign(long userId, long batchId, long studentId, long topicId, String reason) {
@@ -173,8 +205,9 @@ public class AdmissionService {
             throw new BusinessException(ErrorCode.TOPIC_NOT_ELIGIBLE);
         }
 
-        Admission admission = create(student, topic.getTeacherId(), topicId, AdmissionSource.MANUAL,
-                AdmissionStatus.EFFECTIVE, null);
+        placeService.occupy(batchId, topic.getTeacherId(), topicId, student.getMajorId());
+        Admission admission = insert(student, topic.getTeacherId(), topicId, AdmissionSource.MANUAL,
+                AdmissionStatus.EFFECTIVE, null, null);
         operationLogService.save(log(admission).actorId(userId).action(OperationType.ASSIGN_MANUALLY)
                 .before(Map.of("student", MatchStatus.MANUAL))
                 .after(Map.of("status", AdmissionStatus.EFFECTIVE, "student", MatchStatus.MATCHED))
@@ -182,18 +215,18 @@ public class AdmissionService {
         return admission;
     }
 
-    /** @param application the application that is admitted; null if there is none */
-    private Admission create(Participant student, long teacherId, long topicId, AdmissionSource source,
-            AdmissionStatus status, Application application) {
-        long batchId = student.getBatchId();
-        placeService.occupy(batchId, teacherId, topicId, student.getMajorId());
+    /**
+     * The places have been taken before.
+     *
+     * @param roundId       the round that has led to the admission; null if none has
+     * @param applicationId the application that has; null if there is none
+     */
+    private Admission insert(Participant student, long teacherId, long topicId, AdmissionSource source,
+            AdmissionStatus status, Long roundId, Long applicationId) {
         Admission admission = new Admission();
-        if (application != null) {
-            applicationService.admit(batchId, application);
-            admission.setApplicationId(application.getId());
-            admission.setRoundId(application.getRoundId());
-        }
-        admission.setBatchId(batchId);
+        admission.setApplicationId(applicationId);
+        admission.setRoundId(roundId);
+        admission.setBatchId(student.getBatchId());
         admission.setStudentId(student.getStudentId());
         admission.setMajorId(student.getMajorId());
         admission.setTeacherId(teacherId);

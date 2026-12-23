@@ -93,6 +93,53 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/allocation-runs/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["VoidRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationRunResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/batches": {
         parameters: {
             query?: never;
@@ -943,6 +990,49 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/rounds/{id}/allocation/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AllocationRunResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -2014,6 +2104,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/allocation-result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query: {
+                    batchId: number;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudentAllocationResultResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/applications": {
         parameters: {
             query?: never;
@@ -2950,7 +3081,7 @@ export interface components {
             /** Format: date-time */
             stageEndAt: string | null;
             /** @enum {string|null} */
-            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "INTERNAL_ERROR" | null;
+            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR" | null;
         };
         CurrentUserResponse: {
             /** @enum {string} */
@@ -3115,7 +3246,7 @@ export interface components {
         };
         ProblemResponse: {
             /** @enum {string} */
-            code: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "INTERNAL_ERROR";
+            code: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR";
             detail: string;
             errors: components["schemas"]["ErrorItem"][];
             /** Format: int32 */
@@ -3283,7 +3414,18 @@ export interface components {
             topicId: number;
             topicTitle: string;
             /** @enum {string|null} */
-            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "INTERNAL_ERROR" | null;
+            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR" | null;
+        };
+        StudentAllocationResultResponse: {
+            /** @enum {string} */
+            matchType: "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "UNASSIGNED";
+            preferenceMisses: components["schemas"]["PreferenceMissResponse"][];
+            /** Format: int32 */
+            preferenceRank: number | null;
+            /** Format: int32 */
+            sequenceNo: number;
+            teacherName: string | null;
+            topicTitle: string | null;
         };
         StudentApplicationResponse: {
             applyReason: string | null;
@@ -3352,7 +3494,7 @@ export interface components {
             topicSource: string | null;
             topicType: string | null;
             /** @enum {string|null} */
-            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "INTERNAL_ERROR" | null;
+            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR" | null;
         };
         StudentTopicsResponse: {
             round: components["schemas"]["CurrentRoundResponse"] | null;
@@ -3399,7 +3541,7 @@ export interface components {
             id: number;
             majorName: string;
             /** @enum {string|null} */
-            placeError: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "INTERNAL_ERROR" | null;
+            placeError: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR" | null;
             /** Format: int32 */
             preferenceRank: number;
             /** @enum {string|null} */
@@ -3590,6 +3732,9 @@ export interface components {
             role: "ADMIN" | "TEACHER" | "STUDENT";
             username: string;
         };
+        VoidRequest: {
+            reason: string;
+        };
     };
     responses: {
         /** @description VALIDATION_FAILED：请求参数不合法；IMPORT_INVALID：导入文件没有通过校验 */
@@ -3628,7 +3773,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemResponse"];
             };
         };
-        /** @description STAGE_CLOSED：当前阶段不允许此操作；NOT_CURRENT_PREFERENCE_STAGE：现在不处理这一志愿序号的申请；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CONFIRM_EXPIRED：确认时间已过；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额；SUPPLY_INSUFFICIENT：可录名额不足；CONFIRMATION_REQUIRED：需要确认并填写原因；RECONCILIATION_FAILED：数据核对不一致；ALLOCATION_NOT_READY：现在不能执行调剂；ALLOCATION_ALREADY_EXECUTED：调剂结果已经提交 */
+        /** @description STAGE_CLOSED：当前阶段不允许此操作；NOT_CURRENT_PREFERENCE_STAGE：现在不处理这一志愿序号的申请；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CONFIRM_EXPIRED：确认时间已过；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额；SUPPLY_INSUFFICIENT：可录名额不足；CONFIRMATION_REQUIRED：需要确认并填写原因；RECONCILIATION_FAILED：数据核对不一致；ALLOCATION_NOT_READY：现在不能执行调剂；ALLOCATION_ALREADY_EXECUTED：调剂结果已经提交；ALLOCATION_SNAPSHOT_MISMATCH：数据与冻结时不一致 */
         409: {
             headers: {
                 [name: string]: unknown;

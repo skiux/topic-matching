@@ -300,7 +300,7 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 6. 按 sequence_no 升序处理明细。对每条分到题目的明细，调用统一录取服务：
    - 建立 EFFECTIVE 的录取关系，来源取 match_type，保存 teacher_id、topic_id 和快照中的 major_id；志愿命中时关联 application_id；
    - 统一录取服务按 `docs/design/concurrency.md` 的顺序锁定学生、教师、题目、专业配额各行，复查三层余量和唯一有效占位，三层已占用各加 1，学生 ALLOCATING → MATCHED；
-   - 回填 allocation_detail.admission_id；志愿命中的，调剂志愿 SUBMITTED → CONFIRMED。
+   - 录取行的 round_id 都取调剂轮；志愿命中的，调剂志愿 SUBMITTED → CONFIRMED。全部写入后用一条语句回填 allocation_detail.admission_id。
 7. 未分到题目的学生 ALLOCATING → MANUAL。
 8. 本轮其余 SUBMITTED 的调剂志愿置为 CANCELLED（ALLOCATION_CLOSED），并扣减选报计数。
 9. 运行记录 PLANNED → COMMITTED；调剂轮阶段 FROZEN → COMMITTED，轮次状态变为已关闭，调剂志愿封存；人工兜底阶段开始。
@@ -328,7 +328,7 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 2. 校验状态，按以下顺序：
    - 批次已结束：返回 STAGE_CLOSED（决策 0019 第 2、13 条）。
    - 运行记录为 PLANNED、调剂轮为 FROZEN 时执行作废；运行记录已为 VOIDED、且由同一管理员作废的，按重放返回 200；其他情形返回 INVALID_STATE_TRANSITION。
-3. 运行记录 PLANNED → VOIDED，记录 voided_by、voided_at、void_reason；调剂轮 FROZEN → PREF_CLOSED；调剂池学生 ALLOCATING → UNMATCHED，影响行数须等于池人数。
+3. 运行记录 PLANNED → VOIDED，记录 voided_by、voided_at、void_reason；调剂轮 FROZEN → PREF_CLOSED；仍为 ALLOCATING 的学生改为 UNMATCHED。不要求人数等于池人数：绕过服务的修改由提交时的快照核对发现，不应使管理员无法作废。
 4. 写入流水，提交事务。
 
 作废后，管理员可以在 PREF_CLOSED 阶段调增名额、标记或取消 EXCLUDED，再重新冻结（决策 0010 第 6 条）。重新冻结按第 5.1 节执行，沿用同一个 seed，run_no 加 1。重新冻结时，把新输入与上一条 VOIDED 运行记录的输入按键比较（学生按 student_id，志愿按 application_id，题目按 topic_id，教师按 teacher_id，配额按 (topic_id, major_id)，排除名单按 (student_id, topic_id)），列出增加、删除和变化的项，写入流水。
@@ -344,7 +344,8 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 - 冻结和提交都先完成全部校验，再开始写入（评审意见 6.3 节）。
 - 数据库异常（唯一键冲突 1062、CHECK 违反 3819、锁等待超时 1205、死锁 1213）和业务异常都必须传出事务边界，不能在事务内捕获后继续执行。统一录取服务以 REQUIRED 方式加入提交事务，它抛出的异常会把整个事务标记为只能回滚，外层捕获后继续执行会在提交时得到 UnexpectedRollbackException。
 - 死锁和锁等待超时按整个事务在边界外重试，最多 3 次（ADR 0004）。
-- 冻结和提交持有批次排他锁期间，其他写请求在批次行上等待，锁等待超时为 5 秒（ADR 0004）。两个事务都应在此时间内完成。调剂池 1000 人、题目 300 道、每人至多 3 个调剂志愿时，冻结约 0.2 秒，快照约 0.28 MB（2026-12-23 测得）。
+- 冻结和提交持有批次排他锁期间，其他写请求在批次行上等待，锁等待超时为 5 秒（ADR 0004）。两个事务都应在此时间内完成。调剂池 1000 人、题目 300 道、每人 3 个调剂志愿时，冻结约 0.3 秒，提交约 2.7 秒，作废约 0.1 秒，快照约 0.28 MB（2026-12-23 测得）。
+- 快照不一致时，提交方法在写入作废之后抛出 `SnapshotMismatchException`，用 `@WriteTransaction(noRollbackFor = ...)` 保留已写入的内容。其他异常照常回滚。
 - 冻结时算法在事务内运行，不访问数据库；耗时与池人数和题目数的乘积成正比，在上述规模下可以忽略。
 
 ## 6. 复现与复核
