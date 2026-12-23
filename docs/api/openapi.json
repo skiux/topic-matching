@@ -1025,6 +1025,73 @@
         "tags" : [ "publication-controller" ]
       }
     },
+    "/api/admin/rounds/{id}/statistics" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/RoundStatisticsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-round-controller" ]
+      }
+    },
     "/api/admin/rounds/{id}/topic-limits" : {
       "put" : {
         "parameters" : [ {
@@ -3415,6 +3482,22 @@
         },
         "required" : [ "items", "total" ]
       },
+      "PageResultTopicStatisticsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopicStatisticsResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "PageResultTopicSummaryResponse" : {
         "type" : "object",
         "properties" : {
@@ -3755,6 +3838,43 @@
         },
         "required" : [ "preferenceLimit" ]
       },
+      "RoundStatisticsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "admissions" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "applications" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "participants" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "settlement" : {
+            "oneOf" : [ {
+              "$ref" : "#/components/schemas/SettlementResponse"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "topics" : {
+            "$ref" : "#/components/schemas/PageResultTopicStatisticsResponse"
+          }
+        },
+        "required" : [ "admissions", "applications", "participants", "settlement", "topics" ]
+      },
       "SaveAdminRequest" : {
         "type" : "object",
         "properties" : {
@@ -3776,6 +3896,24 @@
           }
         },
         "required" : [ "name" ]
+      },
+      "SettlementResponse" : {
+        "type" : "object",
+        "properties" : {
+          "freePlaces" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "settledAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "unmatched" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "freePlaces", "settledAt", "unmatched" ]
       },
       "StageRef" : {
         "type" : "object",
@@ -4463,6 +4601,50 @@
           }
         },
         "required" : [ "capacity", "content", "eligibleMajors", "id", "occupied", "requirements", "reviewComment", "reviewStatus", "title", "topicSource", "topicType" ]
+      },
+      "TopicStatisticsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "activeApplications" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "applicationLimit" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstChoices" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "occupied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "secondChoices" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "thirdChoices" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "activeApplications", "applicationLimit", "capacity", "firstChoices", "id", "occupied", "secondChoices", "teacherName", "thirdChoices", "title" ]
       },
       "TopicSummaryResponse" : {
         "type" : "object",
