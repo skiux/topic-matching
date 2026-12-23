@@ -189,7 +189,7 @@ class ApplicationServiceTests {
     @ParameterizedTest(name = "{0} {1} -> {2}")
     @CsvSource({"RETURNED, TEACHER, false", "CANCELLED, STUDENT_DECLINED, false", "RETURNED, PHASE_TIMEOUT, true",
             "CANCELLED, CONFIRM_TIMEOUT, true", "CANCELLED, ADMIN_REVOKED, true", "WITHDRAWN, , true"})
-    @DisplayName("BR-17 上一轮被教师退回或拒绝过录取的题目不能再报，其他结果可以")
+    @DisplayName("AC-60、BR-17 上一轮被教师退回或拒绝过录取的题目不能再报，其他结果可以")
     void someTopicsCannotBeAppliedForAgain(String status, String reason, boolean allowed) {
         long nextRound = testData.dualSelectionRound(batchId, 2);
         long topicId = topic();

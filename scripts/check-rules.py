@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Check the static rules of decision 0019, item 9: v-html, ${} in MyBatis SQL and the MySQL port.
+Also refuse files with conflict markers, which nothing else notices in documents.
 
 Usage: check-rules.py [repository root]
 Prints file:line and the rule for every violation and exits with status 1 if there is any.
@@ -81,6 +82,14 @@ def find_mysql_ports(files):
       yield name, number, "the MySQL port must stay inside the Compose network"
 
 
+def find_conflict_markers(root):
+  # Prints nothing outside of a git repository
+  found = subprocess.run(["git", "grep", "-nIE", "^(<{7}|>{7}) "], cwd=root, capture_output=True, text=True).stdout
+  for line in found.splitlines():
+    name, number, _ = line.split(":", 2)
+    yield name, int(number), "conflict marker"
+
+
 def main():
   root = Path(sys.argv[1]) if len(sys.argv) > 1 else Path(__file__).resolve().parent.parent
   if not root.is_dir():
@@ -104,7 +113,9 @@ def main():
     containing=r"""(?m)^["']?services["']?\s*:""",
   )
 
-  violations = sorted({*find_v_html(vue), *find_placeholders(mybatis), *find_mysql_ports(compose)})
+  violations = sorted({
+    *find_v_html(vue), *find_placeholders(mybatis), *find_mysql_ports(compose), *find_conflict_markers(root),
+  })
   for name, number, rule in violations:
     print(f"{name}:{number}: {rule}")
   if violations:

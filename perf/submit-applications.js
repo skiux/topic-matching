@@ -1,5 +1,6 @@
-// 300 students log in, wait for each other and then submit three applications each for 20 popular topics.
-//   k6 run -e ROUND_ID=... -e FIRST_TOPIC_ID=... perf/submit-applications.js
+// 300 students log in and wait for each other. Then each of them loads the list of topics, submits three
+// applications for 20 popular topics and, like the page, loads the list again every 20 seconds.
+//   k6 run -e BATCH_ID=... -e ROUND_ID=... -e FIRST_TOPIC_ID=... perf/submit-applications.js
 // perf/README.md describes the preparation and the check afterwards.
 import http from 'k6/http'
 import { sleep } from 'k6'
@@ -7,17 +8,21 @@ import exec from 'k6/execution'
 import { Counter, Trend } from 'k6/metrics'
 
 const BASE_URL = __ENV.BASE_URL || 'http://localhost:8080'
+const BATCH_ID = Number(__ENV.BATCH_ID)
 const ROUND_ID = Number(__ENV.ROUND_ID)
 const FIRST_TOPIC_ID = Number(__ENV.FIRST_TOPIC_ID)
 const POPULAR_TOPICS = 20
 const LOGIN_SECONDS = 20
+const POLLS = 2
+const POLLING_SECONDS = 20
 // Refusals that the rules demand; everything else but 201 is a failure
 const REFUSALS = ['APPLICATION_LIMIT_REACHED']
 
 const submitTime = new Trend('submit_time', true)
+const listTime = new Trend('list_time', true)
 const accepted = new Counter('submit_accepted')
 const refused = new Counter('submit_refused')
-const failed = new Counter('submit_failed')
+const failed = new Counter('failed')
 
 http.setResponseCallback(http.expectedStatuses(200, 201, 401, 409))
 
@@ -26,8 +31,9 @@ export const options = {
     students: { executor: 'per-vu-iterations', vus: 300, iterations: 1, maxDuration: '3m' },
   },
   thresholds: {
-    submit_failed: ['count==0'],
+    failed: ['count==0'],
     submit_time: ['p(95)<2000'],
+    list_time: ['p(95)<2000'],
   },
 }
 
@@ -39,9 +45,14 @@ export default function () {
   const start = exec.scenario.startTime + LOGIN_SECONDS * 1000
   sleep(Math.max(0, start - Date.now()) / 1000)
 
+  listTopics()
   const first = Math.floor(Math.random() * POPULAR_TOPICS)
   for (let i = 0; i < 3; i++) {
     submit(FIRST_TOPIC_ID + ((first + 7 * i) % POPULAR_TOPICS))
+  }
+  for (let i = 0; i < POLLS; i++) {
+    sleep(POLLING_SECONDS)
+    listTopics()
   }
 }
 
@@ -59,6 +70,12 @@ function login(username) {
   http.get(`${BASE_URL}/api/auth/me`)
 }
 
+function listTopics() {
+  const response = http.get(`${BASE_URL}/api/student/topics?batchId=${BATCH_ID}`)
+  listTime.add(response.timings.duration)
+  if (response.status !== 200) fail(response)
+}
+
 function submit(topicId) {
   const response = http.post(
     `${BASE_URL}/api/student/applications`,
@@ -71,9 +88,13 @@ function submit(topicId) {
   } else if (response.status === 409 && REFUSALS.includes(response.json('code'))) {
     refused.add(1)
   } else {
-    failed.add(1)
-    console.error(`${response.status} ${response.body}`)
+    fail(response)
   }
+}
+
+function fail(response) {
+  failed.add(1)
+  console.error(`${response.status} ${response.body}`)
 }
 
 function csrfHeader() {
