@@ -160,6 +160,7 @@ public class QuotaService {
         if (capacity == topic.getCapacity()) {
             return;
         }
+        roundService.requireNotFrozen(batchId);
         if (capacity < topic.getCapacity() && roundService.isRoundInProgress(batchId)) {
             throw new BusinessException(ErrorCode.STAGE_CLOSED, "轮次进行中不能调减题目容量");
         }
@@ -207,6 +208,7 @@ public class QuotaService {
         if (changes.isEmpty()) {
             return;
         }
+        roundService.requireNotFrozen(batchId);
         boolean onlyRaise = roundService.isRoundInProgress(batchId);
         items.require(ErrorCode.STAGE_CLOSED, "overrideQuota", item -> {
             MajorQuota quota = quotas.get(item.majorId());

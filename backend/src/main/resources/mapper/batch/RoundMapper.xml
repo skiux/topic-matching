@@ -31,6 +31,10 @@
             WHERE batch_id = #{batchId} AND round_type = 'ALLOCATION' AND status = 'CLOSED')
     </select>
 
+    <select id="selectAllocationFrozen" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM selection_round WHERE batch_id = #{batchId} AND stage = 'FROZEN')
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="round.id">
         INSERT INTO selection_round (batch_id, round_no, round_type, preference_limit, default_application_limit)
         VALUES (#{batchId}, #{round.roundNo}, #{round.roundType}, #{round.preferenceLimit},

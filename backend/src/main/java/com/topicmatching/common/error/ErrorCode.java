@@ -33,6 +33,7 @@ public enum ErrorCode {
     CONFIRMATION_REQUIRED(HttpStatus.CONFLICT, "需要确认并填写原因"),
     RECONCILIATION_FAILED(HttpStatus.CONFLICT, "数据核对不一致"),
     ALLOCATION_NOT_READY(HttpStatus.CONFLICT, "现在不能执行调剂"),
+    ALLOCATION_FROZEN(HttpStatus.CONFLICT, "调剂已冻结，提交或作废方案后才能进行此操作"),
     ALLOCATION_ALREADY_EXECUTED(HttpStatus.CONFLICT, "调剂结果已经提交"),
     ALLOCATION_SNAPSHOT_MISMATCH(HttpStatus.CONFLICT, "数据与冻结时不一致"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");

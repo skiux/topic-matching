@@ -92,6 +92,7 @@ public class ParticipantService {
         MatchStatus status = roundService.isAllocationClosed(batchId) ? MatchStatus.MANUAL : MatchStatus.UNMATCHED;
         Participant present = personService.getParticipant(batchId, student.getId()).orElse(null);
         if (present == null) {
+            roundService.requireNotFrozen(batchId);
             insert(batchId, List.of(student), status, reason, actorId);
             if (!roundService.hasFirstRoundStarted(batchId)) {
                 quotaService.recalculateMajorQuotas(batchId);
@@ -112,6 +113,7 @@ public class ParticipantService {
         Participant participant = get(batchId, studentId);
         long before = participant.getMajorId();
         if (before != majorId) {
+            roundService.requireNotFrozen(batchId);
             boolean started = roundService.hasFirstRoundStarted(batchId);
             if (started && (participant.getMatchStatus() == MatchStatus.MATCHED
                     || applicationService.hasOpenApplications(batchId, studentId))) {

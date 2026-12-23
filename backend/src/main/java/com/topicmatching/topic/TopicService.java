@@ -12,6 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.application.ApplicationService;
 import com.topicmatching.batch.BatchGuard;
+import com.topicmatching.batch.RoundService;
 import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
@@ -41,6 +42,7 @@ public class TopicService {
 
     private final TopicMapper topicMapper;
     private final BatchGuard batchGuard;
+    private final RoundService roundService;
     private final StageService stageService;
     private final PersonService personService;
     private final QuotaService quotaService;
@@ -204,6 +206,7 @@ public class TopicService {
         if (topic.hasBeenBroughtTo(ReviewStatus.WITHDRAWN, adminId)) {
             return topic;
         }
+        roundService.requireNotFrozen(batchId);
         requireNotWithdrawn(topic);
         requireNoAdmission(topic);
 

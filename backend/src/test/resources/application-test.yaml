@@ -5,5 +5,8 @@ spring:
     url: ${TEST_DB_URL:jdbc:mysql://127.0.0.1:3306/topic_matching_test}
     username: ${TEST_DB_USERNAME:topic_matching}
     password: ${TEST_DB_PASSWORD:topic_matching}
+    hikari:
+      # Every cached application context has a pool of its own; together they would reach the limit of the server
+      minimum-idle: 1
   flyway:
     clean-disabled: false

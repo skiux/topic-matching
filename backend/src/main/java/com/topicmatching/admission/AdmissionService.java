@@ -125,6 +125,7 @@ public class AdmissionService {
         if (admission.hasBeenDecidedBy(userId, AdmissionStatus.REVOKED)) {
             return admission;
         }
+        roundService.requireNotFrozen(admission.getBatchId());
         if (admission.getStatus() != AdmissionStatus.EFFECTIVE) {
             requirePending(admission);
         }
@@ -195,6 +196,7 @@ public class AdmissionService {
         quotaService.getPlaces(batchId, topicId, majorId);
 
         batchGuard.lockShared(batchId);
+        roundService.requireNotFrozen(batchId);
         Participant student = personService.lockParticipant(batchId, studentId);
         TopicPlaces topic = quotaService.getPlaces(batchId, topicId, student.getMajorId());
         student.requireStatus(MatchStatus.MANUAL);
