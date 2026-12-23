@@ -21,6 +21,14 @@
         ORDER BY r.round_no, a.preference_rank, a.id
     </select>
 
+    <select id="selectSubmittedByTopic" resultType="com.topicmatching.application.Application">
+        SELECT <include refid="columns"/>
+        FROM selection_round r
+        JOIN application a ON a.round_id = r.id
+        WHERE r.batch_id = #{batchId} AND a.topic_id = #{topicId} AND a.status = 'SUBMITTED'
+        ORDER BY a.id
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO application (round_id, student_id, topic_id, preference_rank, status, apply_reason,
                                  submitted_at, updated_at)

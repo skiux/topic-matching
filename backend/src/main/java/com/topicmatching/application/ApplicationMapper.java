@@ -13,6 +13,8 @@ interface ApplicationMapper {
     /** The student's applications in all rounds of the batch, those of one round in the student's order. */
     List<Application> selectByStudent(@Param("batchId") long batchId, @Param("studentId") long studentId);
 
+    List<Application> selectSubmittedByTopic(@Param("batchId") long batchId, @Param("topicId") long topicId);
+
     /** Inserts the application and sets its generated id. */
     int insert(Application application);
 

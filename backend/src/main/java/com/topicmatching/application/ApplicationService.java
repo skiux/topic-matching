@@ -220,16 +220,25 @@ public class ApplicationService {
         others.forEach(other -> applicationLimitService.release(roundId, other.getTopicId()));
 
         changeStatus(application, ApplicationStatus.ADMITTED, null);
-        for (Application other : others) {
-            changeStatus(other, ApplicationStatus.CANCELLED, ApplicationReason.STUDENT_ADMITTED);
-            operationLogService.save(log(batchId, other).action(OperationType.CANCEL_APPLICATION)
-                    .before(Map.of("status", ApplicationStatus.SUBMITTED))
-                    .after(Map.of("status", ApplicationStatus.CANCELLED))
-                    .reasonCode(ApplicationReason.STUDENT_ADMITTED.name()).build());
+        others.forEach(other -> cancelSubmitted(batchId, other, ApplicationReason.STUDENT_ADMITTED));
+    }
+
+    /**
+     * Cancels the submitted applications for a topic that is withdrawn (APP-8). Part of that change, which holds
+     * the exclusive lock on the batch.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelForWithdrawnTopic(long batchId, long topicId) {
+        for (Application application : applicationMapper.selectSubmittedByTopic(batchId, topicId)) {
+            applicationLimitService.release(application.getRoundId(), topicId);
+            cancelSubmitted(batchId, application, ApplicationReason.TOPIC_WITHDRAWN);
         }
     }
 
-    /** The student confirms the admission that the application led to (APP-12). Part of that change, like {@link #admit}. */
+    /**
+     * The student confirms the admission that the application led to (APP-12). Part of that change, like
+     * {@link #admit}.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void confirm(long applicationId) {
         changeStatus(getAdmitted(applicationId), ApplicationStatus.CONFIRMED, null);
@@ -281,6 +290,15 @@ public class ApplicationService {
         application.setReasonCode(reason);
         application.setUpdatedAt(clock.instant());
         update(application, before);
+    }
+
+    /** As a consequence of another change, so the system is the actor. The caller releases the counter. */
+    private void cancelSubmitted(long batchId, Application application, ApplicationReason reason) {
+        changeStatus(application, ApplicationStatus.CANCELLED, reason);
+        operationLogService.save(log(batchId, application).action(OperationType.CANCEL_APPLICATION)
+                .before(Map.of("status", ApplicationStatus.SUBMITTED))
+                .after(Map.of("status", ApplicationStatus.CANCELLED))
+                .reasonCode(reason.name()).build());
     }
 
     private void update(Application application, ApplicationStatus expected) {

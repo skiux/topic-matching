@@ -63,9 +63,10 @@
 | GET | `/admin/topics/{id}/quotas` | 题目的容量、占用、各专业配额和各轮选报上限 | FR-02 |
 | PUT | `/admin/topics/{id}/capacity` | 调整题目容量（发布后只限管理员） | FR-02 |
 | PUT | `/admin/topics/{id}/major-quotas` | 覆盖专业配额（须填原因），可以一次覆盖多个专业 | FR-02 |
-| GET | `/admin/topics` | 查询题目 | FR-03 |
-| POST | `/admin/topics/{id}/review` | 审核通过或退回，可填审核意见 | FR-03 |
-| POST | `/admin/topics/{id}/withdraw` | 管理员撤题 | FR-08、决策 0013 |
+| GET | `/admin/topics?batchId=` | 分页查询题目，可按状态 `status`、教师 `teacherId` 和关键字 `keyword`（名称、工号、姓名）筛选；已撤下的题目只在 `status=WITHDRAWN` 时返回 | FR-03 |
+| GET | `/admin/topics/{id}` | 题目的全部字段和教师 | FR-03 |
+| POST | `/admin/topics/{id}/review` | 审核：`decision` 为 APPROVE（通过）或 RETURN（退回），可填审核意见 `comment` | FR-03 |
+| POST | `/admin/topics/{id}/withdraw` | 管理员撤题；发布后撤题时取消题目上 SUBMITTED 的志愿 | FR-08、决策 0013 |
 | GET | `/admin/rounds/{id}/advance-preview` | 推进前的影响预览与供需检查 | FR-04 |
 | POST | `/admin/rounds/{id}/advance` | 推进阶段；警告须带确认和原因 | FR-04 |
 | POST | `/admin/stages/{id}/extend` | 延长阶段（须填原因） | FR-04 |

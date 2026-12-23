@@ -10,6 +10,7 @@ public enum OperationType {
     CREATE_TOPIC,
     UPDATE_TOPIC,
     SUBMIT_TOPIC,
+    REVIEW_TOPIC,
     WITHDRAW_TOPIC,
 
     UPDATE_TEACHER_QUOTA,

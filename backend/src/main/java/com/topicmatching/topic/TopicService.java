@@ -9,12 +9,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.topicmatching.application.ApplicationService;
 import com.topicmatching.batch.BatchGuard;
 import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.common.transaction.WriteTransaction;
+import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
 import com.topicmatching.oplog.OperationLogService;
@@ -28,8 +30,9 @@ import com.topicmatching.quota.TeacherQuota;
 import lombok.RequiredArgsConstructor;
 
 /**
- * A teacher's own topics (FR-08). A topic that is pending review or approved counts towards the teacher's quota;
- * the row of the quota guards the sum (BR-07).
+ * The topics: teachers maintain their own ones (FR-08), administrators review and withdraw them (FR-03). A topic
+ * that is pending review or approved counts towards the teacher's quota; the row of the quota guards the sum
+ * (BR-07).
  */
 @Service
 @RequiredArgsConstructor
@@ -40,6 +43,7 @@ public class TopicService {
     private final StageService stageService;
     private final PersonService personService;
     private final QuotaService quotaService;
+    private final ApplicationService applicationService;
     private final OperationLogService operationLogService;
 
     /** From one snapshot, so that the sum of the capacities belongs to the topics. */
@@ -140,9 +144,7 @@ public class TopicService {
         if (topic.hasBeenBroughtTo(ReviewStatus.WITHDRAWN, userId)) {
             return topic;
         }
-        if (stageService.getTopicReview(topic.getBatchId()).isEmpty()) {
-            throw new BusinessException(ErrorCode.STAGE_CLOSED);
-        }
+        requireNotPublished(topic.getBatchId());
         requireNotWithdrawn(topic);
         requireNoAdmission(topic);
 
@@ -150,12 +152,76 @@ public class TopicService {
         return topic;
     }
 
-    private Topic getOwn(long userId, long topicId) {
-        long teacherId = personService.getTeacherId(userId);
+    @Transactional(readOnly = true)
+    public List<Topic> list(TopicQuery query, PageQuery page) {
+        return topicMapper.selectPage(query, page);
+    }
+
+    @Transactional(readOnly = true)
+    public long count(TopicQuery query) {
+        return topicMapper.count(query);
+    }
+
+    @Transactional(readOnly = true)
+    public Topic get(long topicId) {
+        return find(topicId);
+    }
+
+    /** An administrator approves or returns a topic, also after the end of the teachers' window (TOP-3, TOP-4). */
+    @WriteTransaction
+    public Topic review(long adminId, long topicId, ReviewDecision decision, String comment) {
+        Topic topic = lock(find(topicId));
+        if (topic.hasBeenBroughtTo(decision.getStatus(), adminId)) {
+            return topic;
+        }
+        requireNotPublished(topic.getBatchId());
+        if (topic.getReviewStatus() != ReviewStatus.PENDING_REVIEW) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        }
+        if (decision == ReviewDecision.APPROVE) {
+            quotaService.requireWithinTeacherQuota(topic.getBatchId(), topic.getTeacherId(), topicId,
+                    topic.getCapacity());
+        }
+
+        topic.setReviewComment(comment);
+        changeStatus(topic, decision.getStatus(), adminId, OperationType.REVIEW_TOPIC);
+        if (decision == ReviewDecision.APPROVE) {
+            quotaService.saveForApprovedTopic(topicId);
+        }
+        return topic;
+    }
+
+    /**
+     * An administrator withdraws a topic, also after its publication; its submitted applications are cancelled
+     * (TOP-7, TOP-9). The exclusive lock keeps students from applying for it at the same moment.
+     */
+    @WriteTransaction
+    public Topic withdrawAsAdmin(long adminId, long topicId) {
+        long batchId = find(topicId).getBatchId();
+        batchGuard.lockExclusive(batchId);
+        Topic topic = find(topicId);
+        if (topic.hasBeenBroughtTo(ReviewStatus.WITHDRAWN, adminId)) {
+            return topic;
+        }
+        requireNotWithdrawn(topic);
+        requireNoAdmission(topic);
+
+        applicationService.cancelForWithdrawnTopic(batchId, topicId);
+        changeStatus(topic, ReviewStatus.WITHDRAWN, adminId, OperationType.WITHDRAW_TOPIC);
+        return topic;
+    }
+
+    private Topic find(long topicId) {
         Topic topic = topicMapper.selectById(topicId);
         if (topic == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND);
         }
+        return topic;
+    }
+
+    private Topic getOwn(long userId, long topicId) {
+        long teacherId = personService.getTeacherId(userId);
+        Topic topic = find(topicId);
         if (topic.getTeacherId() != teacherId) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
@@ -206,6 +272,12 @@ public class TopicService {
         }
     }
 
+    private void requireNotPublished(long batchId) {
+        if (stageService.getTopicReview(batchId).isEmpty()) {
+            throw new BusinessException(ErrorCode.STAGE_CLOSED);
+        }
+    }
+
     private static void requireCompleteIfValid(Topic topic, TopicRequest content) {
         if (topic.getReviewStatus().isValid()) {
             content.requireComplete();
@@ -220,7 +292,7 @@ public class TopicService {
 
     private static void requireNoAdmission(Topic topic) {
         if (topic.getOccupied() > 0) {
-            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "题目上有录取，须先由管理员解除");
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "题目上有录取，须先由管理员解除录取");
         }
     }
 

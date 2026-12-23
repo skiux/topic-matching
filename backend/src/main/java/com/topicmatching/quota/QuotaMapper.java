@@ -51,8 +51,10 @@ interface QuotaMapper {
     int insertMajorQuota(@Param("topicId") long topicId, @Param("majorId") long majorId,
             @Param("calculatedQuota") int calculatedQuota);
 
-    /** One row per round of the batch that has a default limit. */
-    int insertApplicationLimits(long topicId);
+    int deleteMajorQuota(@Param("topicId") long topicId, @Param("majorId") long majorId);
+
+    /** For the rounds of the batch that have a default limit and in which the topic has no limit yet. */
+    int insertMissingApplicationLimits(long topicId);
 
     int updateTeacherCapacity(@Param("batchId") long batchId, @Param("teacherId") long teacherId,
             @Param("capacity") int capacity);

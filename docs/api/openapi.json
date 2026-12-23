@@ -413,6 +413,127 @@
         "tags" : [ "admin-quota-controller" ]
       }
     },
+    "/api/admin/topics" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "status",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_REVIEW", "APPROVED", "RETURNED", "WITHDRAWN" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "teacherId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultTopicSummaryResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-topic-controller" ]
+      }
+    },
+    "/api/admin/topics/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminTopicResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-topic-controller" ]
+      }
+    },
     "/api/admin/topics/{id}/capacity" : {
       "put" : {
         "parameters" : [ {
@@ -560,6 +681,104 @@
           }
         },
         "tags" : [ "admin-quota-controller" ]
+      }
+    },
+    "/api/admin/topics/{id}/review" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminTopicResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-topic-controller" ]
+      }
+    },
+    "/api/admin/topics/{id}/withdraw" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdminTopicResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-topic-controller" ]
       }
     },
     "/api/admin/users" : {
@@ -1315,6 +1534,29 @@
       }
     },
     "schemas" : {
+      "AdminTopicResponse" : {
+        "type" : "object",
+        "properties" : {
+          "batchId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teacherId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "teacherNo" : {
+            "type" : "string"
+          },
+          "topic" : {
+            "$ref" : "#/components/schemas/TopicResponse"
+          }
+        },
+        "required" : [ "batchId", "teacherId", "teacherName", "teacherNo", "topic" ]
+      },
       "ApplicationResponse" : {
         "type" : "object",
         "properties" : {
@@ -1641,6 +1883,22 @@
         },
         "required" : [ "items", "total" ]
       },
+      "PageResultTopicSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TopicSummaryResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "PageResultUserResponse" : {
         "type" : "object",
         "properties" : {
@@ -1721,6 +1979,21 @@
           }
         },
         "required" : [ "freePlaces", "majors", "teacherCapacity", "teacherOccupied", "topicCapacity", "topicOccupied", "unmatched" ]
+      },
+      "ReviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "comment" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "decision" : {
+            "type" : "string",
+            "enum" : [ "APPROVE", "RETURN" ]
+          }
+        },
+        "required" : [ "decision" ]
       },
       "RoundLimitResponse" : {
         "type" : "object",
@@ -2195,6 +2468,41 @@
           }
         },
         "required" : [ "capacity", "content", "eligibleMajors", "id", "occupied", "requirements", "reviewComment", "reviewStatus", "title", "topicSource", "topicType" ]
+      },
+      "TopicSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "capacity" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "occupied" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reviewStatus" : {
+            "type" : "string",
+            "enum" : [ "DRAFT", "PENDING_REVIEW", "APPROVED", "RETURNED", "WITHDRAWN" ]
+          },
+          "teacherId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "teacherNo" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "capacity", "id", "occupied", "reviewStatus", "teacherId", "teacherName", "teacherNo", "title" ]
       },
       "UpdateCapacityRequest" : {
         "type" : "object",

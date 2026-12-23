@@ -87,7 +87,7 @@ class TopicServiceTests extends TopicScenario {
     void followsTheReviewOfATopic() {
         long topicId = draft(1);
         assertThat(topicService.submit(teacher, topicId).getReviewStatus()).isEqualTo(ReviewStatus.PENDING_REVIEW);
-        review(topicId, "RETURNED", "请补充研究内容");
+        topicService.review(admin, topicId, ReviewDecision.RETURN, "请补充研究内容");
 
         Topic changed = topicService.update(teacher, topicId, request("新名称", 1, software));
         assertThat(changed.getReviewStatus()).isEqualTo(ReviewStatus.RETURNED);
@@ -96,7 +96,7 @@ class TopicServiceTests extends TopicScenario {
         assertThat(topicService.listOwn(teacher, batchId).topics()).extracting(TopicResponse::reviewComment)
                 .containsExactly("请补充研究内容");
         topicService.submit(teacher, topicId);
-        review(topicId, "APPROVED", null);
+        topicService.review(admin, topicId, ReviewDecision.APPROVE, null);
 
         assertThat(topicService.update(teacher, topicId, request("新名称", 2, software)).getReviewStatus())
                 .isEqualTo(ReviewStatus.PENDING_REVIEW);
@@ -104,8 +104,12 @@ class TopicServiceTests extends TopicScenario {
                 "CREATE_TOPIC TOPIC " + topicId + " by T001 -> {\"status\": \"DRAFT\", \"capacity\": 1}",
                 "SUBMIT_TOPIC TOPIC " + topicId
                         + " by T001 {\"status\": \"DRAFT\"} -> {\"status\": \"PENDING_REVIEW\"}",
+                "REVIEW_TOPIC TOPIC " + topicId
+                        + " by root-admin {\"status\": \"PENDING_REVIEW\"} -> {\"status\": \"RETURNED\"}",
                 "SUBMIT_TOPIC TOPIC " + topicId
                         + " by T001 {\"status\": \"RETURNED\"} -> {\"status\": \"PENDING_REVIEW\"}",
+                "REVIEW_TOPIC TOPIC " + topicId
+                        + " by root-admin {\"status\": \"PENDING_REVIEW\"} -> {\"status\": \"APPROVED\"}",
                 "UPDATE_TOPIC TOPIC " + topicId + " by T001 {\"status\": \"APPROVED\", \"capacity\": 1}"
                         + " -> {\"status\": \"PENDING_REVIEW\", \"capacity\": 2}");
     }
@@ -223,11 +227,5 @@ class TopicServiceTests extends TopicScenario {
         assertThat(jdbcTemplate.queryForList("SELECT CONCAT(major_id, ' ', effective_quota) FROM topic_major_quota",
                 String.class)).isEqualTo(List.of(computing + " 1"));
         assertRejected(ErrorCode.QUOTA_SUM_EXCEEDED, () -> quotaService.updateTopicCapacity(topicId, 4, admin));
-    }
-
-    private void review(long topicId, String status, String comment) {
-        jdbcTemplate.update("""
-                UPDATE topic SET review_status = ?, status_changed_by = ?, review_comment = ? WHERE id = ?
-                """, status, admin, comment, topicId);
     }
 }
