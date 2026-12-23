@@ -4353,7 +4353,7 @@
         "type" : "object",
         "properties" : {
           "applyReason" : {
-            "type" : "string",
+            "type" : [ "string", "null" ],
             "maxLength" : 500,
             "minLength" : 0
           },

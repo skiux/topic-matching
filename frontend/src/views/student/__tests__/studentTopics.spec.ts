@@ -1,20 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
-import type { CurrentRound, StudentTopic, StudentTopics } from '@/api/studentTopics'
-import { fakeServer, field, openApp, problem, type FakeResponse } from '@/__tests__/testApp'
+import type { components } from '@/api/schema'
+import type {
+  CurrentRound,
+  StudentTopic,
+  StudentTopicDetails,
+  StudentTopics,
+} from '@/api/studentTopics'
+import {
+  button,
+  click,
+  fakeServer,
+  field,
+  openApp,
+  problem,
+  type FakeResponse,
+} from '@/__tests__/testApp'
+import { focus, round } from './studentData'
 
 type Page = DOMWrapper<Element>
-
-const round = (fields: Partial<CurrentRound> = {}): CurrentRound => ({
-  id: 1,
-  roundNo: 1,
-  stage: 'FILLING',
-  stageEndAt: '2027-03-10T04:00:00Z',
-  preferenceLimit: 3,
-  activeApplications: 1,
-  unavailableReason: null,
-  ...fields,
-})
 
 const topic = (id: number, fields: Partial<StudentTopic> = {}): StudentTopic => ({
   id,
@@ -36,7 +40,7 @@ const list = (
   items: StudentTopic[] = [topic(5)],
 ): StudentTopics => ({ round: present, topics: { items, total: items.length && 45 } })
 
-const DETAILS = {
+const DETAILS: StudentTopicDetails = {
   round: round(),
   topic: topic(5),
   requirements: '熟悉 Java',
@@ -63,7 +67,13 @@ async function openPage(
   })
   const page = await openApp(path)
   const urls = (part: string) => requests.map(({ url }) => url).filter((url) => url.includes(part))
-  return { page, lists: () => urls('/student/topics?'), details: () => urls('/student/topics/5') }
+  return {
+    page,
+    lists: () => urls('/student/topics?'),
+    details: () => urls('/student/topics/5'),
+    submitted: () =>
+      requests.filter(({ method }) => method === 'POST').map(({ body }) => JSON.parse(body!)),
+  }
 }
 
 const rows = (page: Page) => page.findAll('tbody tr')
@@ -75,11 +85,6 @@ async function follow(page: Page, text: string) {
     .findAll('main a')
     .find((link) => link.text() === text)!
     .trigger('click')
-  await flushPromises()
-}
-
-async function focus() {
-  window.dispatchEvent(new Event('focus'))
   await flushPromises()
 }
 
@@ -106,7 +111,7 @@ describe('可选题目列表', () => {
       rows(page)[0]!
         .findAll('td')
         .map((cell) => cell.text()),
-    ).toEqual(['题目 5', '李老师', '2', '1', '4 / 6', '本人已报'])
+    ).toEqual(['题目 5', '李老师', '2', '1', '4 / 6', '本人已报', ''])
     expect(rows(page)[0]!.classes()).not.toContain('unavailable')
   })
 
@@ -120,18 +125,30 @@ describe('可选题目列表', () => {
 
     expect(rows(page)[0]!.classes()).toContain('unavailable')
     expect(rows(page)[0]!.text()).toContain(text)
+    expect(button(page, '填报').element.disabled).toBe(true)
   })
 
   it.each([
-    ['PREFERENCE_LIMIT_REACHED', '已报满 3 个志愿'],
-    ['STUDENT_ALREADY_ADMITTED', '您已匹配，只能浏览'],
-    ['STUDENT_EXCLUDED_FROM_BATCH', '您已退出本批次，只能浏览'],
-    ['STAGE_CLOSED', '现在不是填报阶段，只能浏览'],
-  ] as const)('因 %s 不能提交志愿时，页面提示“%s”（AC-57）', async (unavailableReason, text) => {
-    const { page } = await openPage(LIST, () => list(round({ unavailableReason })))
+    ['PREFERENCE_LIMIT_REACHED', 'FILLING', '已报满 3 个志愿'],
+    ['STUDENT_ALREADY_ADMITTED', 'FILLING', '您已匹配，只能浏览'],
+    ['STUDENT_EXCLUDED_FROM_BATCH', 'FILLING', '您已退出本批次，只能浏览'],
+    ['STAGE_CLOSED', 'FILLING', '本轮填报已截止，只能浏览'],
+    ['STAGE_CLOSED', 'PROCESSING_1', '现在不是填报阶段，只能浏览'],
+  ] as const)(
+    '因 %s 不能提交志愿时（%s），列表和详情都提示“%s”，不能填报（AC-57、AC-58）',
+    async (unavailableReason, stage, text) => {
+      const present = round({ unavailableReason, stage })
+      const { page } = await openPage(LIST, () => list(present), {
+        'GET /api/student/topics/5': () => ({ status: 200, body: { ...DETAILS, round: present } }),
+      })
+      expect(main(page)).toContain(text)
+      expect(button(page, '填报').element.disabled).toBe(true)
 
-    expect(main(page)).toContain(text)
-  })
+      await follow(page, '题目 5')
+      expect(main(page)).toContain(text)
+      expect(button(page, '填报').element.disabled).toBe(true)
+    },
+  )
 
   it('第一轮开始前说明题目尚未发布', async () => {
     const { page } = await openPage(LIST, () => list(null, []))
@@ -237,6 +254,19 @@ describe('题目详情', () => {
     expect(page.findAll('main tr')[6]!.text()).toContain('0')
   })
 
+  it('填报期每 20 秒刷新一次，其他阶段不定时刷新', async () => {
+    let present = round()
+    const { details } = await openPage('/student/topics/5', list, {
+      'GET /api/student/topics/5': () => ({ status: 200, body: { ...DETAILS, round: present } }),
+    })
+
+    present = round({ stage: 'PROCESSING_1', unavailableReason: 'STAGE_CLOSED' })
+    await pass(20)
+    expect(details()).toHaveLength(2)
+    await pass(60)
+    expect(details()).toHaveLength(2)
+  })
+
   it('题目不可见时提示原因，仍可以返回', async () => {
     const { page } = await openPage('/student/topics/5', list, {
       'GET /api/student/topics/5': () => problem(404, 'NOT_FOUND'),
@@ -244,6 +274,101 @@ describe('题目详情', () => {
 
     expect(page.get('[role="alert"]').text()).toContain('请求的内容不存在')
     expect(main(page)).toContain('返回列表')
+  })
+})
+
+describe.each([LIST, '/student/topics/5'])('在 %s 填报', (path) => {
+  /** Both pages show the same topic */
+  const openTopic = (get: () => StudentTopic, submit: () => FakeResponse) =>
+    openPage(path, () => list(round(), [get()]), {
+      'GET /api/student/topics/5': () => ({ status: 200, body: { ...DETAILS, topic: get() } }),
+      'POST /api/student/applications': submit,
+    })
+
+  async function apply(page: Page, reason: string) {
+    await click(button(page, '填报'))
+    await field(page, '申请理由（可以不填）').setValue(reason)
+    await page.get('.el-dialog form').trigger('submit')
+    await flushPromises()
+  }
+
+  it.each([
+    [' 感兴趣\n做过类似项目 ', { applyReason: '感兴趣\n做过类似项目' }],
+    [' ', { applyReason: null }],
+  ])('申请理由可以不填（%j）；提交后显示本人已报，不能再填报', async (reason, sent) => {
+    let applied = false
+    const application: components['schemas']['ApplicationResponse'] = {
+      id: 9,
+      roundId: 1,
+      topicId: 5,
+      preferenceRank: 2,
+      status: 'SUBMITTED',
+      submittedAt: '2027-03-08T01:00:00Z',
+      ...sent,
+    }
+    const { page, submitted } = await openTopic(
+      () => topic(5, { applied }),
+      () => {
+        applied = true
+        return { status: 201, body: application }
+      },
+    )
+
+    await apply(page, reason)
+
+    expect(submitted()).toEqual([{ roundId: 1, topicId: 5, ...sent }])
+    expect(page.find('.el-dialog').exists()).toBe(false)
+    expect(main(page)).toContain('本人已报')
+    expect(page.findAll('main button').map((found) => found.text())).not.toContain('填报')
+  })
+
+  it('名额已被他人占满时（409），提示原因并刷新页面（AC-04）', async () => {
+    let present = topic(5)
+    const text = '该题目的选报人数已满'
+    const { page } = await openTopic(
+      () => present,
+      () => {
+        present = topic(5, {
+          activeApplications: 6,
+          unavailableReason: 'APPLICATION_LIMIT_REACHED',
+        })
+        return problem(409, 'APPLICATION_LIMIT_REACHED', { title: text, detail: text })
+      },
+    )
+
+    await apply(page, '')
+
+    expect(page.get('[role="alert"]').text()).toContain(text)
+    expect(page.find('.el-dialog').exists()).toBe(false)
+    expect(main(page)).toContain('选报已满（6 / 6）')
+    expect(button(page, '填报').element.disabled).toBe(true)
+  })
+
+  it('对话框显示题目，申请理由最多 500 字，取消时不提交', async () => {
+    const { page, submitted } = await openTopic(
+      () => topic(5),
+      () => problem(500, 'INTERNAL_ERROR'),
+    )
+
+    await click(button(page, '填报'))
+    expect(page.get('.el-dialog').text()).toContain('填报：题目 5')
+    expect(field(page, '申请理由（可以不填）').attributes('maxlength')).toBe('500')
+    await click(button(page, '取消'))
+
+    expect(page.find('.el-dialog').exists()).toBe(false)
+    expect(submitted()).toEqual([])
+  })
+
+  it('因其他原因失败时，对话框和已填的理由保留', async () => {
+    const { page } = await openTopic(
+      () => topic(5),
+      () => problem(500, 'INTERNAL_ERROR'),
+    )
+
+    await apply(page, '感兴趣')
+
+    expect(page.get('[role="alert"]').text()).toContain('操作失败')
+    expect(field(page, '申请理由（可以不填）').element.value).toBe('感兴趣')
   })
 })
 

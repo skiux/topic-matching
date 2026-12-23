@@ -2,16 +2,20 @@
 import { computed, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { fetchStudentTopic, type StudentTopicDetails } from '@/api/studentTopics'
+import ApplyDialog from '@/components/ApplyDialog.vue'
 import { useRefresh } from '@/utils/refresh'
-import { topicReason } from '@/utils/studentTopic'
+import { isFilling, roundReason, topicReason } from '@/utils/studentTopic'
 
 const { id } = defineProps<{ id: number }>()
 
 const details = ref<StudentTopicDetails>()
+const applying = ref(false)
 
-useRefresh(async () => {
+async function load() {
   details.value = await fetchStudentTopic(id)
-})
+}
+
+useRefresh(load, () => isFilling(details.value?.round))
 
 /** The list passes its batch and filters on in the address; the topic itself does not tell its batch */
 const { batch, ...filters } = useRoute().query
@@ -46,11 +50,28 @@ const fields = computed<[label: string, value: string | number | null][]>(() => 
     <h1>{{ details.topic.title }}</h1>
     <p v-if="details.topic.applied"><el-tag>本人已报</el-tag></p>
     <p v-if="details.topic.unavailableReason">不可选：{{ topicReason(details.topic) }}</p>
+    <p v-if="details.round.unavailableReason">{{ roundReason(details.round) }}</p>
+    <p v-if="!details.topic.applied">
+      <el-button
+        type="primary"
+        :disabled="!!(details.topic.unavailableReason || details.round.unavailableReason)"
+        @click="applying = true"
+      >
+        填报
+      </el-button>
+    </p>
     <el-descriptions :column="1" border label-width="120px">
       <el-descriptions-item v-for="[label, value] in fields" :key="label" :label="label">
         <span class="text">{{ value ?? '—' }}</span>
       </el-descriptions-item>
     </el-descriptions>
+    <ApplyDialog
+      v-if="applying"
+      :round-id="details.round.id"
+      :topic="details.topic"
+      :reload="load"
+      @close="applying = false"
+    />
   </template>
 </template>
 

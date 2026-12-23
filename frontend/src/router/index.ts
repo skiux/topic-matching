@@ -6,6 +6,7 @@ import { showError } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import PublicationsView from '@/views/PublicationsView.vue'
 import UserLayout from '@/views/UserLayout.vue'
 import AccountsView from '@/views/admin/AccountsView.vue'
 import AdminLayout from '@/views/admin/AdminLayout.vue'
@@ -14,11 +15,16 @@ import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
 import ImportsView from '@/views/admin/ImportsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
+import AdminPublicationsView from '@/views/admin/PublicationsView.vue'
 import QuotasView from '@/views/admin/QuotasView.vue'
 import AdminTopicsView from '@/views/admin/TopicsView.vue'
 import AdminTopicView from '@/views/admin/TopicView.vue'
+import StudentAdmissionsView from '@/views/student/AdmissionsView.vue'
+import StudentApplicationsView from '@/views/student/ApplicationsView.vue'
 import TopicListView from '@/views/student/TopicListView.vue'
 import TopicView from '@/views/student/TopicView.vue'
+import TeacherAdmissionsView from '@/views/teacher/AdmissionsView.vue'
+import TeacherApplicationsView from '@/views/teacher/ApplicationsView.vue'
 import TopicsView from '@/views/teacher/TopicsView.vue'
 
 declare module 'vue-router' {
@@ -73,6 +79,12 @@ const router = createRouter({
           props: numericId,
         },
         {
+          path: '/admin/batches/:id(\\d+)/publications',
+          name: 'batch-publications',
+          component: AdminPublicationsView,
+          props: numericId,
+        },
+        {
           path: '/admin/topics/:id(\\d+)',
           name: 'topic',
           component: AdminTopicView,
@@ -93,7 +105,25 @@ const router = createRouter({
           path: 'batches/:id(\\d+)/topics',
           name: 'teacher-topics',
           component: TopicsView,
-          props: ({ params }) => ({ id: Number(params.id) }),
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/applications',
+          name: 'teacher-applications',
+          component: TeacherApplicationsView,
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/admissions',
+          name: 'teacher-admissions',
+          component: TeacherAdmissionsView,
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/publications',
+          name: 'teacher-publications',
+          component: PublicationsView,
+          props: numericId,
         },
       ],
     },
@@ -118,7 +148,25 @@ const router = createRouter({
           path: 'topics/:id(\\d+)',
           name: 'student-topic',
           component: TopicView,
-          props: ({ params }) => ({ id: Number(params.id) }),
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/applications',
+          name: 'student-applications',
+          component: StudentApplicationsView,
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/admissions',
+          name: 'student-admissions',
+          component: StudentAdmissionsView,
+          props: numericId,
+        },
+        {
+          path: 'batches/:id(\\d+)/publications',
+          name: 'student-publications',
+          component: PublicationsView,
+          props: numericId,
         },
       ],
     },

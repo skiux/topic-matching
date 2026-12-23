@@ -101,6 +101,7 @@ describe('参与名单', () => {
       ['参与名单', '/admin/batches/7/participants'],
       ['名额与供需', '/admin/batches/7/quotas'],
       ['题目', '/admin/batches/7/topics'],
+      ['公示', '/admin/batches/7/publications'],
     ])
     expect(page.get('nav [aria-current="page"]').text()).toBe('参与名单')
   })

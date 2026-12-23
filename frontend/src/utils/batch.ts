@@ -8,6 +8,7 @@ import type {
   UpdateRoundsRequest,
 } from '@/api/batches'
 import type { Participant } from '@/api/participants'
+import { formatTime } from '@/utils/time'
 
 /** The names that the server uses in its messages, in the order of the stages */
 const STAGE_NAMES: Record<StageRef['stage'], string> = {
@@ -49,6 +50,14 @@ export function stageName({ roundNo, stage }: StageRef): string {
 /** For teachers and students; a batch has no stage once it is closed */
 export function presentStage({ currentStage, status }: Batch): string {
   return currentStage ? stageName(currentStage) : STATUS_NAMES[status]
+}
+
+/** A stage goes on after its end until the administrator ends it, but nothing can be done in it */
+export function deadline(endAt: string): string {
+  const over = Date.parse(endAt) <= Date.now()
+  return over
+    ? `已于 ${formatTime(endAt)}（北京时间）截止，等待管理员推进`
+    : `${formatTime(endAt)}（北京时间）截止`
 }
 
 /** The defaults of rule-parameters.md, section 1, for a round that is added */

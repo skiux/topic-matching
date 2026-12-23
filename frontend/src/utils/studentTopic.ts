@@ -1,5 +1,10 @@
 import type { CurrentRound, StudentTopic } from '@/api/studentTopics'
 
+/** Whether the round is in the stage for applications; the time of the stage can already be over */
+export function isFilling(round?: CurrentRound | null): boolean {
+  return round?.stage === 'FILLING' || round?.stage === 'PREF_FILLING'
+}
+
 // The reasons of the server are error codes; the texts follow decision 0017
 
 /** Why the student cannot choose the topic; undefined if nothing prevents it */
@@ -26,7 +31,7 @@ export function roundReason(round: CurrentRound): string | undefined {
     case null:
       return undefined
     case 'STAGE_CLOSED':
-      return '现在不是填报阶段，只能浏览'
+      return isFilling(round) ? '本轮填报已截止，只能浏览' : '现在不是填报阶段，只能浏览'
     case 'STUDENT_ALREADY_ADMITTED':
       return '您已匹配，只能浏览'
     case 'STUDENT_EXCLUDED_FROM_BATCH':
