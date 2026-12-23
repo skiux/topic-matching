@@ -18,7 +18,7 @@
    SPRING_PROFILES_ACTIVE=dev DB_NAME=topic_matching_perf java -jar backend/target/topic-matching-*.jar
    ```
 
-3. 导入演示数据，记下输出的 batch_id、round_id、first_topic_id：
+3. 导入演示数据，记下输出的 batch_id、round_id、first_topic_id。默认为 1000 名学生、100 名教师、300 道题；调整数量的方法见文件开头：
 
    ```bash
    mysql -uroot topic_matching_perf < db/demo/demo-data.sql
