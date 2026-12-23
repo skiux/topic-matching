@@ -13,6 +13,7 @@ import java.util.stream.Stream;
 
 import org.apache.poi.ss.usermodel.CellStyle;
 import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -25,6 +26,7 @@ import org.springframework.mock.web.MockMultipartFile;
 
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.support.TableFiles;
 
 class TableFileTests {
@@ -47,6 +49,23 @@ class TableFileTests {
     void readsCsvLikeExcel() {
         assertThat(read("a.csv", csv("\uFEFF工号,职称", "T1,\"教授,\n博导\"", "T2,"))).containsExactly(
                 new TableRow(2, Map.of("工号", "T1", "职称", "教授,\n博导")), new TableRow(3, Map.of("工号", "T2")));
+    }
+
+    @Test
+    @Timeout(5)
+    @DisplayName("表头之外的单元格不占用内存：每行只在最后一列有内容的小文件，按没有数据处理")
+    void ignoresCellsFarBeyondTheHeader() throws Exception {
+        byte[] content;
+        try (XSSFWorkbook workbook = new XSSFWorkbook()) {
+            XSSFSheet sheet = workbook.createSheet();
+            sheet.createRow(0).createCell(0).setCellValue("工号");
+            IntStream.range(1, 20_000).forEach(row -> sheet.createRow(row).createCell(16_383).setCellValue("x"));
+            content = TableFiles.bytes(workbook);
+        }
+
+        assertThatThrownBy(() -> read("a.xlsx", content)).isInstanceOfSatisfying(BusinessException.class,
+                exception -> assertThat(exception.getErrors()).extracting(ErrorItem::reason)
+                        .containsExactly("文件中没有数据"));
     }
 
     @Test

@@ -31,6 +31,7 @@ import org.springframework.web.multipart.MultipartFile;
 public final class TableFile {
 
     static final int MAX_ROWS = 5000;
+    private static final int MAX_COLUMNS = 100;
 
     /** Excel shows whole numbers from 12 digits on as 2.02301E+11, but keeps up to 15 digits exactly. */
     private static final double MAX_EXACT_NUMBER = 1e15;
@@ -109,12 +110,24 @@ public final class TableFile {
         List<Line> lines = new ArrayList<>();
         DataFormatter formatter = new DataFormatter();
         try (InputStream content = file.getInputStream(); XSSFWorkbook workbook = new XSSFWorkbook(content)) {
+            int columns = 0;
             for (Row row : workbook.getSheetAt(0)) {
+                // Cells beyond the header are ignored. Filling each row up to a single cell in the last of the
+                // 16384 columns would let a small file use up the memory.
+                if (row.getRowNum() == 0) {
+                    columns = Math.min(row.getLastCellNum(), MAX_COLUMNS);
+                }
                 List<String> cells = new ArrayList<>();
-                for (int index = 0; index < row.getLastCellNum(); index++) {
+                for (int index = 0; index < Math.min(row.getLastCellNum(), columns); index++) {
                     cells.add(trim(text(formatter, row.getCell(index))));
                 }
-                lines.add(new Line(row.getRowNum() + 1, cells));
+                if (cells.stream().anyMatch(cell -> !cell.isEmpty())) {
+                    lines.add(new Line(row.getRowNum() + 1, cells));
+                }
+                // One more than allowed, with the header, is enough to refuse the file
+                if (lines.size() > MAX_ROWS + 1) {
+                    break;
+                }
             }
         }
         return lines;

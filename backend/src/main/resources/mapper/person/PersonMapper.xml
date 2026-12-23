@@ -40,10 +40,10 @@
     </select>
 
     <select id="selectStudentsByNumber" resultType="com.topicmatching.person.Student">
+        <!-- NULL keeps the list valid if there is no number -->
         SELECT id, user_id, student_no AS number, name, major_id, class_name
         FROM student
-        WHERE student_no IN
-        <foreach collection="numbers" item="number" open="(" separator="," close=")">#{number}</foreach>
+        WHERE student_no IN (NULL<foreach collection="numbers" item="number">, #{number}</foreach>)
     </select>
 
     <select id="selectStudentForUpdate" resultType="com.topicmatching.person.Student">
@@ -58,10 +58,10 @@
     </update>
 
     <select id="selectTeachersByNumber" resultType="com.topicmatching.person.Teacher">
+        <!-- NULL keeps the list valid if there is no number -->
         SELECT id, user_id, teacher_no AS number, name, title, research_area
         FROM teacher
-        WHERE teacher_no IN
-        <foreach collection="numbers" item="number" open="(" separator="," close=")">#{number}</foreach>
+        WHERE teacher_no IN (NULL<foreach collection="numbers" item="number">, #{number}</foreach>)
     </select>
 
     <insert id="insertStudents">
