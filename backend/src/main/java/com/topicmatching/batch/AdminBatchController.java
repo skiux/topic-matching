@@ -23,6 +23,7 @@ import lombok.RequiredArgsConstructor;
 class AdminBatchController {
 
     private final BatchService batchService;
+    private final CloseService closeService;
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -57,5 +58,10 @@ class AdminBatchController {
     @PostMapping("/{id}/start")
     BatchDetailsResponse start(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
         return BatchDetailsResponse.of(batchService.start(id, user.getId()));
+    }
+
+    @PostMapping("/{id}/close")
+    BatchDetailsResponse close(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
+        return BatchDetailsResponse.of(closeService.close(id, user.getId()));
     }
 }

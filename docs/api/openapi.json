@@ -1031,6 +1031,50 @@
         "tags" : [ "admin-batch-controller" ]
       }
     },
+    "/api/admin/batches/{id}/close" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/BatchDetailsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-batch-controller" ]
+      }
+    },
     "/api/admin/batches/{id}/extend-stage" : {
       "post" : {
         "parameters" : [ {
@@ -1083,6 +1127,50 @@
           }
         },
         "tags" : [ "admin-batch-controller" ]
+      }
+    },
+    "/api/admin/batches/{id}/publications" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "publication-controller" ]
       }
     },
     "/api/admin/batches/{id}/quota-statistics" : {
@@ -5015,11 +5103,15 @@
               "$ref" : "#/components/schemas/PublishedAdmissionResponse"
             }
           },
+          "allocationRuns" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
           "publication" : {
             "$ref" : "#/components/schemas/PublicationSummaryResponse"
           }
         },
-        "required" : [ "admissions", "publication" ]
+        "required" : [ "admissions", "allocationRuns", "publication" ]
       },
       "PublicationSummaryResponse" : {
         "type" : "object",
@@ -5058,7 +5150,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION", "MANUAL", "PRE_ASSIGNED" ]
           },
           "studentName" : {
             "type" : "string"

@@ -8,6 +8,7 @@ public enum OperationType {
     START_BATCH,
     ADVANCE_STAGE,
     EXTEND_STAGE,
+    CLOSE_BATCH,
 
     CREATE_TOPIC,
     UPDATE_TOPIC,
