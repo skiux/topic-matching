@@ -25,6 +25,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -55,8 +57,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         throw ex;
     }
 
-    /** A parameter that cannot be decoded or has a control character in its name; noticed when parameters are read. */
-    @ExceptionHandler({InvalidParameterException.class, RequestRejectedException.class})
+    /**
+     * A parameter that cannot be decoded or has a control character in its name, noticed when parameters are read,
+     * or a damaged multipart body.
+     */
+    @ExceptionHandler({InvalidParameterException.class, RequestRejectedException.class, MultipartException.class})
     ResponseEntity<Object> handleUnreadableParameter(RuntimeException ex, WebRequest request) {
         return respond(ex, ErrorCode.VALIDATION_FAILED, new HttpHeaders(), request);
     }
@@ -95,6 +100,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleTypeMismatch(TypeMismatchException ex, HttpHeaders headers,
             HttpStatusCode status, WebRequest request) {
         return respondInvalid(ex, List.of(new ErrorItem(ex.getPropertyName(), WRONG_FORMAT)), headers, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return respond(ex, ErrorCode.VALIDATION_FAILED, "上传的文件过大", List.of(), headers, request);
     }
 
     /** The parser's own message names Java types, so only the position of the wrong value is reported. */

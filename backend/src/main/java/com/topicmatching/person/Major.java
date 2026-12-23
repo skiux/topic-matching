@@ -7,6 +7,6 @@ import lombok.Setter;
 @Setter
 public class Major {
 
-    private long id;
+    private Long id;
     private String name;
 }

@@ -12,6 +12,7 @@ public enum ErrorCode {
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "没有权限执行此操作"),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "请求参数不合法"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),
+    IMPORT_INVALID(HttpStatus.BAD_REQUEST, "导入文件没有通过校验"),
     STAGE_CLOSED(HttpStatus.CONFLICT, "当前阶段不允许此操作"),
     INVALID_STATE_TRANSITION(HttpStatus.CONFLICT, "当前状态不允许此操作"),
     DUPLICATE_APPLICATION(HttpStatus.CONFLICT, "已提交过该题目的志愿"),

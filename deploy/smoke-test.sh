@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Checks a running deployment the way a browser reaches it:
-#   ./smoke-test.sh [base URL] [user name]
+#   ./smoke-test.sh [base URL] [user name of an administrator]
 # The defaults are https://localhost and INITIAL_ADMIN_USERNAME. The password comes from
 # INITIAL_ADMIN_PASSWORD; without it the script asks.
 set -uo pipefail
@@ -77,6 +77,10 @@ for attribute in Secure HttpOnly SameSite=Lax; do
   check "session cookie is $attribute" "$(grep -o "$attribute" <<< "$session_attributes")" "$attribute"
 done
 check "/api/batches after login" "$(status "$base/api/batches")" 200
+# Nginx lets larger requests through to the import only; the backend answers with an error that the page can show
+head -c 3000000 /dev/zero > "$tmp/large.csv"
+check "an import file of 3 MB is refused by the backend" "$(status --header "X-XSRF-TOKEN: $(xsrf_token)" \
+  --form "file=@$tmp/large.csv" "$base/api/admin/imports/students")" 400
 check "logout" "$(status --request POST --header "X-XSRF-TOKEN: $(xsrf_token)" "$base/api/auth/logout")" 204
 
 # curl exits with 7 if the connection is refused and with 28 if there is no answer

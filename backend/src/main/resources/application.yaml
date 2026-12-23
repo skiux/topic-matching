@@ -18,6 +18,11 @@ spring:
         preserveInstants: true
         characterEncoding: UTF-8
         connectionCollation: utf8mb4_0900_ai_ci
+  servlet:
+    multipart:
+      # The import files; anything larger is refused before it is read into memory
+      max-file-size: 2MB
+      max-request-size: 3MB
   mvc:
     formcontent:
       filter:
@@ -32,6 +37,10 @@ app:
   business-zone: Asia/Shanghai
 
 server:
+  tomcat:
+    # Reads the rest of an upload that is too large, up to the limit of deploy/nginx.conf. Otherwise the connection
+    # is cut and the client does not get the error.
+    max-swallow-size: 10MB
   servlet:
     session:
       timeout: 30m

@@ -29,6 +29,7 @@
 | MyBatis | mybatis-spring-boot-starter 4.1.0 | 不在 Boot 的依赖管理中，手动声明版本。它基于 Boot 4.1.0 构建；以第一个 Mapper 集成测试作为与 Boot 4.2 的兼容性冒烟测试，不通过则回退到 Boot 4.1.x |
 | MySQL | 8.4 LTS | 本机、CI、生产使用同一补丁版本 |
 | 接口文档 | springdoc-openapi 3.2.x | M3 引入 |
+| 导入文件的读取 | Apache POI 6.0.x（poi-ooxml）、Apache Commons CSV 1.14.x | M3 引入。不在 Boot 的依赖管理中，手动声明版本。POI 6 要求 JDK 17 以上 |
 | Node.js | 24 LTS | 本机已安装 24.19；24 的维护期到 2028-04，覆盖本项目周期。26 LTS 作为升级路径 |
 | 前端 | Vue 3.5、Element Plus 2.14、Vite、Pinia、Vue Router | 用 create-vue 初始化；TypeScript 锁定在 create-vue 生成的 6.0.x |
 | 构建工具 | Maven Wrapper、npm | 本机不单独安装 Maven；CI 用 `npm ci` |

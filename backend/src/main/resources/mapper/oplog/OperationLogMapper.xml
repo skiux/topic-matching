@@ -5,8 +5,11 @@
     <insert id="insert">
         INSERT INTO operation_log (batch_id, round_id, actor_id, action, entity_type, entity_id, student_id, topic_id,
                                    before_state, after_state, reason_code, reason, created_at)
-        VALUES (#{log.batchId}, #{log.roundId}, #{log.actorId}, #{log.action}, #{log.entityType}, #{log.entityId},
-                #{log.studentId}, #{log.topicId}, #{beforeState}, #{afterState}, #{log.reasonCode}, #{log.reason},
-                #{createdAt})
+        VALUES
+        <foreach collection="rows" item="row" separator=",">
+            (#{row.log.batchId}, #{row.log.roundId}, #{row.log.actorId}, #{row.log.action}, #{row.log.entityType},
+             #{row.log.entityId}, #{row.log.studentId}, #{row.log.topicId}, #{row.beforeState}, #{row.afterState},
+             #{row.log.reasonCode}, #{row.log.reason}, #{createdAt})
+        </foreach>
     </insert>
 </mapper>

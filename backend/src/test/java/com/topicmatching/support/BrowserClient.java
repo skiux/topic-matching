@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.URLEncoder;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
+import java.net.http.HttpRequest.BodyPublisher;
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
@@ -49,6 +50,20 @@ public class BrowserClient {
     public HttpResponse<String> post(String path, String json) {
         return send(request(path, "Content-Type", "application/json", CSRF_HEADER, csrfToken())
                 .POST(BodyPublishers.ofString(json)));
+    }
+
+    /** Sends one file with the CSRF token, as a form with a file field does. */
+    public HttpResponse<String> upload(String path, String filename, byte[] content) {
+        String head = "--boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
+                + "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+        return postMultipart(path, BodyPublishers.concat(BodyPublishers.ofString(head),
+                BodyPublishers.ofByteArray(content), BodyPublishers.ofString("\r\n--boundary--\r\n")));
+    }
+
+    /** @param body its parts are separated by the word boundary */
+    public HttpResponse<String> postMultipart(String path, BodyPublisher body) {
+        return send(request(path, "Content-Type", "multipart/form-data; boundary=boundary", CSRF_HEADER, csrfToken())
+                .POST(body));
     }
 
     public HttpResponse<String> postForm(String path, String form, String csrfToken) {
