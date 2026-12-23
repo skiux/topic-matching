@@ -111,7 +111,7 @@
 | POST | `/admin/rounds/{id}/publications` | 发布本轮公示，见第 2.10 节 | FR-06 |
 | POST | `/admin/batches/{id}/publications` | 发布最终公示，见第 2.10 节 | FR-06 |
 | POST | `/admin/batches/{id}/close` | 结束批次，响应与 `GET /admin/batches/{id}` 相同，见第 2.10 节 | FR-04 |
-| GET | `/admin/batches/{id}/results/export` | 导出 .xlsx | FR-07 |
+| GET | `/admin/batches/{id}/results/export` | 导出 .xlsx，见第 2.13 节 | FR-07 |
 | GET | `/admin/operation-logs` | 按学生、题目、批次查询流水 | BR-14 |
 
 ### 2.3 教师
@@ -252,6 +252,12 @@
 - 指派的请求体为 `{"studentId": 1, "topicId": 2, "reason": "...", "exclusionConfirmed": false}`，成功返回 201。第一轮填报开始前为预分配（来源 PRE_ASSIGNED），调剂轮关闭后为人工指派（来源 MANUAL），其他时候返回 STAGE_CLOSED。
 - 题目在排除名单中、`exclusionConfirmed` 不为 true 时，返回 CONFIRMATION_REQUIRED，`errors[]` 说明原因；其他条件都满足时才返回这个警告。
 - 解除、标记和取消 EXCLUDED 的请求体为 `{"reason": "..."}`；重复请求按同一操作者的重放处理。
+
+### 2.13 导出结果
+
+- 调剂轮提交或跳过之后可以导出，之前返回 STAGE_CLOSED；批次结束后仍可以导出。每次导出写入一条流水，记录两个工作表的人数。
+- 文件名为 `results-{批次 ID}.xlsx`。“已匹配”为导出时生效的录取：学号、姓名、专业、班级、题目、教师工号、指导教师、来源、确认方式、确认或生效时间（业务时区）；专业为录取时的专业。“未解决”为 MANUAL 和 EXCLUDED 的学生：学号、姓名、专业、班级、状态。
+- 单元格都是文本，用户输入的内容不会被当作公式。
 
 ## 3. 错误、时间与分页格式
 

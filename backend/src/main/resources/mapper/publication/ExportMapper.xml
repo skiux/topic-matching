@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- The columns are in the order of the records' components, which is how MyBatis maps them -->
+<mapper namespace="com.topicmatching.publication.ExportMapper">
+
+    <select id="selectMatched" resultType="com.topicmatching.publication.ExportMapper$MatchedStudent">
+        SELECT s.student_no, s.name AS student_name, m.name AS major_name, s.class_name, t.title, p.teacher_no,
+               p.name AS teacher_name, a.source, r.round_no, COALESCE(a.decided_at, a.created_at) AS time
+        FROM admission a
+        JOIN student s ON s.id = a.student_id
+        JOIN major m ON m.id = a.major_id
+        JOIN topic t ON t.id = a.topic_id
+        JOIN teacher p ON p.id = a.teacher_id
+        LEFT JOIN selection_round r ON r.id = a.round_id
+        WHERE a.batch_id = #{batchId} AND a.status = 'EFFECTIVE'
+        ORDER BY s.student_no
+    </select>
+
+    <select id="selectUnresolved" resultType="com.topicmatching.publication.ExportMapper$UnresolvedStudent">
+        SELECT s.student_no, s.name AS student_name, m.name AS major_name, s.class_name, bs.match_status
+        FROM batch_student bs
+        JOIN student s ON s.id = bs.student_id
+        JOIN major m ON m.id = bs.major_id
+        WHERE bs.batch_id = #{batchId} AND bs.match_status IN ('MANUAL', 'EXCLUDED')
+        ORDER BY s.student_no
+    </select>
+</mapper>

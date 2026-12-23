@@ -40,6 +40,7 @@ public enum OperationType {
     VOID_ALLOCATION,
 
     PUBLISH_RESULTS,
+    EXPORT_RESULTS,
 
     CREATE_ACCOUNT,
     RESET_PASSWORD,
