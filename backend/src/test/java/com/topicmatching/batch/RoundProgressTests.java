@@ -262,8 +262,18 @@ class RoundProgressTests extends RoundScenario {
                 batchService.get(batchId).stageEndAt().plusMillis(1), "原因", admin), LATER);
 
         testData.stage(firstRound, "CLOSED");
+        StageRef closed = new StageRef(1, Stage.CLOSED);
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION,
-                () -> batchService.extendStage(batchId, new StageRef(1, Stage.CLOSED), later, "原因", admin));
+                () -> batchService.extendStage(batchId, closed, later, "原因", admin));
+
+        // What is wrong with the request itself comes first, also in a closed batch
+        jdbcTemplate.update("UPDATE selection_batch SET status = 'CLOSED'");
+        assertRejected(ErrorCode.VALIDATION_FAILED,
+                () -> batchService.extendStage(batchId, closed, clock.instant(), "原因", admin), LATER);
+        assertRejected(ErrorCode.VALIDATION_FAILED,
+                () -> batchService.extendStage(batchId, closed, Instant.MAX, "原因", admin));
+        assertRejected(ErrorCode.STAGE_CLOSED,
+                () -> batchService.extendStage(batchId, closed, later, "原因", admin));
     }
 
     @Test

@@ -3,15 +3,15 @@ package com.topicmatching.person;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 
-/** What students and teachers maintain themselves, by their accounts. */
+/** What students and teachers maintain themselves. */
 @Mapper
 interface ProfileMapper {
 
-    TeacherProfileResponse selectTeacher(long userId);
+    TeacherProfileResponse selectTeacher(long teacherId);
 
-    int updateTeacher(@Param("userId") long userId, @Param("profile") UpdateTeacherProfileRequest profile);
+    int updateTeacher(@Param("teacherId") long teacherId, @Param("profile") UpdateTeacherProfileRequest profile);
 
-    StudentProfileResponse selectStudent(long userId);
+    StudentProfileResponse selectStudent(long studentId);
 
-    int updateStudent(@Param("userId") long userId, @Param("profile") String profile);
+    int updateStudent(@Param("studentId") long studentId, @Param("profile") String profile);
 }

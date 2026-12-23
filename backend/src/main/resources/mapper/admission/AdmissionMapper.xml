@@ -33,16 +33,17 @@
     </select>
 
     <!-- The columns are in the order of the record's components, which is how MyBatis maps them. The reason is the
-         error of AdmissionService; pending admissions only exist until the round is settled. -->
+         error of AdmissionService, which looks at the stage before the status. -->
     <select id="selectForStudent" resultType="com.topicmatching.admission.StudentAdmissionResponse">
         SELECT a.id, a.topic_id, t.title, p.name, p.contact, a.source, r.round_no, a.status, a.created_at,
                a.decided_at,
                IF(a.status = 'PENDING', c.start_at, NULL) AS confirm_start_at,
                IF(a.status = 'PENDING', c.end_at, NULL) AS confirm_end_at,
                CASE
+                   WHEN a.source = 'DUAL_SELECTION' AND r.stage LIKE 'PROCESSING%' THEN 'STAGE_CLOSED'
+                   WHEN a.source = 'DUAL_SELECTION' AND (r.stage = 'CLOSED' OR #{now} >= c.end_at)
+                       THEN 'CONFIRM_EXPIRED'
                    WHEN a.status != 'PENDING' THEN 'INVALID_STATE_TRANSITION'
-                   WHEN r.stage != 'CONFIRMING' THEN 'STAGE_CLOSED'
-                   WHEN #{now} >= c.end_at THEN 'CONFIRM_EXPIRED'
                END AS unavailable_reason
         FROM admission a
         JOIN topic t ON t.id = a.topic_id

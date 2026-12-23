@@ -258,6 +258,17 @@ class BatchScheduleTests {
         assertInvalid(() -> template.extend(filling, Instant.parse("2100-01-01T00:00:00Z")));
     }
 
+    @Test
+    @DisplayName("两轮之间留有间隔时，在间隔内关闭上一轮不算逾期：下一轮的时间不变，间隔过后才顺延")
+    void closingARoundInAGapKeepsTheNextOne() {
+        BatchSchedule withGap = adjust(template, 2, Stage.FILLING, 20, 23, 2);
+
+        assertThat(days(withGap.close(1, START.plus(Duration.ofDays(19))))).contains("1 CONFIRMING 16-18",
+                "2 FILLING 20-23", "2 PROCESSING_1 23-25");
+        assertThat(days(withGap.close(1, START.plus(Duration.ofDays(21))))).contains("1 CONFIRMING 16-18",
+                "2 FILLING 21-24", "2 PROCESSING_1 24-26");
+    }
+
     private static BatchSchedule advanceOnDay(BatchSchedule schedule, int day) {
         return schedule.advance(new StageRef(1, Stage.FILLING), START.plus(Duration.ofDays(day)));
     }

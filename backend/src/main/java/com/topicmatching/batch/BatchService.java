@@ -128,20 +128,21 @@ public class BatchService {
      */
     @WriteTransaction
     public BatchDetails extendStage(long batchId, StageRef stage, Instant endAt, String reason, long actorId) {
+        // Before the lock, because an invalid time is reported before a closed batch and a wrong stage
+        BatchSchedule.requirePlausible(endAt);
+        Instant end = endAt.truncatedTo(ChronoUnit.MILLIS);
+        requireLater(end, clock.instant());
+
         batchGuard.lockExclusive(batchId);
         BatchDetails batch = load(batchId);
         Instant present = batch.stageEndAt();
         if (present == null || !stage.equals(batch.currentStage())) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "只能延长有截止时间的当前阶段，请刷新后重试");
         }
-        Instant end = endAt.truncatedTo(ChronoUnit.MILLIS);
         if (end.equals(present)) {
             return batch;
         }
-        if (end.isBefore(present) || !end.isAfter(clock.instant())) {
-            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "新的截止时间须晚于原来的截止时间和现在的时间",
-                    List.of(new ErrorItem("endAt", "须晚于原来的截止时间和现在的时间")));
-        }
+        requireLater(end, present);
 
         BatchSchedule after = batch.schedule().extend(stage, end);
         roundMapper.updateStages(batchId, after.stages());
@@ -149,6 +150,13 @@ public class BatchService {
                 .before(Map.of("stage", stage, "stages", batch.schedule().stages()))
                 .after(Map.of("stage", stage, "stages", after.stages())).reason(reason).build());
         return new BatchDetails(batch.batch(), after);
+    }
+
+    private static void requireLater(Instant endAt, Instant than) {
+        if (!endAt.isAfter(than)) {
+            throw new BusinessException(ErrorCode.VALIDATION_FAILED, "新的截止时间须晚于原来的截止时间和现在的时间",
+                    List.of(new ErrorItem("endAt", "须晚于原来的截止时间和现在的时间")));
+        }
     }
 
     private List<Batch> select(long userId, Role role) {

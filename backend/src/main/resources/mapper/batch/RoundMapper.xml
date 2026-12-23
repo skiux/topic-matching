@@ -17,7 +17,8 @@
     </select>
 
     <select id="selectCurrent" resultType="com.topicmatching.batch.Round">
-        <include refid="round"/> WHERE batch_id = #{batchId} AND stage IS NOT NULL ORDER BY round_no DESC LIMIT 1
+        <!-- NULL before the round starts; a skipped allocation round never does -->
+        <include refid="round"/> WHERE batch_id = #{batchId} AND stage != 'SKIPPED' ORDER BY round_no DESC LIMIT 1
     </select>
 
     <select id="selectRoundInProgress" resultType="boolean">
