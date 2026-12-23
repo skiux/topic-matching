@@ -11,6 +11,7 @@ public enum EntityType {
     ROUND,
     APPLICATION,
     ADMISSION,
+    ALLOCATION_RUN,
     PUBLICATION,
     ACCOUNT,
     STUDENT,

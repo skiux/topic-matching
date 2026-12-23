@@ -15,5 +15,7 @@ public class Batch {
     private BatchStatus status;
     /** The administrator who started the batch; null before that. */
     private Long startedBy;
+    /** For the allocation; null until it is frozen for the first time, fixed from then on. */
+    private Long randomSeed;
     private Instant createdAt;
 }

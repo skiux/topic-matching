@@ -44,4 +44,7 @@ interface PersonMapper {
     int updateTeacher(Teacher teacher);
 
     int updateMatchStatus(Participant participant);
+
+    int updateMatchStatuses(@Param("batchId") long batchId, @Param("from") MatchStatus from,
+            @Param("to") MatchStatus to);
 }

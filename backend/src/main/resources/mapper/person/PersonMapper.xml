@@ -105,4 +105,8 @@
         SET match_status = #{matchStatus}
         WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </update>
+
+    <update id="updateMatchStatuses">
+        UPDATE batch_student SET match_status = #{to} WHERE batch_id = #{batchId} AND match_status = #{from}
+    </update>
 </mapper>

@@ -2,9 +2,7 @@ package com.topicmatching.batch;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
@@ -14,10 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.admission.AdmissionService;
 import com.topicmatching.application.ApplicationService;
-import com.topicmatching.batch.AdvancePreviewResponse.SupplyResponse;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
-import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
@@ -25,16 +21,14 @@ import com.topicmatching.oplog.OperationLogService;
 import com.topicmatching.oplog.OperationType;
 import com.topicmatching.person.PersonService;
 import com.topicmatching.quota.ApplicationLimitService;
-import com.topicmatching.quota.MajorSupply;
 import com.topicmatching.quota.QuotaOverviewService;
 import com.topicmatching.quota.QuotaService;
 import com.topicmatching.quota.Supply;
+import com.topicmatching.quota.SupplyResponse;
 import com.topicmatching.reconciliation.ReconciliationService;
-import com.topicmatching.reconciliation.Violation;
 import com.topicmatching.topic.TopicService;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 
 /**
  * Moves a batch from one stage to the next, up to the end of the filling stage of the allocation round (FR-04),
@@ -43,13 +37,9 @@ import lombok.extern.slf4j.Slf4j;
  * <p>Everything happens under the exclusive lock on the batch. Other writes either finish before and are taken
  * into account, or find the new stage.
  */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class AdvanceService {
-
-    /** In the business log if the administrator has confirmed that there are too few places. */
-    private static final String SHORT_MAJORS = "shortMajors";
 
     private final RoundMapper roundMapper;
     private final SettlementMapper settlementMapper;
@@ -102,7 +92,7 @@ public class AdvanceService {
         if (!from.equals(batch.currentStage())) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "批次的阶段已有变化，请刷新后重试");
         }
-        requireConsistentData(batchId);
+        reconciliationService.requireConsistent(batchId);
 
         Map<String, Object> after = new HashMap<>(changeData(round, from.stage(), next.stage(), confirmationReason));
         boolean closes = next.stage() == Stage.CLOSED;
@@ -120,7 +110,7 @@ public class AdvanceService {
         operationLogService.save(OperationLog.builder().batchId(batchId).roundId(roundId).actorId(actorId)
                 .action(OperationType.ADVANCE_STAGE).entityType(EntityType.ROUND).entityId(roundId)
                 .before(Map.of("stage", from, "stages", batch.schedule().stages())).after(after)
-                .reason(after.containsKey(SHORT_MAJORS) ? confirmationReason : null).build());
+                .reason(after.containsKey(Supply.SHORT_MAJORS) ? confirmationReason : null).build());
         if (closes) {
             settlementMapper.insert(batchId, roundId, now);
             skipNeedlessAllocation(batch.schedule().rounds().get(round.getRoundNo()));
@@ -170,7 +160,11 @@ public class AdvanceService {
                     quotaService.saveParticipantCounts(batchId);
                     quotaService.recalculateMajorQuotas(batchId);
                 }
-                yield checkSupply(quotaOverviewService.getSupply(batchId), firstRound, confirmationReason);
+                Supply supply = quotaOverviewService.getSupply(batchId);
+                if (firstRound) {
+                    supply.requireSufficient();
+                }
+                yield supply.requireConfirmed(confirmationReason);
             }
             case PREF_FILLING -> {
                 int limit = Objects.requireNonNullElseGet(round.getDefaultApplicationLimit(),
@@ -185,46 +179,5 @@ public class AdvanceService {
             case CLOSED -> Map.of("cancelledAdmissions", admissionService.cancelUnconfirmed(round.getId()));
             default -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         };
-    }
-
-    private void requireConsistentData(long batchId) {
-        List<Violation> violations = reconciliationService.listViolations(batchId);
-        if (!violations.isEmpty()) {
-            log.error("Batch {} breaks invariants: {}", batchId, violations);
-            throw new BusinessException(ErrorCode.RECONCILIATION_FAILED, "数据核对不一致，不能推进，请联系系统维护人员",
-                    violations.stream().map(violation -> new ErrorItem(null,
-                            "核对项 " + violation.check() + "：" + violation.details())).toList());
-        }
-    }
-
-    /**
-     * Compares the free places with the participants who need one (BR-08). They have to be enough for the first
-     * round in total; everything else is a warning, which the administrator can confirm.
-     */
-    private static Map<String, Object> checkSupply(Supply supply, boolean firstRound, String confirmationReason) {
-        ErrorItem total = places("合计", supply.freePlaces(), supply.unmatched());
-        if (firstRound && !supply.isSufficient()) {
-            throw new BusinessException(ErrorCode.SUPPLY_INSUFFICIENT, "全部题目的可录名额少于未匹配的学生，请先调整名额或题目",
-                    List.of(total));
-        }
-        List<MajorSupply> shortMajors = supply.majors().stream().filter(major -> !major.isSufficient()).toList();
-        if (supply.isSufficient() && shortMajors.isEmpty()) {
-            return Map.of();
-        }
-        if (confirmationReason == null) {
-            List<ErrorItem> warnings = new ArrayList<>(shortMajors.stream()
-                    .map(major -> places(major.majorName(), major.freePlaces(), major.unmatched())).toList());
-            if (!supply.isSufficient()) {
-                warnings.add(0, total);
-            }
-            throw new BusinessException(ErrorCode.CONFIRMATION_REQUIRED, "可录名额少于未匹配的学生，确认并填写原因后可以继续", warnings);
-        }
-        return Map.of("freePlaces", supply.freePlaces(), "unmatched", supply.unmatched(), SHORT_MAJORS,
-                shortMajors.stream().map(major -> Map.of("majorId", major.majorId(),
-                        "freePlaces", major.freePlaces(), "unmatched", major.unmatched())).toList());
-    }
-
-    private static ErrorItem places(String name, long freePlaces, long unmatched) {
-        return new ErrorItem(null, name + "：可录名额 " + freePlaces + " / 未匹配人数 " + unmatched);
     }
 }

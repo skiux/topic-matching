@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.allocation.AllocationMapper">
+
+    <sql id="run">
+        SELECT id, batch_id, round_id, run_no, status, algorithm_version, seed, snapshot_json, input_sha256,
+               snapshot_sha256, pool_size, preference_count, random_count, unassigned_count, triggered_by, started_at,
+               finished_at, committed_by, committed_at, voided_by, voided_at, void_reason
+        FROM allocation_run
+    </sql>
+
+    <select id="selectRunByStatus" resultType="com.topicmatching.allocation.AllocationRun">
+        <include refid="run"/> WHERE round_id = #{roundId} AND status = #{status}
+    </select>
+
+    <select id="countRuns" resultType="int">
+        SELECT COUNT(*) FROM allocation_run WHERE round_id = #{roundId}
+    </select>
+
+    <insert id="insertRun" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO allocation_run (batch_id, round_id, run_no, status, algorithm_version, seed, snapshot_json,
+                                    input_sha256, snapshot_sha256, pool_size, preference_count, random_count,
+                                    unassigned_count, triggered_by, started_at, finished_at)
+        VALUES (#{batchId}, #{roundId}, #{runNo}, #{status}, #{algorithmVersion}, #{seed}, #{snapshotJson},
+                #{inputSha256}, #{snapshotSha256}, #{poolSize}, #{preferenceCount}, #{randomCount},
+                #{unassignedCount}, #{triggeredBy}, #{startedAt}, #{finishedAt})
+    </insert>
+
+    <insert id="insertDetails">
+        INSERT INTO allocation_detail (run_id, sequence_no, student_id, major_id, match_type, topic_id, teacher_id,
+                                       preference_rank, application_id, candidate_count, drawn_index,
+                                       preference_misses, unmatched_reason_code)
+        VALUES
+        <foreach collection="details" item="detail" separator=",">
+            (#{runId}, #{detail.sequenceNo}, #{detail.studentId}, #{detail.majorId}, #{detail.matchType},
+             #{detail.topicId}, #{detail.teacherId}, #{detail.preferenceRank}, #{detail.applicationId},
+             #{detail.candidateCount}, #{detail.drawnIndex}, #{detail.preferenceMisses},
+             #{detail.unmatchedReasonCode})
+        </foreach>
+    </insert>
+</mapper>

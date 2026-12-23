@@ -9,6 +9,122 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/admin/allocation-runs/{id}" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
+      }
+    },
+    "/api/admin/allocation-runs/{id}/details" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "matchType",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "UNASSIGNED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAllocationDetailResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
+      }
+    },
     "/api/admin/batches" : {
       "post" : {
         "requestBody" : {
@@ -979,6 +1095,101 @@
           }
         },
         "tags" : [ "admin-round-controller" ]
+      }
+    },
+    "/api/admin/rounds/{id}/allocation" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationOverviewResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
+      }
+    },
+    "/api/admin/rounds/{id}/allocation/freeze" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/FreezeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationRunResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
       }
     },
     "/api/admin/rounds/{id}/publications" : {
@@ -3007,7 +3218,7 @@
             }
           }
         },
-        "description" : "STAGE_CLOSED：当前阶段不允许此操作；NOT_CURRENT_PREFERENCE_STAGE：现在不处理这一志愿序号的申请；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CONFIRM_EXPIRED：确认时间已过；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额；SUPPLY_INSUFFICIENT：可录名额不足；CONFIRMATION_REQUIRED：需要确认并填写原因；RECONCILIATION_FAILED：数据核对不一致"
+        "description" : "STAGE_CLOSED：当前阶段不允许此操作；NOT_CURRENT_PREFERENCE_STAGE：现在不处理这一志愿序号的申请；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CONFIRM_EXPIRED：确认时间已过；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额；SUPPLY_INSUFFICIENT：可录名额不足；CONFIRMATION_REQUIRED：需要确认并填写原因；RECONCILIATION_FAILED：数据核对不一致；ALLOCATION_NOT_READY：现在不能执行调剂；ALLOCATION_ALREADY_EXECUTED：调剂结果已经提交"
       },
       "500" : {
         "content" : {
@@ -3139,6 +3350,155 @@
           }
         },
         "required" : [ "currentStage" ]
+      },
+      "AllocationDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "candidateCount" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "drawnIndex" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "matchType" : {
+            "type" : "string",
+            "enum" : [ "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "UNASSIGNED" ]
+          },
+          "preferenceMisses" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PreferenceMissResponse"
+            }
+          },
+          "preferenceRank" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "sequenceNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "studentName" : {
+            "type" : "string"
+          },
+          "studentNo" : {
+            "type" : "string"
+          },
+          "teacherName" : {
+            "type" : [ "string", "null" ]
+          },
+          "topicTitle" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "candidateCount", "drawnIndex", "majorName", "matchType", "preferenceMisses", "preferenceRank", "sequenceNo", "studentId", "studentName", "studentNo", "teacherName", "topicTitle" ]
+      },
+      "AllocationOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "runs" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationRunResponse"
+            }
+          },
+          "studentsWithPreferences" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "supply" : {
+            "$ref" : "#/components/schemas/SupplyResponse"
+          }
+        },
+        "required" : [ "runs", "studentsWithPreferences", "supply" ]
+      },
+      "AllocationRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "algorithmVersion" : {
+            "type" : "string"
+          },
+          "committedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "committedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "finishedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "inputSha256" : {
+            "type" : "string"
+          },
+          "poolSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "preferenceCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "randomCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "roundId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "runNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "snapshotSha256" : {
+            "type" : "string"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PLANNED", "COMMITTED", "VOIDED" ]
+          },
+          "triggeredBy" : {
+            "type" : "string"
+          },
+          "unassignedCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "voidReason" : {
+            "type" : [ "string", "null" ]
+          },
+          "voidedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "voidedBy" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "algorithmVersion", "committedAt", "committedBy", "finishedAt", "id", "inputSha256", "poolSize", "preferenceCount", "randomCount", "roundId", "runNo", "seed", "snapshotSha256", "startedAt", "status", "triggeredBy", "unassignedCount", "voidReason", "voidedAt", "voidedBy" ]
       },
       "ApplicationResponse" : {
         "type" : "object",
@@ -3310,7 +3670,7 @@
           },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "ALLOCATION_NOT_READY", "ALLOCATION_ALREADY_EXECUTED", "INTERNAL_ERROR" ]
           }
         },
         "required" : [ "activeApplications", "id", "preferenceLimit", "roundNo", "stage", "stageEndAt", "unavailableReason" ]
@@ -3361,6 +3721,17 @@
           }
         },
         "required" : [ "endAt", "reason", "stage" ]
+      },
+      "FreezeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "confirmationReason" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0,
+            "pattern" : "(?s).*\\S.*"
+          }
+        }
       },
       "ImportResponse" : {
         "type" : "object",
@@ -3556,6 +3927,22 @@
         },
         "required" : [ "capacity", "id", "occupied", "title" ]
       },
+      "PageResultAllocationDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationDetailResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "PageResultParticipantResponse" : {
         "type" : "object",
         "properties" : {
@@ -3715,12 +4102,26 @@
         },
         "required" : [ "className", "major", "matchStatus", "name", "presentMajor", "studentId", "studentNo" ]
       },
+      "PreferenceMissResponse" : {
+        "type" : "object",
+        "properties" : {
+          "preferenceRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reason" : {
+            "type" : "string",
+            "enum" : [ "NOT_ASSIGNABLE", "TOPIC_FULL", "MAJOR_QUOTA_FULL" ]
+          }
+        },
+        "required" : [ "preferenceRank", "reason" ]
+      },
       "ProblemResponse" : {
         "type" : "object",
         "properties" : {
           "code" : {
             "type" : "string",
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "ALLOCATION_NOT_READY", "ALLOCATION_ALREADY_EXECUTED", "INTERNAL_ERROR" ]
           },
           "detail" : {
             "type" : "string"
@@ -4139,7 +4540,7 @@
           },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "ALLOCATION_NOT_READY", "ALLOCATION_ALREADY_EXECUTED", "INTERNAL_ERROR" ]
           }
         },
         "required" : [ "confirmEndAt", "confirmStartAt", "createdAt", "decidedAt", "id", "roundNo", "source", "status", "teacherContact", "teacherName", "topicId", "topicTitle", "unavailableReason" ]
@@ -4328,7 +4729,7 @@
           },
           "unavailableReason" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "ALLOCATION_NOT_READY", "ALLOCATION_ALREADY_EXECUTED", "INTERNAL_ERROR" ]
           }
         },
         "required" : [ "activeApplications", "applicationLimit", "applied", "capacity", "id", "remainingPlaces", "teacherName", "title", "topicSource", "topicType", "unavailableReason" ]
@@ -4454,7 +4855,7 @@
           },
           "placeError" : {
             "type" : [ "string", "null" ],
-            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "ALLOCATION_NOT_READY", "ALLOCATION_ALREADY_EXECUTED", "INTERNAL_ERROR" ]
           },
           "preferenceRank" : {
             "type" : "integer",

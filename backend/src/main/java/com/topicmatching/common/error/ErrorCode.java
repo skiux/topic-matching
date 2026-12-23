@@ -32,6 +32,8 @@ public enum ErrorCode {
     SUPPLY_INSUFFICIENT(HttpStatus.CONFLICT, "可录名额不足"),
     CONFIRMATION_REQUIRED(HttpStatus.CONFLICT, "需要确认并填写原因"),
     RECONCILIATION_FAILED(HttpStatus.CONFLICT, "数据核对不一致"),
+    ALLOCATION_NOT_READY(HttpStatus.CONFLICT, "现在不能执行调剂"),
+    ALLOCATION_ALREADY_EXECUTED(HttpStatus.CONFLICT, "调剂结果已经提交"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 
     private final HttpStatus status;

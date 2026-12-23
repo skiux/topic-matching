@@ -192,7 +192,7 @@ public class TestData {
     public Map<String, List<Map<String, Object>>> businessRows() {
         return Stream.of("selection_batch", "batch_stage", "selection_round", "round_stage", "batch_student",
                         "teacher_quota", "topic", "topic_eligible_major", "topic_major_quota", "round_topic_limit",
-                        "application", "admission", "operation_log")
+                        "application", "admission", "allocation_run", "allocation_detail", "operation_log")
                 .collect(Collectors.toMap(Function.identity(),
                         table -> jdbcClient.sql("SELECT * FROM " + table).query().listOfRows()));
     }

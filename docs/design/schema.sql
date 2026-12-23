@@ -22,6 +22,62 @@ CREATE TABLE `admission` (
   CONSTRAINT `ck_admission_status` CHECK ((`status` in (_utf8mb4'PENDING',_utf8mb4'EFFECTIVE',_utf8mb4'CANCELLED',_utf8mb4'REVOKED')))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 
+CREATE TABLE `allocation_detail` (
+  `run_id` bigint NOT NULL,
+  `sequence_no` int unsigned NOT NULL,
+  `student_id` bigint NOT NULL,
+  `major_id` bigint NOT NULL,
+  `match_type` varchar(30) NOT NULL,
+  `topic_id` bigint DEFAULT NULL,
+  `teacher_id` bigint DEFAULT NULL,
+  `preference_rank` int unsigned DEFAULT NULL,
+  `application_id` bigint DEFAULT NULL,
+  `candidate_count` int unsigned DEFAULT NULL,
+  `drawn_index` int unsigned DEFAULT NULL,
+  `preference_misses` varchar(100) NOT NULL,
+  `unmatched_reason_code` varchar(30) DEFAULT NULL,
+  `admission_id` bigint DEFAULT NULL,
+  PRIMARY KEY (`run_id`,`sequence_no`),
+  UNIQUE KEY `uk_allocation_detail_student` (`run_id`,`student_id`),
+  CONSTRAINT `fk_allocation_detail_run` FOREIGN KEY (`run_id`) REFERENCES `allocation_run` (`id`),
+  CONSTRAINT `ck_allocation_detail_match_type` CHECK ((`match_type` in (_utf8mb4'ALLOCATION_PREFERENCE',_utf8mb4'ALLOCATION_RANDOM',_utf8mb4'UNASSIGNED')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
+CREATE TABLE `allocation_run` (
+  `id` bigint NOT NULL AUTO_INCREMENT,
+  `batch_id` bigint NOT NULL,
+  `round_id` bigint NOT NULL,
+  `run_no` int unsigned NOT NULL,
+  `status` varchar(20) NOT NULL,
+  `algorithm_version` varchar(30) NOT NULL,
+  `seed` bigint unsigned NOT NULL,
+  `snapshot_json` longtext NOT NULL,
+  `input_sha256` char(64) NOT NULL,
+  `snapshot_sha256` char(64) NOT NULL,
+  `pool_size` int unsigned NOT NULL,
+  `preference_count` int unsigned NOT NULL,
+  `random_count` int unsigned NOT NULL,
+  `unassigned_count` int unsigned NOT NULL,
+  `triggered_by` bigint NOT NULL,
+  `started_at` datetime(3) NOT NULL,
+  `finished_at` datetime(3) NOT NULL,
+  `committed_by` bigint DEFAULT NULL,
+  `committed_at` datetime(3) DEFAULT NULL,
+  `voided_by` bigint DEFAULT NULL,
+  `voided_at` datetime(3) DEFAULT NULL,
+  `void_reason` varchar(500) DEFAULT NULL,
+  `planned_flag` tinyint GENERATED ALWAYS AS ((case when (`status` = _utf8mb4'PLANNED') then 1 end)) STORED,
+  `committed_flag` tinyint GENERATED ALWAYS AS ((case when (`status` = _utf8mb4'COMMITTED') then 1 end)) STORED,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_allocation_run_no` (`round_id`,`run_no`),
+  UNIQUE KEY `uk_allocation_run_planned` (`round_id`,`planned_flag`),
+  UNIQUE KEY `uk_allocation_run_committed` (`round_id`,`committed_flag`),
+  KEY `idx_allocation_run_batch` (`batch_id`),
+  CONSTRAINT `fk_allocation_run_batch` FOREIGN KEY (`batch_id`) REFERENCES `selection_batch` (`id`),
+  CONSTRAINT `fk_allocation_run_round` FOREIGN KEY (`round_id`) REFERENCES `selection_round` (`id`),
+  CONSTRAINT `ck_allocation_run_status` CHECK ((`status` in (_utf8mb4'PLANNED',_utf8mb4'COMMITTED',_utf8mb4'VOIDED')))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+
 CREATE TABLE `application` (
   `id` bigint NOT NULL AUTO_INCREMENT,
   `round_id` bigint NOT NULL,

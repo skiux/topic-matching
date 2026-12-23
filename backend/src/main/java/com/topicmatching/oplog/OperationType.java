@@ -33,6 +33,8 @@ public enum OperationType {
     REVOKE_ADMISSION,
     ASSIGN_MANUALLY,
 
+    FREEZE_ALLOCATION,
+
     PUBLISH_RESULTS,
 
     CREATE_ACCOUNT,

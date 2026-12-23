@@ -126,6 +126,17 @@ public class PersonService {
         personMapper.updateMatchStatus(participant);
     }
 
+    /**
+     * Changes the status of all participants who have the first one. Part of a change of the allocation, which holds
+     * the exclusive lock on the batch.
+     *
+     * @return how many there were
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int updateMatchStatuses(long batchId, MatchStatus from, MatchStatus to) {
+        return personMapper.updateMatchStatuses(batchId, from, to);
+    }
+
     private static long present(Long personId) {
         if (personId == null) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);

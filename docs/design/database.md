@@ -103,7 +103,7 @@
 | C13 | RETURNED、CANCELLED 的志愿没有原因码，或原因码不属于该状态的取值（`docs/design/state-machines.md` 第 2.1 节） | I12 |
 | C14 | 同一教师名下有效题目（待审核、已通过）的容量之和超过该教师在本批次的名额 | BR-07；§10.3 第 3 项 |
 
-实现在 `reconciliation` 包（`ReconciliationMapper.xml`）；C4、C10 依赖调剂运行记录，在 M5 建表时补充。计数器不超过上限由第 3 节的 CHECK 约束保证，C6、C7 不再重复检查。
+实现在 `reconciliation` 包（`ReconciliationMapper.xml`）。计数器不超过上限由第 3 节的 CHECK 约束保证，C6、C7 不再重复检查。
 
 C4 只查 ALLOCATING 一侧。冻结后池内学生被改为其他状态，属于快照不一致，由提交时的快照核对发现（`docs/design/allocation.md` 第 5.3 节第 5 步），返回 ALLOCATION_SNAPSHOT_MISMATCH，而不是 RECONCILIATION_FAILED（AC-67）。I4 的另一侧因此不列入核对。
 

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.allocation.AllocationOverviewMapper">
+
+    <select id="countStudentsWithPreferences" resultType="int">
+        SELECT COUNT(DISTINCT student_id) FROM application WHERE round_id = #{roundId} AND status = 'SUBMITTED'
+    </select>
+
+    <!-- In the order of the record's components, which is how MyBatis maps them -->
+    <sql id="run">
+        SELECT r.id, r.round_id, r.run_no, r.status, r.algorithm_version, r.seed, r.input_sha256, r.snapshot_sha256,
+               r.pool_size, r.preference_count, r.random_count, r.unassigned_count, t.username AS triggered_by,
+               r.started_at, r.finished_at, c.username AS committed_by, r.committed_at, v.username AS voided_by,
+               r.voided_at, r.void_reason
+        FROM allocation_run r
+        JOIN sys_user t ON t.id = r.triggered_by
+        LEFT JOIN sys_user c ON c.id = r.committed_by
+        LEFT JOIN sys_user v ON v.id = r.voided_by
+    </sql>
+
+    <select id="selectRuns" resultType="com.topicmatching.allocation.AllocationRunResponse">
+        <include refid="run"/> WHERE r.round_id = #{roundId} ORDER BY r.run_no DESC
+    </select>
+
+    <select id="selectRun" resultType="com.topicmatching.allocation.AllocationRunResponse">
+        <include refid="run"/> WHERE r.id = #{id}
+    </select>
+
+    <sql id="details">
+        FROM allocation_detail d
+        JOIN student s ON s.id = d.student_id
+        JOIN major m ON m.id = d.major_id
+        LEFT JOIN topic t ON t.id = d.topic_id
+        LEFT JOIN teacher p ON p.id = d.teacher_id
+        WHERE d.run_id = #{runId}
+        <if test="query.matchType != null">AND d.match_type = #{query.matchType}</if>
+        <if test="query.keyword != null">
+            AND (INSTR(s.student_no, #{query.keyword}) > 0 OR INSTR(s.name, #{query.keyword}) > 0
+                 OR INSTR(t.title, #{query.keyword}) > 0)
+        </if>
+    </sql>
+
+    <select id="selectDetailPage" resultType="com.topicmatching.allocation.AllocationDetailView">
+        SELECT d.sequence_no, d.student_id, s.student_no, s.name AS student_name, m.name AS major_name, d.match_type,
+               t.title AS topic_title, p.name AS teacher_name, d.preference_rank, d.candidate_count, d.drawn_index,
+               d.preference_misses
+        <include refid="details"/>
+        ORDER BY d.sequence_no
+        LIMIT #{page.size} OFFSET #{page.offset}
+    </select>
+
+    <select id="countDetails" resultType="long">
+        SELECT COUNT(*)
+        <include refid="details"/>
+    </select>
+</mapper>

@@ -96,7 +96,9 @@
 | POST | `/admin/batches/{id}/extend-stage` | 延长当前阶段（须填原因），见第 2.9 节 | FR-04 |
 | GET | `/admin/rounds/{id}/statistics` | 参与学生、本轮志愿和录取按状态的数量，结算时的未匹配人数和余量；各题按志愿顺位的有效志愿数，有效志愿多的在前，分页，可按题目名称或教师姓名 `keyword` 筛选 | FR-04、决策 0008 |
 | POST | `/admin/rounds/{id}/allocation/freeze` | 冻结并生成方案 | FR-05 |
-| GET | `/admin/allocation-runs/{id}` | 查看方案（预览）与明细 | FR-05 |
+| GET | `/admin/rounds/{id}/allocation` | 调剂概况：填报了调剂志愿的人数、供需、已有的运行记录 | FR-05 |
+| GET | `/admin/allocation-runs/{id}` | 运行记录：方案的统计、种子、算法版本和摘要 | FR-05 |
+| GET | `/admin/allocation-runs/{id}/details?matchType=&keyword=&page=&size=` | 方案明细（预览）：洗牌序号、分配依据和未命中原因 | FR-05 |
 | POST | `/admin/rounds/{id}/allocation/commit` | 提交该调剂轮 PLANNED 的运行记录 | FR-05 |
 | POST | `/admin/allocation-runs/{id}/void` | 作废方案（须填原因） | FR-05 |
 | GET | `/admin/batches/{id}/manual-pool` | 人工兜底名单 | FR-14 |
@@ -212,7 +214,7 @@
 
 ### 2.9 推进阶段
 
-`{id}` 是推进后所在的轮次，也就是第一个还没有关闭的轮次。调剂轮的推进在 M5 实现。
+`{id}` 是推进后所在的轮次，也就是第一个还没有关闭的轮次。调剂轮只有填报开始和填报结束用推进接口，之后的阶段由冻结、提交和作废改变（第 2.11 节）。
 
 - 请求体为 `{"currentStage": {"roundNo": null, "stage": "TOPIC_REVIEW"}, "confirmationReason": null}`。`currentStage` 是页面上显示的当前阶段，格式与查询批次的结果相同；与实际不符时返回 INVALID_STATE_TRANSITION，同一管理员的重复请求返回当前数据。响应与 `GET /admin/batches/{id}` 相同。
 - 每次推进先核对数据，不一致时返回 RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID。
@@ -227,6 +229,12 @@
 - 双选轮结算后可以发布，之前返回 STAGE_CLOSED；调剂轮返回 INVALID_STATE_TRANSITION，它的结果在最终公示中发布。
 - 内容为本轮产生、发布时仍生效的双选录取，按学号排序；每项为学号、姓名、录取时的专业、班级、题目、指导教师、来源和轮次。内容保存为快照，不随之后的修改变化。
 - 版本号在每一轮内从 1 开始。结果与最新版本相同时不产生新版本：同一管理员得到现有的公示，其他管理员得到 INVALID_STATE_TRANSITION。
+
+### 2.11 调剂
+
+- 冻结的请求体为 `{"confirmationReason": null}`。供需不足时返回 CONFIRMATION_REQUIRED，`errors[]` 与推进时相同，填写原因后可以继续。响应为运行记录；同一管理员重复冻结得到同一条记录。请求中没有种子，种子由服务端生成。
+- 运行记录的 `triggeredBy`、`committedBy`、`voidedBy` 为管理员的用户名；系统作废时 `voidedBy` 为 null。
+- 明细按处理顺序排列。`matchType` 为 ALLOCATION_PREFERENCE、ALLOCATION_RANDOM 或 UNASSIGNED；`preferenceMisses` 按志愿顺序列出未命中的志愿和原因（TOPIC_FULL、MAJOR_QUOTA_FULL、NOT_ASSIGNABLE）；随机分配的 `candidateCount` 为候选数，`drawnIndex` 为抽中的位置，从 0 起。
 
 ## 3. 错误、时间与分页格式
 
