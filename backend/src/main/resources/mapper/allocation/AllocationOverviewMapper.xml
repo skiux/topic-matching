@@ -26,14 +26,23 @@
         <include refid="run"/> WHERE r.id = #{id}
     </select>
 
+    <!-- A student with a topic has another one or none by now; one without a topic has got one or takes no part any
+         more -->
+    <sql id="changed">
+        r.status = 'COMMITTED' AND IF(d.topic_id IS NULL, bs.match_status != 'MANUAL', a.status != 'EFFECTIVE')
+    </sql>
+
     <sql id="detail">
         SELECT d.sequence_no, d.student_id, s.student_no, s.name AS student_name, m.name AS major_name, d.match_type,
                t.title AS topic_title, p.name AS teacher_name, d.preference_rank, d.candidate_count, d.drawn_index,
-               d.preference_misses
+               d.preference_misses, <include refid="changed"/> AS changed
     </sql>
 
     <sql id="detailTables">
         FROM allocation_detail d
+        JOIN allocation_run r ON r.id = d.run_id
+        JOIN batch_student bs ON bs.batch_id = r.batch_id AND bs.student_id = d.student_id
+        LEFT JOIN admission a ON a.id = d.admission_id
         JOIN student s ON s.id = d.student_id
         JOIN major m ON m.id = d.major_id
         LEFT JOIN topic t ON t.id = d.topic_id
@@ -63,10 +72,29 @@
         <include refid="matchesQuery"/>
     </select>
 
+    <select id="countChanged" resultType="int">
+        SELECT COUNT(*)
+        <include refid="detailTables"/>
+        WHERE d.run_id = #{runId} AND <include refid="changed"/>
+    </select>
+
+    <select id="selectAdmissionsDiffer" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM allocation_detail d
+            JOIN allocation_run r ON r.id = d.run_id AND r.status = 'COMMITTED'
+            LEFT JOIN admission a ON a.id = d.admission_id
+            WHERE d.run_id = #{runId}
+              AND NOT (a.topic_id &lt;=> d.topic_id AND a.student_id &lt;=> IF(d.topic_id IS NULL, NULL, d.student_id)))
+    </select>
+
+    <select id="selectBatchSeed" resultType="long">
+        SELECT random_seed FROM selection_batch WHERE id = #{batchId}
+    </select>
+
     <select id="selectCommittedDetail" resultType="com.topicmatching.allocation.AllocationDetailView">
         <include refid="detail"/>
         <include refid="detailTables"/>
-        JOIN allocation_run r ON r.id = d.run_id AND r.status = 'COMMITTED'
-        WHERE r.batch_id = #{batchId} AND d.student_id = #{studentId}
+        WHERE r.batch_id = #{batchId} AND r.status = 'COMMITTED' AND d.student_id = #{studentId}
     </select>
 </mapper>

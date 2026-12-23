@@ -125,6 +125,88 @@
         "tags" : [ "admin-allocation-controller" ]
       }
     },
+    "/api/admin/allocation-runs/{id}/export" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationExportResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
+      }
+    },
+    "/api/admin/allocation-runs/{id}/verification" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AllocationVerificationResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-allocation-controller" ]
+      }
+    },
     "/api/admin/allocation-runs/{id}/void" : {
       "post" : {
         "parameters" : [ {
@@ -3487,12 +3569,66 @@
         },
         "required" : [ "currentStage" ]
       },
+      "AllocationDetail" : {
+        "type" : "object",
+        "properties" : {
+          "applicationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "candidateCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "drawnIndex" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "majorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "matchType" : {
+            "type" : "string",
+            "enum" : [ "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "UNASSIGNED" ]
+          },
+          "preferenceMisses" : {
+            "type" : "string"
+          },
+          "preferenceRank" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "sequenceNo" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "teacherId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unmatchedReasonCode" : {
+            "type" : "string"
+          }
+        }
+      },
       "AllocationDetailResponse" : {
         "type" : "object",
         "properties" : {
           "candidateCount" : {
             "type" : [ "integer", "null" ],
             "format" : "int32"
+          },
+          "changed" : {
+            "type" : "boolean"
           },
           "drawnIndex" : {
             "type" : [ "integer", "null" ],
@@ -3536,7 +3672,39 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "candidateCount", "drawnIndex", "majorName", "matchType", "preferenceMisses", "preferenceRank", "sequenceNo", "studentId", "studentName", "studentNo", "teacherName", "topicTitle" ]
+        "required" : [ "candidateCount", "changed", "drawnIndex", "majorName", "matchType", "preferenceMisses", "preferenceRank", "sequenceNo", "studentId", "studentName", "studentNo", "teacherName", "topicTitle" ]
+      },
+      "AllocationExportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "algorithmVersion" : {
+            "type" : "string"
+          },
+          "details" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AllocationDetail"
+            }
+          },
+          "inputSha256" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "seed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "snapshot" : {
+            "type" : "string"
+          },
+          "snapshotSha256" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "algorithmVersion", "details", "inputSha256", "runId", "seed", "snapshot", "snapshotSha256" ]
       },
       "AllocationOverviewResponse" : {
         "type" : "object",
@@ -3635,6 +3803,19 @@
           }
         },
         "required" : [ "algorithmVersion", "committedAt", "committedBy", "finishedAt", "id", "inputSha256", "poolSize", "preferenceCount", "randomCount", "roundId", "runNo", "seed", "snapshotSha256", "startedAt", "status", "triggeredBy", "unassignedCount", "voidReason", "voidedAt", "voidedBy" ]
+      },
+      "AllocationVerificationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "changed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "problem" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "changed", "problem" ]
       },
       "ApplicationResponse" : {
         "type" : "object",

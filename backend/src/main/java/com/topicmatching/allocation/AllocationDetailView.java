@@ -23,4 +23,6 @@ class AllocationDetailView {
     private Integer candidateCount;
     private Integer drawnIndex;
     private String preferenceMisses;
+    /** Whether an administrator has changed the result since the run was committed. */
+    private boolean changed;
 }

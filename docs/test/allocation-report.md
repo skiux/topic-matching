@@ -1,7 +1,7 @@
 # 调剂算法测试报告
 
 > 依据：NFR-05；AC-42；`docs/design/allocation.md` 第 7 节；决策 0010
-> 日期：2026-12-22。算法版本：ALLOC-RSD-1
+> 日期：2026-12-22；第 5 节 2026-12-23。算法版本：ALLOC-RSD-1
 
 ## 1. 与独立实现对照
 
@@ -36,8 +36,28 @@
 | 执行算法 | 47–72 毫秒 |
 | 合计 | 约 0.3–0.5 秒 |
 
-远小于 5 秒的锁等待上限，冻结和提交时持有批次排他锁期间，其他请求不会因此超时。数据库读写的耗时在 M5 实现冻结和提交时另行测量。
+远小于 5 秒的锁等待上限，冻结和提交时持有批次排他锁期间，其他请求不会因此超时。加上数据库读写，冻结约 0.3 秒，提交约 2.7 秒，见 `docs/design/allocation.md` 第 5.7 节。
 
 ## 4. 没有做的
 
 设计文档第 7.3 节的统计测试没有写。洗牌和抽取的写法已由独立实现和反向验证确认，开发计划第 6 节把这组测试列为可以裁减的项目。
+
+## 5. 离线复现（AC-20）
+
+一次完整的运行：调剂池 1000 人，题目 300 道，每人 3 个调剂志愿；结果为志愿命中 754 人、随机分配 146 人、未分配 100 人。提交后从接口导出，用独立的 Python 实现重算：
+
+```text
+$ python3 scripts/allocation_reference.py --verify run.json
+Run 3: both digests and all 1000 details are the same
+```
+
+把导出文件中第 500 条明细的候选数改掉，或改动快照中的一个数字，脚本分别指出不同的字段和不符的摘要：
+
+```text
+sequence_no 500, candidate_count: 7 instead of 214
+The snapshot does not have the saved digests
+```
+
+操作方法：管理员登录后，在调剂页面下载运行记录，或请求 `GET /api/admin/allocation-runs/{id}/export` 并保存响应，然后在仓库根目录执行上面的命令。需要 Python 3，不需要其他依赖。
+
+在线复核由 `AllocationVerificationTests` 覆盖：一致的情形；提交后解除、重新指派和标记 EXCLUDED 后标为“已变更”；快照、摘要、种子、明细、录取关系分别被改动时指出问题。
