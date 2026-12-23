@@ -94,6 +94,12 @@ public class PersonService {
         return participant;
     }
 
+    /** Whether there are participants without an admission who still take part. */
+    @Transactional(readOnly = true)
+    public boolean hasUnmatched(long batchId) {
+        return personMapper.selectUnmatchedExists(batchId);
+    }
+
     /**
      * Locks the row that guards the student's applications, admission and match status. Everything that
      * changes them holds this lock or the exclusive lock on the batch.

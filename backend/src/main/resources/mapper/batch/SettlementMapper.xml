@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.batch.SettlementMapper">
+
+    <insert id="insert">
+        INSERT INTO round_settlement (round_id, unmatched_students, free_places, settled_at)
+        SELECT #{roundId},
+               (SELECT COALESCE(JSON_ARRAYAGG(student_id), JSON_ARRAY())
+                FROM batch_student
+                WHERE batch_id = #{batchId} AND match_status = 'UNMATCHED'),
+               (SELECT COALESCE(JSON_ARRAYAGG(JSON_OBJECT(
+                           'topicId', t.id, 'topicPlaces', t.capacity - t.occupied,
+                           'teacherId', t.teacher_id, 'teacherPlaces', p.capacity - p.occupied,
+                           'majors', (SELECT JSON_ARRAYAGG(JSON_OBJECT(
+                                                 'majorId', q.major_id, 'places', q.effective_quota - q.occupied))
+                                      FROM topic_major_quota q
+                                      WHERE q.topic_id = t.id))), JSON_ARRAY())
+                FROM topic t
+                JOIN teacher_quota p ON p.batch_id = t.batch_id AND p.teacher_id = t.teacher_id
+                WHERE t.batch_id = #{batchId} AND t.review_status = 'APPROVED'
+                  AND t.occupied &lt; t.capacity AND p.occupied &lt; p.capacity),
+               #{now}
+    </insert>
+</mapper>

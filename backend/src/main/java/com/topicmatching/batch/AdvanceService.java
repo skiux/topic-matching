@@ -1,6 +1,7 @@
 package com.topicmatching.batch;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -11,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.topicmatching.admission.AdmissionService;
 import com.topicmatching.application.ApplicationService;
 import com.topicmatching.batch.AdvancePreviewResponse.SupplyResponse;
 import com.topicmatching.common.error.BusinessException;
@@ -21,6 +23,7 @@ import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
 import com.topicmatching.oplog.OperationLogService;
 import com.topicmatching.oplog.OperationType;
+import com.topicmatching.person.PersonService;
 import com.topicmatching.quota.MajorSupply;
 import com.topicmatching.quota.QuotaOverviewService;
 import com.topicmatching.quota.QuotaService;
@@ -48,13 +51,16 @@ public class AdvanceService {
     private static final String SHORT_MAJORS = "shortMajors";
 
     private final RoundMapper roundMapper;
+    private final SettlementMapper settlementMapper;
     private final BatchGuard batchGuard;
     private final BatchService batchService;
     private final RoundService roundService;
     private final TopicService topicService;
     private final QuotaService quotaService;
     private final QuotaOverviewService quotaOverviewService;
+    private final PersonService personService;
     private final ApplicationService applicationService;
+    private final AdmissionService admissionService;
     private final ReconciliationService reconciliationService;
     private final OperationLogService operationLogService;
     private final Clock clock;
@@ -71,6 +77,7 @@ public class AdvanceService {
         return new AdvancePreviewResponse(present, next,
                 present.stage() == Stage.TOPIC_REVIEW ? topicService.countUnapproved(batchId) : 0,
                 applicationService.countUndecided(roundId, present.stage().processedRank()),
+                next.stage() == Stage.CLOSED ? admissionService.countUnconfirmed(roundId) : 0,
                 next.stage() == Stage.FILLING ? SupplyResponse.of(quotaOverviewService.getSupply(batchId)) : null);
     }
 
@@ -87,7 +94,7 @@ public class AdvanceService {
         BatchDetails batch = batchService.get(batchId);
         StageRef next = batch.schedule().next(from);
         requireRound(round, next);
-        if (next.equals(batch.currentStage()) && Objects.equals(round.getStageChangedBy(), actorId)) {
+        if (isIn(batch, next) && Objects.equals(round.getStageChangedBy(), actorId)) {
             return batch;
         }
         if (!from.equals(batch.currentStage())) {
@@ -96,10 +103,14 @@ public class AdvanceService {
         requireConsistentData(batchId);
 
         Map<String, Object> after = new HashMap<>(changeData(round, from.stage(), next.stage(), confirmationReason));
-        BatchSchedule schedule = batch.schedule().advance(next, clock.instant());
+        boolean closes = next.stage() == Stage.CLOSED;
+        Instant now = clock.instant();
+        BatchSchedule schedule = closes
+                ? batch.schedule().close(round.getRoundNo(), now)
+                : batch.schedule().advance(next, now);
         roundMapper.deleteStages(batchId);
         schedule.stages().forEach(window -> roundMapper.insertStage(batchId, window));
-        round.setStatus(RoundStatus.IN_PROGRESS);
+        round.setStatus(closes ? RoundStatus.CLOSED : RoundStatus.IN_PROGRESS);
         round.setStage(next.stage());
         round.setStageChangedBy(actorId);
         roundMapper.updateProgress(round);
@@ -109,7 +120,35 @@ public class AdvanceService {
                 .action(OperationType.ADVANCE_STAGE).entityType(EntityType.ROUND).entityId(roundId)
                 .before(Map.of("stage", from, "stages", batch.schedule().stages())).after(after)
                 .reason(after.containsKey(SHORT_MAJORS) ? confirmationReason : null).build());
+        if (closes) {
+            settlementMapper.insert(batchId, roundId, now);
+            skipNeedlessAllocation(batch.schedule().rounds().get(round.getRoundNo()));
+        }
         return batchService.get(batchId);
+    }
+
+    /** Whether the batch has just come to the stage; the end of the last round may include skipping the allocation. */
+    private static boolean isIn(BatchDetails batch, StageRef stage) {
+        StageRef present = batch.currentStage();
+        return stage.equals(present) || present != null && present.stage() == Stage.SKIPPED
+                && stage.equals(new StageRef(present.roundNo() - 1, Stage.CLOSED));
+    }
+
+    /**
+     * There is no allocation if nobody is left after the last dual selection round (AS-7).
+     *
+     * @param next the round after the one that has been closed
+     */
+    private void skipNeedlessAllocation(Round next) {
+        if (next.getRoundType() != RoundType.ALLOCATION || personService.hasUnmatched(next.getBatchId())) {
+            return;
+        }
+        next.setStatus(RoundStatus.CLOSED);
+        next.setStage(Stage.SKIPPED);
+        roundMapper.updateProgress(next);
+        operationLogService.save(OperationLog.builder().batchId(next.getBatchId()).roundId(next.getId())
+                .action(OperationType.ADVANCE_STAGE).entityType(EntityType.ROUND).entityId(next.getId())
+                .after(Map.of("stage", new StageRef(next.getRoundNo(), Stage.SKIPPED))).build());
     }
 
     /** @param next the next stage of the batch; null if there is none. The allocation round belongs to milestone M5. */
@@ -136,6 +175,7 @@ public class AdvanceService {
             case PROCESSING_1 -> Map.of("renumberedApplications", applicationService.updateRanks(round.getId()));
             case PROCESSING_2, PROCESSING_3, CONFIRMING -> Map.of("returnedApplications",
                     applicationService.returnUndecided(batchId, round.getId(), from.processedRank()));
+            case CLOSED -> Map.of("cancelledAdmissions", admissionService.cancelUnconfirmed(round.getId()));
             default -> throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
         };
     }

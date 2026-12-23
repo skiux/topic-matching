@@ -1,9 +1,12 @@
 package com.topicmatching.admission;
 
 import java.time.Clock;
+import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.application.Application;
 import com.topicmatching.application.ApplicationReason;
@@ -128,6 +131,29 @@ public class AdmissionService {
         return admission;
     }
 
+    /** How many admissions {@link #cancelUnconfirmed} would cancel. */
+    @Transactional(readOnly = true)
+    public int countUnconfirmed(long roundId) {
+        return admissionMapper.selectPendingByRound(roundId).size();
+    }
+
+    /**
+     * Ends the admissions that the students have not answered when the round is settled (APP-14, ADM-7). Part of
+     * that change, which holds the exclusive lock on the batch.
+     *
+     * @return how many there were
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public int cancelUnconfirmed(long roundId) {
+        List<Admission> unconfirmed = admissionMapper.selectPendingByRound(roundId);
+        for (Admission admission : unconfirmed) {
+            Participant student = personService.lockParticipant(admission.getBatchId(), admission.getStudentId());
+            end(admission, student, AdmissionStatus.CANCELLED, null, OperationType.CANCEL_ADMISSION,
+                    ApplicationReason.CONFIRM_TIMEOUT, null);
+        }
+        return unconfirmed.size();
+    }
+
     /** The administrator admits a student who was left over by the allocation (ADM-4); it is effective at once. */
     @WriteTransaction
     public Admission assign(long userId, long batchId, long studentId, long topicId, String reason) {
@@ -180,8 +206,12 @@ public class AdmissionService {
         return admission;
     }
 
-    /** Gives the places back; an application that is still waiting for the student's answer is cancelled. */
-    private void end(Admission admission, Participant student, AdmissionStatus status, long userId,
+    /**
+     * Gives the places back; an application that is still waiting for the student's answer is cancelled.
+     *
+     * @param userId null for the system
+     */
+    private void end(Admission admission, Participant student, AdmissionStatus status, Long userId,
             OperationType action, ApplicationReason reasonCode, String reason) {
         AdmissionStatus before = admission.getStatus();
         boolean pending = before == AdmissionStatus.PENDING;
@@ -201,7 +231,7 @@ public class AdmissionService {
                 .reasonCode(reasonCode.name()).reason(reason).build());
     }
 
-    private void decide(Admission admission, AdmissionStatus status, long userId) {
+    private void decide(Admission admission, AdmissionStatus status, Long userId) {
         AdmissionStatus before = admission.getStatus();
         admission.setStatus(status);
         admission.setDecidedAt(clock.instant());

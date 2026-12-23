@@ -39,6 +39,10 @@
         FOR UPDATE
     </select>
 
+    <select id="selectUnmatchedExists" resultType="boolean">
+        SELECT EXISTS (SELECT 1 FROM batch_student WHERE batch_id = #{batchId} AND match_status = 'UNMATCHED')
+    </select>
+
     <select id="selectStudentsByNumber" resultType="com.topicmatching.person.Student">
         <!-- NULL keeps the list valid if there is no number -->
         SELECT id, user_id, student_no AS number, name, major_id, class_name

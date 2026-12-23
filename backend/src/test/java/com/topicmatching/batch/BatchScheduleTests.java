@@ -239,6 +239,15 @@ class BatchScheduleTests {
                 "1 PROCESSING_1 12-14");
     }
 
+    @Test
+    @DisplayName("决策 0019 第 12 条 关闭一轮：提前时只有确认阶段在此刻结束，下一轮的时间不变；逾期时之后各阶段顺延")
+    void closingARoundMovesTheNextOneOnlyIfItIsLate() {
+        assertThat(days(template.close(1, START.plus(Duration.ofDays(17))))).contains("1 PROCESSING_3 14-16",
+                "1 CONFIRMING 16-17", "2 FILLING 18-21");
+        assertThat(days(template.close(1, START.plus(Duration.ofDays(20))))).contains("1 PROCESSING_3 14-16",
+                "1 CONFIRMING 16-18", "2 FILLING 20-23").endsWith("3 PREF_FILLING 31-33");
+    }
+
     private static BatchSchedule advanceOnDay(BatchSchedule schedule, int day) {
         return schedule.advance(new StageRef(1, Stage.FILLING), START.plus(Duration.ofDays(day)));
     }

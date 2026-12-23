@@ -224,7 +224,7 @@ class AdvanceServiceTests {
 
         AdvancePreviewResponse preview = advanceService.getPreview(roundId);
 
-        assertThat(preview).isEqualTo(new AdvancePreviewResponse(TOPIC_REVIEW, FILLING, 1, 0,
+        assertThat(preview).isEqualTo(new AdvancePreviewResponse(TOPIC_REVIEW, FILLING, 1, 0, 0,
                 new SupplyResponse(4, 4, List.of(new MajorPlacesResponse(computing, "计算机", 3, 3),
                         new MajorPlacesResponse(network, "网络", 1, 1)))));
     }

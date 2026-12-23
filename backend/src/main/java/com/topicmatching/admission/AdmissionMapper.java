@@ -14,6 +14,8 @@ interface AdmissionMapper {
     /** The pending admission that belongs to an application. */
     Admission selectPendingByApplication(long applicationId);
 
+    List<Admission> selectPendingByRound(long roundId);
+
     /** The latest first. */
     List<StudentAdmissionResponse> selectForStudent(@Param("batchId") long batchId,
             @Param("studentId") long studentId, @Param("now") Instant now);

@@ -234,6 +234,7 @@ describe('推进到第一轮填报', () => {
       nextStage: { roundNo: 1, stage: 'FILLING' },
       topicsToWithdraw,
       applicationsToReturn: 0,
+      admissionsToCancel: 0,
       supply: {
         freePlaces: 4,
         unmatched: 4,

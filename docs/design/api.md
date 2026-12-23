@@ -207,7 +207,8 @@
 - 请求体为 `{"currentStage": {"roundNo": null, "stage": "TOPIC_REVIEW"}, "confirmationReason": null}`。`currentStage` 是页面上显示的当前阶段，格式与查询批次的结果相同；与实际不符时返回 INVALID_STATE_TRANSITION，同一管理员的重复请求返回当前数据。响应与 `GET /admin/batches/{id}` 相同。
 - 每次推进先核对数据，不一致时返回 RECONCILIATION_FAILED，`errors[]` 列出核对项和相关 ID。
 - 一轮开始前做供需检查，`errors[]` 逐项列出“可录名额 / 未匹配人数”。第一轮总量不足返回 SUPPLY_INSUFFICIENT，不能继续；单个专业不足，以及之后各轮的总量不足，返回 CONFIRMATION_REQUIRED，填写 `confirmationReason` 后可以继续。空白的原因返回 VALIDATION_FAILED。
-- 预览返回将撤下的题目数、将退回的申请数，以及一轮开始前的供需；与推进时用同一份计算。
+- 预览返回将撤下的题目数、将退回的申请数、将取消的逾期录取数，以及一轮开始前的供需；与推进时用同一份计算。
+- 确认阶段推进到关闭即结算。这是最后一个双选轮、且没有未匹配的学生时，调剂轮同时被跳过，返回的当前阶段是调剂轮的 SKIPPED。
 
 ### 2.10 公示
 
