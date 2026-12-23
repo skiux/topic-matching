@@ -41,7 +41,7 @@ describe('错误码到提示文字的映射', () => {
     )
   })
 
-  it('errors[] 中的字段和原因附在文字之后，也可以按字段取出', async () => {
+  it('errors[] 中与字段无关的原因附在文字之后，其余按字段取出，由表单显示', async () => {
     const response = problem(400, 'VALIDATION_FAILED', {
       title: '请求参数不合法',
       detail: '部分字段没有通过校验',
@@ -50,7 +50,7 @@ describe('错误码到提示文字的映射', () => {
         { field: null, reason: '整体不合法' },
       ],
     })
-    expect(await textFor(response)).toBe('部分字段没有通过校验（name：不能为空；整体不合法）')
+    expect(await textFor(response)).toBe('部分字段没有通过校验（整体不合法）')
 
     fakeServer({ 'GET /api/any': () => response })
     const error = await http.get('/any').catch((error) => error)

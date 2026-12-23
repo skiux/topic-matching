@@ -24,7 +24,8 @@ export function errorText(error: AxiosError<Problem | null>): string {
   const text = specific || TEXTS[code] || (code !== 'INTERNAL_ERROR' && detail)
   if (!text) return `操作失败，请稍后重试${traceId ? `（追踪号：${traceId}）` : ''}`
 
-  const reasons = errors.map(({ field, reason }) => (field ? `${field}：${reason}` : reason))
+  // The forms show the reasons next to the fields; the names of the fields mean nothing to the user
+  const reasons = errors.filter(({ field }) => !field).map(({ reason }) => reason)
   return reasons.length ? `${text}（${reasons.join('；')}）` : text
 }
 

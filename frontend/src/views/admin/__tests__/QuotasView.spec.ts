@@ -174,9 +174,9 @@ describe('教师名额', () => {
     await click(button(page, '保存名额'))
 
     await vi.waitFor(() =>
-      expect(page.get('[role="alert"]').text()).toContain('轮次进行中不能调减教师名额'),
+      expect(row(page, '王老师').text()).toContain('轮次进行中不能调减教师名额'),
     )
-    expect(row(page, '王老师').text()).toContain('轮次进行中不能调减教师名额')
+    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
   })
 
   it('批次结束后不能修改，并说明原因', async () => {
