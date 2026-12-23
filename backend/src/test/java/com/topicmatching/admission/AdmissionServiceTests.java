@@ -108,6 +108,7 @@ class AdmissionServiceTests {
                         + " -> {\"status\": \"PENDING\", \"student\": \"MATCHED\", \"application\": \"ADMITTED\"}");
         reconciliation.verify();
 
+        testData.processingStage(otherApplication);
         assertRejected(ErrorCode.STUDENT_ALREADY_ADMITTED, () -> admissionService.admit(teacher, otherApplication));
     }
 
@@ -206,7 +207,7 @@ class AdmissionServiceTests {
         long student = computingStudents.get(0);
         apply(student, topic(1));
         long applicationId = apply(student, topic(2));
-        testData.stage(roundId, "PROCESSING_1");
+        testData.processingStage(applicationId);
         Object before = testData.businessRows();
         doThrow(new IllegalStateException("log failed"))
                 .when(AopTestUtils.<OperationLogService>getTargetObject(operationLogService)).save(argThat(log -> log.action() == OperationType.ADMIT));
@@ -226,6 +227,7 @@ class AdmissionServiceTests {
         long student = computingStudents.get(0);
         long topicId = topic(1);
         long applicationId = testData.application(roundId, student, topicId, 1, applicationStatus, null);
+        testData.processingStage(applicationId);
         jdbcTemplate.update("UPDATE batch_student SET match_status = ? WHERE student_id = ?", matchStatus, student);
         jdbcTemplate.update("UPDATE topic SET occupied = capacity WHERE id = ?", topicId);
 
@@ -254,7 +256,7 @@ class AdmissionServiceTests {
     }
 
     private Admission admit(long applicationId) {
-        testData.stage(roundId, "PROCESSING_1");
+        testData.processingStage(applicationId);
         return admissionService.admit(teacher, applicationId);
     }
 

@@ -95,6 +95,8 @@ class SelectionRaceTests extends SelectionScenario {
         long otherTopic = testData.topic(batchId, otherTeacherId, 1, majorId);
         long first = apply(topic());
         long second = apply(otherTopic);
+        // The stages keep this from happening; the service has to be safe without them
+        jdbcTemplate.update("UPDATE application SET preference_rank = 1");
         testData.stage(roundId, "PROCESSING_1");
 
         List<Outcome<Object>> outcomes = Race.run(List.of(
@@ -104,6 +106,28 @@ class SelectionRaceTests extends SelectionScenario {
         assertThat(results(outcomes)).containsExactlyInAnyOrder("ok", "STUDENT_ALREADY_ADMITTED");
         assertThat(admissions()).containsExactly("PENDING");
         assertThat(applications()).containsExactlyInAnyOrder("ADMITTED", "CANCELLED STUDENT_ADMITTED");
+    }
+
+    @ConcurrentTest
+    @DisplayName("教师同时录取和退回同一申请：恰好一个成功，另一个 INVALID_STATE_TRANSITION")
+    void admittingMeetsReturning() throws Exception {
+        long topicId = topic();
+        long applicationId = apply(topicId);
+        testData.processingStage(applicationId);
+
+        List<Outcome<Object>> outcomes = Race.run(List.of(
+                () -> admissionService.admit(teacher, applicationId),
+                () -> applicationService.returnToStudent(teacher, applicationId, null)));
+
+        if (outcomes.get(0).succeeded()) {
+            assertThat(results(outcomes)).containsExactly("ok", "INVALID_STATE_TRANSITION");
+            assertThat(applications()).containsExactly("ADMITTED");
+            assertThat(countersOf(topicId)).containsExactly(1, 1, 1, 1);
+        } else {
+            assertThat(results(outcomes)).containsExactly("INVALID_STATE_TRANSITION", "ok");
+            assertThat(applications()).containsExactly("RETURNED TEACHER");
+            assertThat(countersOf(topicId)).containsExactly(0, 0, 0, 0);
+        }
     }
 
     @ConcurrentTest
