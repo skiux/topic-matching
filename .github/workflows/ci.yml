@@ -97,7 +97,13 @@ jobs:
       - name: Start
         # Compose itself waits without a limit while a container keeps restarting
         timeout-minutes: 6
-        run: docker compose up --detach --wait
+        # Now and then a port of the runner is taken for a moment; shows by whom and tries once more
+        run: |
+          docker compose up --detach --wait || {
+            sudo ss --listening --tcp --numeric --processes
+            sleep 10
+            docker compose up --detach --wait
+          }
 
       - name: Smoke test
         run: |
