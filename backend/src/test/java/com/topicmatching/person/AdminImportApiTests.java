@@ -180,6 +180,35 @@ class AdminImportApiTests {
     }
 
     @Test
+    @DisplayName("AC-50 ② 用户名只在全角、重音上与工号不同，数据库视为相同：列出行号，不返回 500")
+    void comparesNumbersLikeTheDatabase() {
+        testData.admin("２０２６");
+        testData.admin("José");
+
+        HttpResponse<String> response = admin.upload(TEACHERS, "teachers.csv",
+                csv("工号,姓名", "2026,王五", "jose,赵六", "T1,钱七"));
+
+        assertRejected(response, ErrorCode.IMPORT_INVALID);
+        assertThat(BrowserClient.<List<Integer>>json(response, "$.errors[*].row")).containsExactly(2, 3);
+    }
+
+    @Test
+    @DisplayName("专业名称只在全角、半角标点上不同时视为同一专业")
+    void findsMajorsLikeTheDatabase() {
+        testData.major("计算机（师范）");
+
+        assertThat(admin.upload(STUDENTS, "students.csv", csv("学号,姓名,专业,班级", "S001,张三,计算机(师范),一班"))
+                .statusCode()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("文件中没有一个合法的工号：列出行号，不返回 500")
+    void rejectsAFileWithoutAnyValidNumber() {
+        assertRejected(admin.upload(TEACHERS, "teachers.csv", csv("工号,姓名", "王 五,王五", "9".repeat(100_000) + ",赵六")),
+                ErrorCode.IMPORT_INVALID);
+    }
+
+    @Test
     @DisplayName("AC-46 文件级错误：errors 中没有行号")
     void reportsErrorsOfTheFileWithoutARow() {
         HttpResponse<String> response = admin.upload(STUDENTS, "students.csv", csv("学号,姓名,班级", "S001,张三,一班"));

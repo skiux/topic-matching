@@ -24,10 +24,10 @@
     </select>
 
     <select id="selectUsernames" resultType="string">
+        <!-- NULL keeps the list valid if there is no number -->
         SELECT username
         FROM sys_user
-        WHERE username IN
-        <foreach collection="usernames" item="username" open="(" separator="," close=")">#{username}</foreach>
+        WHERE username IN (NULL<foreach collection="usernames" item="username">, #{username}</foreach>)
     </select>
 
     <select id="selectForUpdate" resultType="com.topicmatching.user.SysUser">

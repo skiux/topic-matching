@@ -1,5 +1,6 @@
 package com.topicmatching.person;
 
+import java.text.Normalizer;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 class NumberColumn {
 
     private static final Pattern VALID = Pattern.compile("[A-Za-z0-9_-]{1,50}");
+    private static final Pattern MARKS = Pattern.compile("\\p{M}+");
 
     private final String name;
     private final TableErrors errors;
@@ -35,12 +37,17 @@ class NumberColumn {
         return first == null;
     }
 
+    /** The valid numbers. Others cannot be in the database, and a very long text would only burden the query. */
     static List<String> of(List<TableRow> rows, String name) {
-        return rows.stream().map(row -> row.get(name)).toList();
+        return rows.stream().map(row -> row.get(name)).filter(VALID.asMatchPredicate()).distinct().toList();
     }
 
-    /** Numbers and names that the database regards as equal have the same key: its unique keys ignore case. */
+    /**
+     * Numbers and names that the database regards as equal have the same key: its unique keys ignore case, accents
+     * and the difference between full-width and half-width characters.
+     */
     static String key(String text) {
-        return text.toLowerCase(Locale.ROOT);
+        String decomposed = Normalizer.normalize(text, Normalizer.Form.NFKD);
+        return MARKS.matcher(decomposed).replaceAll("").toLowerCase(Locale.ROOT);
     }
 }
