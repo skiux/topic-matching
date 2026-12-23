@@ -46,6 +46,17 @@ public class RoundService {
     }
 
     /**
+     * Refuses a change of what the plan of a frozen allocation was calculated from (decision 0010, item 3). Call it
+     * while the batch is locked, before the stage is checked.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void requireNotFrozen(long batchId) {
+        if (roundMapper.selectAllocationFrozen(batchId)) {
+            throw new BusinessException(ErrorCode.ALLOCATION_FROZEN);
+        }
+    }
+
+    /**
      * The allocation takes its round to another stage (AS-3 to AS-6). Part of that change, which holds the
      * exclusive lock on the batch.
      *

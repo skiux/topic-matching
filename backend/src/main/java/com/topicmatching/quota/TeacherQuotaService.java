@@ -43,6 +43,12 @@ public class TeacherQuotaService {
         Map<Long, TeacherQuota> quotas = new HashMap<>();
         teacherIds.stream().sorted().forEach(teacherId -> quotas.put(teacherId, lockQuota(batchId, teacherId)));
 
+        List<TeacherCapacity> changes = capacities.stream()
+                .filter(item -> !Objects.equals(item.capacity(), quotas.get(item.teacherId()).getCapacity())).toList();
+        if (changes.isEmpty()) {
+            return;
+        }
+        roundService.requireNotFrozen(batchId);
         boolean onlyRaise = roundService.isRoundInProgress(batchId);
         items.require(ErrorCode.STAGE_CLOSED, "capacity", item -> {
             Integer present = quotas.get(item.teacherId()).getCapacity();
@@ -57,17 +63,15 @@ public class TeacherQuotaService {
             return item.capacity() < sum ? "教师名额不能低于名下有效题目的容量之和（" + sum + "）" : null;
         });
 
-        for (TeacherCapacity item : capacities) {
+        for (TeacherCapacity item : changes) {
             Integer present = quotas.get(item.teacherId()).getCapacity();
-            if (!Objects.equals(item.capacity(), present)) {
-                quotaMapper.updateTeacherCapacity(batchId, item.teacherId(), item.capacity());
-                operationLogService.save(OperationLog.builder()
-                        .batchId(batchId).actorId(actorId).action(OperationType.UPDATE_TEACHER_QUOTA)
-                        .entityType(EntityType.TEACHER_QUOTA).entityId(item.teacherId())
-                        .before(present == null ? null : Map.of("capacity", present))
-                        .after(Map.of("capacity", item.capacity()))
-                        .build());
-            }
+            quotaMapper.updateTeacherCapacity(batchId, item.teacherId(), item.capacity());
+            operationLogService.save(OperationLog.builder()
+                    .batchId(batchId).actorId(actorId).action(OperationType.UPDATE_TEACHER_QUOTA)
+                    .entityType(EntityType.TEACHER_QUOTA).entityId(item.teacherId())
+                    .before(present == null ? null : Map.of("capacity", present))
+                    .after(Map.of("capacity", item.capacity()))
+                    .build());
         }
     }
 

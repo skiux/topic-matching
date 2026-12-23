@@ -20,6 +20,8 @@ interface RoundMapper {
 
     boolean selectAllocationClosed(long batchId);
 
+    boolean selectAllocationFrozen(long batchId);
+
     /** Inserts a round that has not started and sets its generated id. */
     int insert(@Param("batchId") long batchId, @Param("round") Round round);
 
