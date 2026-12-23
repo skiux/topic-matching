@@ -40,6 +40,8 @@ class SecurityConfig {
                         .failureHandler(responses::loginFailed))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
+                        // Would also take the user from other requests of the session that are still in progress
+                        .clearAuthentication(false)
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
                 // Any number of sessions per user; they are registered so that SessionService can end them
                 .sessionManagement(sessions -> sessions
