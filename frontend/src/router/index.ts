@@ -10,10 +10,13 @@ import PublicationsView from '@/views/PublicationsView.vue'
 import UserLayout from '@/views/UserLayout.vue'
 import AccountsView from '@/views/admin/AccountsView.vue'
 import AdminLayout from '@/views/admin/AdminLayout.vue'
+import AllocationView from '@/views/admin/AllocationView.vue'
 import BatchCreateView from '@/views/admin/BatchCreateView.vue'
 import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
+import FallbackView from '@/views/admin/FallbackView.vue'
 import ImportsView from '@/views/admin/ImportsView.vue'
+import LogsView from '@/views/admin/LogsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
 import AdminPublicationsView from '@/views/admin/PublicationsView.vue'
 import QuotasView from '@/views/admin/QuotasView.vue'
@@ -88,10 +91,33 @@ const router = createRouter({
           props: numericId,
         },
         {
+          path: '/admin/batches/:id(\\d+)/allocation',
+          name: 'batch-allocation',
+          component: AllocationView,
+          props: numericId,
+        },
+        {
+          path: '/admin/batches/:id(\\d+)/fallback',
+          name: 'batch-fallback',
+          component: FallbackView,
+          props: numericId,
+        },
+        {
           path: '/admin/batches/:id(\\d+)/publications',
           name: 'batch-publications',
           component: AdminPublicationsView,
           props: numericId,
+        },
+        {
+          path: '/admin/batches/:id(\\d+)/logs',
+          name: 'batch-logs',
+          component: LogsView,
+          props: ({ params, query }) => ({
+            id: Number(params.id),
+            studentNo: String(query.studentNo ?? ''),
+            topicId: Number(query.topicId) || undefined,
+            page: Number(query.page) || 1,
+          }),
         },
         {
           path: '/admin/topics/:id(\\d+)',
