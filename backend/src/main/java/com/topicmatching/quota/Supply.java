@@ -10,4 +10,9 @@ import java.util.List;
  * @param majors     every major that has participants or is eligible for an approved topic
  */
 public record Supply(long freePlaces, long unmatched, List<MajorSupply> majors) {
+
+    /** Whether every unmatched participant can find a place, as far as the numbers tell. */
+    public boolean isSufficient() {
+        return freePlaces >= unmatched;
+    }
 }

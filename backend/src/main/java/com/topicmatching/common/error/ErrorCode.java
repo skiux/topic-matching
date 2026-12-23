@@ -27,6 +27,9 @@ public enum ErrorCode {
     STUDENT_EXCLUDED_FROM_BATCH(HttpStatus.CONFLICT, "学生已退出本批次"),
     CAPACITY_BELOW_OCCUPIED(HttpStatus.CONFLICT, "名额低于已占用的数量"),
     QUOTA_SUM_EXCEEDED(HttpStatus.CONFLICT, "题目容量之和超过教师名额"),
+    SUPPLY_INSUFFICIENT(HttpStatus.CONFLICT, "可录名额不足"),
+    CONFIRMATION_REQUIRED(HttpStatus.CONFLICT, "需要确认并填写原因"),
+    RECONCILIATION_FAILED(HttpStatus.CONFLICT, "数据核对不一致"),
     INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR, "服务器内部错误");
 
     private final HttpStatus status;

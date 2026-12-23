@@ -1,5 +1,6 @@
 package com.topicmatching.quota;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 
@@ -44,6 +45,9 @@ interface QuotaMapper {
      * before that. Excluded participants count too, because they stay on the list.
      */
     List<MajorCount> selectParticipantCounts(long batchId);
+
+    /** Freezes the present numbers for {@link #selectParticipantCounts}. */
+    int insertParticipantCounts(@Param("batchId") long batchId, @Param("frozenAt") Instant frozenAt);
 
     /** In the order of the major ids, which is the locking order. */
     List<MajorQuota> selectMajorQuotasForUpdate(long topicId);

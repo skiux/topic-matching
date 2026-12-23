@@ -55,6 +55,15 @@ public class QuotaService {
     }
 
     /**
+     * Freezes the participants per major when the first round begins (BR-08). Later changes of the participants
+     * do not change the quotas any more.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveParticipantCounts(long batchId) {
+        quotaMapper.insertParticipantCounts(batchId, clock.instant());
+    }
+
+    /**
      * Calculates the major quotas of all approved topics again after the participants have changed (decision
      * 0019, item 18). The caller holds the exclusive lock on the batch, so nothing else has to be locked. An
      * override stays in force; its calculated quota is kept up to date for the case that it is taken back.

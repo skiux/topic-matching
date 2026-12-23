@@ -7,6 +7,7 @@ import java.util.Set;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.application.ApplicationService;
@@ -211,6 +212,21 @@ public class TopicService {
         return topic;
     }
 
+    @Transactional(readOnly = true)
+    public int countUnapproved(long batchId) {
+        return topicMapper.countUnapproved(batchId);
+    }
+
+    /**
+     * Withdraws the topics that have not been approved when the others are published (TOP-8). The caller holds
+     * the exclusive lock on the batch.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void withdrawUnapproved(long batchId) {
+        topicMapper.selectUnapproved(batchId)
+                .forEach(topic -> changeStatus(topic, ReviewStatus.WITHDRAWN, null, OperationType.WITHDRAW_TOPIC));
+    }
+
     private Topic find(long topicId) {
         Topic topic = topicMapper.selectById(topicId);
         if (topic == null) {
@@ -305,7 +321,8 @@ public class TopicService {
         topic.setCapacity(content.capacity());
     }
 
-    private void changeStatus(Topic topic, ReviewStatus status, long userId, OperationType action) {
+    /** @param userId null for the system */
+    private void changeStatus(Topic topic, ReviewStatus status, Long userId, OperationType action) {
         ReviewStatus before = topic.getReviewStatus();
         topic.setReviewStatus(status);
         topic.setStatusChangedBy(userId);
@@ -318,7 +335,7 @@ public class TopicService {
         return Map.of("status", topic.getReviewStatus(), "capacity", topic.getCapacity());
     }
 
-    private static OperationLog.OperationLogBuilder log(Topic topic, long userId, OperationType action) {
+    private static OperationLog.OperationLogBuilder log(Topic topic, Long userId, OperationType action) {
         return OperationLog.builder().batchId(topic.getBatchId()).actorId(userId).action(action)
                 .entityType(EntityType.TOPIC).entityId(topic.getId()).topicId(topic.getId());
     }

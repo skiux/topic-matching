@@ -213,6 +213,36 @@ class BatchScheduleTests {
                 .contains("1 FILLING 7-7", "2 CONFIRMING 23-25");
     }
 
+    @Test
+    @DisplayName("决策 0019 第 12 条 提前推进：当前阶段结束于、下一阶段开始于推进时刻，其余不变")
+    void anEarlyAdvanceChangesTwoWindows() {
+        assertThat(days(advanceOnDay(template, 5))).startsWith("TOPIC_REVIEW 0-5", "1 FILLING 5-10",
+                "1 PROCESSING_1 10-12").endsWith("3 PREF_FILLING 29-31");
+        assertThat(days(advanceOnDay(template, -1))).as("before the stage has begun")
+                .startsWith("TOPIC_REVIEW -1--1", "1 FILLING -1-10");
+    }
+
+    @Test
+    @DisplayName("决策 0019 第 12 条 逾期推进：之后各阶段整体顺延同样的时长；按时推进不改动时间窗")
+    void aLateAdvanceMovesTheLaterStages() {
+        assertThat(days(advanceOnDay(template, 9))).startsWith("TOPIC_REVIEW 0-7", "1 FILLING 9-12",
+                "1 PROCESSING_1 12-14").endsWith("3 PREF_FILLING 31-33");
+        assertThat(advanceOnDay(template, 7).stages()).isEqualTo(template.stages());
+    }
+
+    @Test
+    @DisplayName("两个阶段之间留有间隔时，在间隔内推进：下一阶段立即开始，仍按原定时间结束")
+    void anAdvanceInAGapStartsTheNextStageAtOnce() {
+        BatchSchedule withGap = adjust(template, 1, Stage.FILLING, 9, 12, 2);
+
+        assertThat(days(advanceOnDay(withGap, 8))).startsWith("TOPIC_REVIEW 0-7", "1 FILLING 8-12",
+                "1 PROCESSING_1 12-14");
+    }
+
+    private static BatchSchedule advanceOnDay(BatchSchedule schedule, int day) {
+        return schedule.advance(new StageRef(1, Stage.FILLING), START.plus(Duration.ofDays(day)));
+    }
+
     private BatchSchedule change(List<StageWindow> windows) {
         return template.change(List.of(DUAL, DUAL), ALLOCATION, windows);
     }

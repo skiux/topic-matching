@@ -151,6 +151,7 @@ CREATE TABLE `selection_round` (
   `round_type` varchar(20) NOT NULL,
   `status` varchar(20) NOT NULL DEFAULT 'NOT_STARTED',
   `stage` varchar(20) DEFAULT NULL,
+  `stage_changed_by` bigint DEFAULT NULL,
   `preference_limit` int unsigned NOT NULL,
   `default_application_limit` int unsigned DEFAULT NULL,
   PRIMARY KEY (`id`),

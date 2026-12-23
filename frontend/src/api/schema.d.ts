@@ -682,6 +682,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/admin/rounds/{id}/advance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AdvanceRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["BatchDetailsResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/admin/rounds/{id}/advance-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: number;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AdvancePreviewResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                500: components["responses"]["500"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/admin/rounds/{id}/topic-limits": {
         parameters: {
             query?: never;
@@ -1755,6 +1844,21 @@ export interface components {
             teacherNo: string;
             topic: components["schemas"]["TopicResponse"];
         };
+        AdvancePreviewResponse: {
+            currentStage: components["schemas"]["StageRef"];
+            /** Format: int64 */
+            freePlaces: number;
+            majors: components["schemas"]["MajorPlacesResponse"][];
+            nextStage: components["schemas"]["StageRef"];
+            /** Format: int32 */
+            topicsToWithdraw: number;
+            /** Format: int64 */
+            unmatched: number;
+        };
+        AdvanceRequest: {
+            confirmationReason?: string | null;
+            currentStage: components["schemas"]["StageRef"];
+        };
         ApplicationResponse: {
             applyReason: string | null;
             /** Format: int64 */
@@ -1818,7 +1922,7 @@ export interface components {
             /** @enum {string} */
             stage: "TOPIC_REVIEW" | "FILLING" | "PROCESSING_1" | "PROCESSING_2" | "PROCESSING_3" | "CONFIRMING" | "CLOSED" | "PREF_FILLING" | "PREF_CLOSED" | "FROZEN" | "COMMITTED" | "SKIPPED";
             /** @enum {string|null} */
-            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "INTERNAL_ERROR" | null;
+            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "INTERNAL_ERROR" | null;
         };
         CurrentUserResponse: {
             /** @enum {string} */
@@ -1849,6 +1953,15 @@ export interface components {
             majorId: number;
             /** Format: int32 */
             overrideQuota?: number | null;
+        };
+        MajorPlacesResponse: {
+            /** Format: int64 */
+            freePlaces: number;
+            /** Format: int64 */
+            majorId: number;
+            majorName: string;
+            /** Format: int64 */
+            unmatched: number;
         };
         MajorQuotaResponse: {
             /** Format: int32 */
@@ -1935,7 +2048,7 @@ export interface components {
         };
         ProblemResponse: {
             /** @enum {string} */
-            code: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "INTERNAL_ERROR";
+            code: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "INTERNAL_ERROR";
             detail: string;
             errors: components["schemas"]["ErrorItem"][];
             /** Format: int32 */
@@ -2054,7 +2167,7 @@ export interface components {
             topicSource: string | null;
             topicType: string | null;
             /** @enum {string|null} */
-            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "INTERNAL_ERROR" | null;
+            unavailableReason: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "INTERNAL_ERROR" | null;
         };
         StudentTopicsResponse: {
             round: components["schemas"]["CurrentRoundResponse"] | null;
@@ -2230,7 +2343,7 @@ export interface components {
                 "application/problem+json": components["schemas"]["ProblemResponse"];
             };
         };
-        /** @description STAGE_CLOSED：当前阶段不允许此操作；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额 */
+        /** @description STAGE_CLOSED：当前阶段不允许此操作；INVALID_STATE_TRANSITION：当前状态不允许此操作；DUPLICATE_APPLICATION：已提交过该题目的志愿；APPLICATION_LIMIT_REACHED：该题目的选报人数已满；PREFERENCE_LIMIT_REACHED：本轮的志愿数已达上限；REAPPLY_NOT_ALLOWED：被退回或已拒绝录取的题目不能再报；TOPIC_NOT_ELIGIBLE：该题目不面向学生的专业；TOPIC_QUOTA_EXHAUSTED：该题目已录满；MAJOR_QUOTA_EXHAUSTED：学生的专业在该题目的配额已满；TEACHER_QUOTA_EXHAUSTED：教师名额已满；STUDENT_ALREADY_ADMITTED：学生在本批次已有录取；STUDENT_EXCLUDED_FROM_BATCH：学生已退出本批次；CAPACITY_BELOW_OCCUPIED：名额低于已占用的数量；QUOTA_SUM_EXCEEDED：题目容量之和超过教师名额；SUPPLY_INSUFFICIENT：可录名额不足；CONFIRMATION_REQUIRED：需要确认并填写原因；RECONCILIATION_FAILED：数据核对不一致 */
         409: {
             headers: {
                 [name: string]: unknown;

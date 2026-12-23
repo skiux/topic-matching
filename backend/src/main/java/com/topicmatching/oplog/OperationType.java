@@ -6,6 +6,7 @@ public enum OperationType {
     CREATE_BATCH,
     UPDATE_ROUNDS,
     START_BATCH,
+    ADVANCE_STAGE,
 
     CREATE_TOPIC,
     UPDATE_TOPIC,

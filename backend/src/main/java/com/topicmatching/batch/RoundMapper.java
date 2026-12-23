@@ -26,6 +26,9 @@ interface RoundMapper {
     /** Stores the number and the settings, not the progress. */
     int update(Round round);
 
+    /** Stores the status and the stage. */
+    int updateProgress(Round round);
+
     int delete(long id);
 
     /** The time windows of the batch and its rounds in the order of the stages. */

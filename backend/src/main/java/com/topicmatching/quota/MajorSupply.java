@@ -10,4 +10,9 @@ package com.topicmatching.quota;
  */
 public record MajorSupply(long majorId, String majorName, long quota, long occupied, long freePlaces,
         long unmatched) {
+
+    /** Whether every unmatched participant of the major can find a place, as far as the numbers tell. */
+    public boolean isSufficient() {
+        return freePlaces >= unmatched;
+    }
 }
