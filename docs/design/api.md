@@ -113,7 +113,7 @@
 | GET | `/teacher/admissions?batchId=` | 录取到本人题目的学生（待确认和已生效），含来源；调剂和人工指派的也在其中 | FR-09 |
 | POST | `/teacher/applications/{id}/admit` | 录取，返回待确认的录取 | FR-10 |
 | POST | `/teacher/applications/{id}/return` | 退回；`reason` 可以不填，填写的学生可见 | FR-10 |
-| PUT | `/teacher/profile` | 维护联系方式、职称、研究方向 | §4.4 |
+| GET / PUT | `/teacher/profile` | 查询本人资料；维护职称、研究方向和联系方式（整体替换，null 为清空） | §4.4 |
 
 ### 2.4 学生
 
@@ -127,7 +127,7 @@
 | GET | `/student/admissions?batchId=` | 本人在该批次的全部录取，新的在前；待确认的带确认阶段的时间和目前不能确认的原因 | FR-13 |
 | POST | `/student/admissions/{id}/confirm`、`/student/admissions/{id}/decline` | 确认或拒绝录取 | FR-13 |
 | GET | `/student/allocation-result` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因；调剂提交前返回 404 | FR-05、§7.8 |
-| PUT | `/student/profile` | 维护个人简介和技能 | §4.4 |
+| GET / PUT | `/student/profile` | 查询本人资料；维护个人简介和技能 `profile` | §4.4 |
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
 
@@ -136,6 +136,8 @@
 - `round` 是最近开始的一轮，含阶段、本阶段的截止时间 `stageEndAt`、K、本人的有效志愿数，以及本人目前不能提交的原因。第一轮开始前为 null，此时题目和志愿的列表为空。
 - `round` 和各题目的 `unavailableReason` 是提交志愿时会返回的错误码；有多个原因时，取提交时先校验的一项。`round` 的原因为 STAGE_CLOSED 时，也不能撤回和调整顺序，包括截止时间已过、管理员尚未推进的情况。
 - 志愿列表按轮次从新到旧，同一轮按本人的顺序，已撤回的排在最后。撤回会在保存的序号中留下空缺，到填报结束时才规范化；填报期内返回的 `preferenceRank` 是在 SUBMITTED 志愿中的位置。提交、撤回和保存顺序的响应中是保存的序号，页面在写入后重新查询列表。
+
+首页待办没有单独的接口，由各批次现有的查询得出：学生的待确认录取取自 `/student/admissions`，被教师退回的志愿取自 `/student/applications`；教师本段待处理的申请数是 `/teacher/applications?decidableOnly=true` 的 `total`。
 
 教师的申请列表同样带有 `round`：`processedRank` 是本段处理的志愿序号，不在处理分段时为 0；`open` 表示现在能否录取和退回，本段时间已过、管理员尚未推进时为 false。已撤回的志愿和调剂志愿不返回；学生填报期间也可以查看。
 

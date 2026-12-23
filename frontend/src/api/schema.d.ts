@@ -1949,6 +1949,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/student/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudentProfileResponse"];
+                    };
+                };
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateStudentProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StudentProfileResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/student/rounds/{id}/application-order": {
         parameters: {
             query?: never;
@@ -2253,6 +2320,73 @@ export interface paths {
                 500: components["responses"]["500"];
             };
         };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/teacher/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeacherProfileResponse"];
+                    };
+                };
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                500: components["responses"]["500"];
+            };
+        };
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["UpdateTeacherProfileRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["TeacherProfileResponse"];
+                    };
+                };
+                400: components["responses"]["400"];
+                401: components["responses"]["401"];
+                403: components["responses"]["403"];
+                404: components["responses"]["404"];
+                409: components["responses"]["409"];
+                500: components["responses"]["500"];
+            };
+        };
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2922,6 +3056,13 @@ export interface components {
             applications: components["schemas"]["StudentApplicationResponse"][];
             round: components["schemas"]["CurrentRoundResponse"] | null;
         };
+        StudentProfileResponse: {
+            className: string;
+            majorName: string;
+            name: string;
+            profile: string | null;
+            studentNo: string;
+        };
         StudentResponse: {
             className: string;
             /** Format: int64 */
@@ -3036,6 +3177,13 @@ export interface components {
             capacity: number;
             /** Format: int64 */
             teacherId: number;
+        };
+        TeacherProfileResponse: {
+            contact: string | null;
+            name: string;
+            researchArea: string | null;
+            teacherNo: string;
+            title: string | null;
         };
         TeacherQuotaResponse: {
             /** Format: int32 */
@@ -3162,6 +3310,14 @@ export interface components {
             allocationRound: components["schemas"]["RoundSettings"];
             dualSelectionRounds: components["schemas"]["RoundSettings"][];
             stages?: components["schemas"]["StageWindow"][] | null;
+        };
+        UpdateStudentProfileRequest: {
+            profile?: string | null;
+        };
+        UpdateTeacherProfileRequest: {
+            contact?: string | null;
+            researchArea?: string | null;
+            title?: string | null;
         };
         UpdateTeacherQuotasRequest: {
             quotas: components["schemas"]["TeacherCapacity"][];

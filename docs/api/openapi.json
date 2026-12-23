@@ -2206,6 +2206,75 @@
         "tags" : [ "student-application-controller" ]
       }
     },
+    "/api/student/profile" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "profile-controller" ]
+      },
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateStudentProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/StudentProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "profile-controller" ]
+      }
+    },
     "/api/student/rounds/{id}/application-order" : {
       "put" : {
         "parameters" : [ {
@@ -2584,6 +2653,75 @@
           }
         },
         "tags" : [ "teacher-application-controller" ]
+      }
+    },
+    "/api/teacher/profile" : {
+      "get" : {
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeacherProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "profile-controller" ]
+      },
+      "put" : {
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateTeacherProfileRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/TeacherProfileResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "profile-controller" ]
       }
     },
     "/api/teacher/topics" : {
@@ -4071,6 +4209,27 @@
         },
         "required" : [ "applications", "round" ]
       },
+      "StudentProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "className" : {
+            "type" : "string"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "profile" : {
+            "type" : [ "string", "null" ]
+          },
+          "studentNo" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "className", "majorName", "name", "profile", "studentNo" ]
+      },
       "StudentResponse" : {
         "type" : "object",
         "properties" : {
@@ -4379,6 +4538,27 @@
           }
         },
         "required" : [ "capacity", "teacherId" ]
+      },
+      "TeacherProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "contact" : {
+            "type" : [ "string", "null" ]
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "researchArea" : {
+            "type" : [ "string", "null" ]
+          },
+          "teacherNo" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "contact", "name", "researchArea", "teacherNo", "title" ]
       },
       "TeacherQuotaResponse" : {
         "type" : "object",
@@ -4747,6 +4927,36 @@
           }
         },
         "required" : [ "allocationRound", "dualSelectionRounds" ]
+      },
+      "UpdateStudentProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "profile" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 2000,
+            "minLength" : 0
+          }
+        }
+      },
+      "UpdateTeacherProfileRequest" : {
+        "type" : "object",
+        "properties" : {
+          "contact" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "researchArea" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : [ "string", "null" ],
+            "maxLength" : 50,
+            "minLength" : 0
+          }
+        }
       },
       "UpdateTeacherQuotasRequest" : {
         "type" : "object",
