@@ -74,15 +74,17 @@ class StageServiceTests {
     @Test
     @DisplayName("BR-02 轮次的阶段：须为当前阶段，且在 [start_at, end_at) 内")
     void aStageOfARoundIsOpenInItsWindow() {
-        assertThat(at(REVIEW_END).isOpen(roundId, Stage.FILLING)).as("not started").isFalse();
+        assertThat(at(REVIEW_END).isOpen(roundId)).as("not started").isFalse();
 
         testData.stage(roundId, "FILLING");
 
-        assertThat(at(REVIEW_END.minusMillis(1)).isOpen(roundId, Stage.FILLING)).isFalse();
-        assertThat(at(REVIEW_END).isOpen(roundId, Stage.FILLING)).isTrue();
-        assertThat(at(FILLING_END.minusMillis(1)).isOpen(roundId, Stage.FILLING)).isTrue();
-        assertThat(at(FILLING_END).isOpen(roundId, Stage.FILLING)).isFalse();
-        assertThat(at(FILLING_END).isOpen(roundId, Stage.PROCESSING_1)).as("not advanced").isFalse();
+        assertThat(at(REVIEW_END.minusMillis(1)).isOpen(roundId)).isFalse();
+        assertThat(at(REVIEW_END).isOpen(roundId)).isTrue();
+        assertThat(at(FILLING_END.minusMillis(1)).isOpen(roundId)).isTrue();
+        assertThat(at(FILLING_END).isOpen(roundId)).as("not advanced").isFalse();
+
+        testData.stage(roundId, "CLOSED");
+        assertThat(at(FILLING_END).isOpen(roundId)).as("without a window").isFalse();
     }
 
     private StageService at(Instant time) {

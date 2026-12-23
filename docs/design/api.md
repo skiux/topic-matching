@@ -119,8 +119,9 @@
 | 方法 | 路径 | 用途 | 对应 |
 | --- | --- | --- | --- |
 | GET | `/student/topics`、`/student/topics/{id}` | 已发布且面向本人专业的题目：列表须给出 `batchId`，可按关键字 `keyword`（题目名称或教师姓名）和“仅显示可报” `availableOnly` 筛选；不能报的题目带原因 | FR-11 |
-| GET / POST | `/student/applications` | 查询或提交志愿 | FR-12 |
-| PUT | `/student/rounds/{id}/application-order` | 保存志愿顺序 | FR-12 |
+| GET | `/student/applications?batchId=` | 本人在该批次各轮的志愿 | FR-12 |
+| POST | `/student/applications` | 提交志愿，可以填写申请理由 | FR-12 |
+| PUT | `/student/rounds/{id}/application-order` | 保存志愿顺序：`applicationIds` 须恰好是本人本轮全部 SUBMITTED 的志愿 | FR-12 |
 | POST | `/student/applications/{id}/withdraw` | 撤回志愿 | FR-12 |
 | GET | `/student/admissions` | 本人录取结果 | FR-13 |
 | POST | `/student/admissions/{id}/confirm`、`/student/admissions/{id}/decline` | 确认或拒绝录取 | FR-13 |
@@ -129,7 +130,11 @@
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
 
-`/student/topics` 的响应为 `{"round": {...}, "topics": {"items": [...], "total": 123}}`。`round` 是最近开始的一轮，含 K、本人的有效志愿数，以及本人目前不能提交的原因；第一轮开始前为 null，题目列表为空。两处的 `unavailableReason` 都是提交志愿时会返回的错误码；一道题目有多个原因时，取提交时先校验的一项。
+学生查询题目、题目详情和志愿的响应都带有 `round`：
+
+- `round` 是最近开始的一轮，含阶段、本阶段的截止时间 `stageEndAt`、K、本人的有效志愿数，以及本人目前不能提交的原因。第一轮开始前为 null，此时题目和志愿的列表为空。
+- `round` 和各题目的 `unavailableReason` 是提交志愿时会返回的错误码；有多个原因时，取提交时先校验的一项。`round` 的原因为 STAGE_CLOSED 时，也不能撤回和调整顺序，包括截止时间已过、管理员尚未推进的情况。
+- 志愿列表按轮次从新到旧，同一轮按本人的顺序，已撤回的排在最后。撤回会在保存的序号中留下空缺，到填报结束时才规范化；填报期内返回的 `preferenceRank` 是在 SUBMITTED 志愿中的位置。提交、撤回和保存顺序的响应中是保存的序号，页面在写入后重新查询列表。
 
 创建账号和重置密码的响应为 `{"user": {...}, "password": "..."}`。密码由系统随机生成，只在这个响应中出现一次；每次重置都生成新密码，不作为重复请求处理。
 

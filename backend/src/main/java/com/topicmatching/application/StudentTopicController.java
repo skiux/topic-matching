@@ -18,16 +18,16 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 class StudentTopicController {
 
-    private final StudentTopicService studentTopicService;
+    private final StudentSelectionService studentSelectionService;
 
     @GetMapping
     StudentTopicsResponse list(@AuthenticationPrincipal CurrentUser user, @Valid StudentTopicQuery query,
             @Valid PageQuery page) {
-        return studentTopicService.list(user.getId(), query, page);
+        return studentSelectionService.listTopics(user.getId(), query, page);
     }
 
     @GetMapping("/{id}")
     StudentTopicDetailResponse get(@AuthenticationPrincipal CurrentUser user, @PathVariable long id) {
-        return studentTopicService.get(user.getId(), id);
+        return studentSelectionService.getTopic(user.getId(), id);
     }
 }

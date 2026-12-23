@@ -231,6 +231,19 @@ class ApplicationServiceTests {
     }
 
     @Test
+    @DisplayName("AC-14 填报的时间窗已过、尚未推进：提交、撤回和调整顺序都返回 STAGE_CLOSED")
+    void theTimeOfTheFillingStageLimitsChanges() {
+        long applicationId = applicationService.save(user, roundId, topic(), null).getId();
+        long other = topic();
+        testData.endTime(roundId);
+
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> applicationService.save(user, roundId, other, null));
+        assertRejected(ErrorCode.STAGE_CLOSED, () -> applicationService.withdraw(user, applicationId));
+        assertRejected(ErrorCode.STAGE_CLOSED,
+                () -> applicationService.updateOrder(user, roundId, List.of(applicationId)));
+    }
+
+    @Test
     @DisplayName("撤回和保存顺序的校验次序：重放先于阶段，阶段先于学生状态和志愿状态")
     void checksTheStageBetweenRepetitionAndStatus() {
         long withdrawn = applicationService.save(user, roundId, topic(), null).getId();

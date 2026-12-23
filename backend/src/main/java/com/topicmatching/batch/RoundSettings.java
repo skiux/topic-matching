@@ -13,6 +13,6 @@ import org.jspecify.annotations.Nullable;
  * @param defaultApplicationLimit applications per topic; null, for the allocation round only, stands for the
  *                                size of the allocation pool
  */
-public record RoundSettings(@NotNull @Min(1) @Max(3) Integer preferenceLimit,
+public record RoundSettings(@NotNull @Min(1) @Max(Round.MAX_PREFERENCE_LIMIT) Integer preferenceLimit,
         @Nullable @Min(1) Integer defaultApplicationLimit) {
 }
