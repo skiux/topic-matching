@@ -6,6 +6,7 @@ import { showError } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import UserLayout from '@/views/UserLayout.vue'
 import AccountsView from '@/views/admin/AccountsView.vue'
 import AdminLayout from '@/views/admin/AdminLayout.vue'
 import BatchCreateView from '@/views/admin/BatchCreateView.vue'
@@ -13,6 +14,7 @@ import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
 import ImportsView from '@/views/admin/ImportsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
+import TopicsView from '@/views/teacher/TopicsView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -55,8 +57,26 @@ const router = createRouter({
         { path: '/admin/users', component: AccountsView, meta: { menu: '账号' } },
       ],
     },
-    { path: HOMES.TEACHER, component: HomeView, meta: { role: 'TEACHER' } },
-    { path: HOMES.STUDENT, component: HomeView, meta: { role: 'STUDENT' } },
+    {
+      path: HOMES.TEACHER,
+      component: UserLayout,
+      meta: { role: 'TEACHER' },
+      children: [
+        { path: '', component: HomeView },
+        {
+          path: 'batches/:id(\\d+)/topics',
+          name: 'teacher-topics',
+          component: TopicsView,
+          props: ({ params }) => ({ id: Number(params.id) }),
+        },
+      ],
+    },
+    {
+      path: HOMES.STUDENT,
+      component: UserLayout,
+      meta: { role: 'STUDENT' },
+      children: [{ path: '', component: HomeView }],
+    },
     // "/" and unknown paths. Never shown: without a role, the guard leads to the user's home page.
     { path: '/:path(.*)*', component: HomeView },
   ],
