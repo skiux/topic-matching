@@ -92,18 +92,34 @@ export function fakeServer(handlers: Record<string, Handler>) {
   return requests
 }
 
+/** A part of the page, as get() returns it */
+type Part = Omit<DOMWrapper<Element>, 'exists'>
+
 /** Finds a button by its text, also in a dialog */
-export function button(page: DOMWrapper<Element>, text: string) {
+export function button(page: Part, text: string) {
   const found = page.findAll<HTMLButtonElement>('button').find((other) => other.text() === text)
   if (!found) throw new Error(`No button: ${text}`)
   return found
 }
 
 /** Finds the input that belongs to a label */
-export function field(page: DOMWrapper<Element>, label: string) {
+export function field(page: Part, label: string) {
   const found = page.findAll('label').find((other) => other.text() === label)
   if (!found) throw new Error(`No label: ${label}`)
   return page.get<HTMLInputElement>(`[id="${found.attributes('for')}"]`)
+}
+
+export async function click(found: Pick<Part, 'trigger'>) {
+  await found.trigger('click')
+  await flushPromises()
+}
+
+/** Chooses an option of a select by their texts */
+export async function choose(page: DOMWrapper<Element>, label: string, option: string) {
+  const select = field(page, label)
+  await click(select)
+  const list = page.get(`[id="${select.attributes('aria-controls')}"]`)
+  await click(list.findAll('[role="option"]').find((other) => other.text() === option)!)
 }
 
 /** Loads the whole application anew, as if the address had been entered in the browser */

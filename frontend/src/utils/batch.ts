@@ -6,6 +6,7 @@ import type {
   StageWindow,
   UpdateRoundsRequest,
 } from '@/api/batches'
+import type { Participant } from '@/api/participants'
 
 /** The names that the server uses in its messages, in the order of the stages */
 const STAGE_NAMES: Record<StageRef['stage'], string> = {
@@ -83,4 +84,24 @@ export function windowFrozen(
     ? present && STAGES.indexOf(present) >= STAGES.indexOf(stage)
     : status !== 'DRAFT'
   return begun ? '阶段已经开始，不能再修改时间窗' : undefined
+}
+
+export function participantsFrozen({ status, currentStage }: BatchDetails): string | undefined {
+  if (status === 'CLOSED') return BATCH_CLOSED
+  return currentStage?.stage === 'FROZEN' ? '调剂冻结期间不能修改参与名单' : undefined
+}
+
+/** Import and removal */
+export function participantsFixed(batch: BatchDetails): string | undefined {
+  if (batch.status === 'CLOSED') return BATCH_CLOSED
+  return batch.rounds[0]?.stage ? '第一轮填报已经开始，不能再导入或删除参与学生' : undefined
+}
+
+/** The major of a student in the list of participants; the server also checks the open applications */
+export function snapshotFrozen(
+  batch: BatchDetails,
+  { matchStatus }: Participant,
+): string | undefined {
+  const admitted = batch.rounds[0]?.stage && matchStatus === 'MATCHED'
+  return participantsFrozen(batch) ?? (admitted ? '学生已有录取，不能更正名单中的专业' : undefined)
 }

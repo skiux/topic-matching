@@ -1,4 +1,4 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import { isAxiosError } from 'axios'
 import type { Role } from '@/api/auth'
 import http from '@/api/http'
@@ -11,6 +11,8 @@ import AdminLayout from '@/views/admin/AdminLayout.vue'
 import BatchCreateView from '@/views/admin/BatchCreateView.vue'
 import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
+import ImportsView from '@/views/admin/ImportsView.vue'
+import ParticipantsView from '@/views/admin/ParticipantsView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
@@ -22,6 +24,8 @@ declare module 'vue-router' {
 }
 
 const HOMES: Record<Role, string> = { ADMIN: '/admin', TEACHER: '/teacher', STUDENT: '/student' }
+
+const numericId = ({ params }: RouteLocationNormalized) => ({ id: Number(params.id) })
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -39,8 +43,15 @@ const router = createRouter({
           path: '/admin/batches/:id(\\d+)',
           name: 'batch',
           component: BatchView,
-          props: ({ params }) => ({ id: Number(params.id) }),
+          props: numericId,
         },
+        {
+          path: '/admin/batches/:id(\\d+)/participants',
+          name: 'batch-participants',
+          component: ParticipantsView,
+          props: numericId,
+        },
+        { path: '/admin/imports', component: ImportsView, meta: { menu: '人员导入' } },
         { path: '/admin/users', component: AccountsView, meta: { menu: '账号' } },
       ],
     },
