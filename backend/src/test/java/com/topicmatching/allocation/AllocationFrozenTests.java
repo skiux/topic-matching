@@ -50,7 +50,8 @@ class AllocationFrozenTests extends AllocationScenario {
     }
 
     @Test
-    @DisplayName("AC-66 冻结后调整（含调增）名额、容量和配额，撤题，指派，解除，修改参与名单：ALLOCATION_FROZEN；作废后可以执行")
+    @DisplayName("AC-66 冻结后调整（含调增）名额、容量和配额，撤题，指派，解除，标记和取消 EXCLUDED，修改参与名单："
+            + "ALLOCATION_FROZEN；作废后可以执行")
     void refusesEveryChangeOfTheInput() {
         List<ThrowingCallable> changes = List.of(
                 () -> teacherQuotaService.updateAll(batchId, List.of(new TeacherCapacity(teacherId, 21)), admin),
@@ -60,12 +61,14 @@ class AllocationFrozenTests extends AllocationScenario {
                 () -> topicService.withdrawAsAdmin(admin, topics.get("F")),
                 () -> admissionService.revoke(admin, admission, "原因"),
                 () -> participantService.save(batchId, "S7", "原因", admin),
-                () -> participantService.updateMajor(batchId, students.get("S4"), majorOf("S1"), "原因", admin));
+                () -> participantService.updateMajor(batchId, students.get("S4"), majorOf("S1"), "原因", admin),
+                () -> participantService.exclude(batchId, students.get("S1"), "原因", admin),
+                () -> participantService.readmit(batchId, students.get("S6"), "原因", admin));
         long run = freeze().getId();
 
         changes.forEach(change -> assertRejected(ErrorCode.ALLOCATION_FROZEN, change));
         assertRejected(ErrorCode.ALLOCATION_FROZEN,
-                () -> admissionService.assign(admin, batchId, students.get("S4"), topics.get("D"), "原因"));
+                () -> admissionService.assign(admin, batchId, students.get("S4"), topics.get("D"), "原因", false));
 
         allocationService.voidPlan(run, "调整名额", admin);
         assertThat(changes).allSatisfy(ThrowingCallable::call);

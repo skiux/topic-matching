@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.topicmatching.auth.CurrentUser;
 import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.common.web.PageResult;
+import com.topicmatching.common.web.ReasonRequest;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -43,7 +44,7 @@ class AdminAllocationController {
 
     @PostMapping("/allocation-runs/{id}/void")
     AllocationRunResponse voidPlan(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id,
-            @Valid @RequestBody VoidRequest request) {
+            @Valid @RequestBody ReasonRequest request) {
         allocationService.voidPlan(id, request.reason(), admin.getId());
         return allocationOverviewService.getRun(id);
     }

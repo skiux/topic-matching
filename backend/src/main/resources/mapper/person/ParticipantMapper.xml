@@ -59,6 +59,12 @@
         WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </update>
 
+    <update id="updateStatus">
+        UPDATE batch_student
+        SET match_status = #{matchStatus}, status_changed_by = #{statusChangedBy}
+        WHERE batch_id = #{batchId} AND student_id = #{studentId}
+    </update>
+
     <delete id="delete">
         DELETE FROM batch_student WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </delete>

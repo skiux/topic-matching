@@ -123,6 +123,7 @@ public class PersonService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void updateMatchStatus(Participant participant, MatchStatus matchStatus) {
         participant.setMatchStatus(matchStatus);
+        participant.setStatusChangedBy(null);
         personMapper.updateMatchStatus(participant);
     }
 

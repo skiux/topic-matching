@@ -25,7 +25,7 @@
     </select>
 
     <sql id="participant">
-        SELECT batch_id, student_id, major_id, match_status, joined_at, added_by
+        SELECT batch_id, student_id, major_id, match_status, status_changed_by, joined_at, added_by
         FROM batch_student
         WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </sql>
@@ -102,11 +102,13 @@
 
     <update id="updateMatchStatus">
         UPDATE batch_student
-        SET match_status = #{matchStatus}
+        SET match_status = #{matchStatus}, status_changed_by = #{statusChangedBy}
         WHERE batch_id = #{batchId} AND student_id = #{studentId}
     </update>
 
     <update id="updateMatchStatuses">
-        UPDATE batch_student SET match_status = #{to} WHERE batch_id = #{batchId} AND match_status = #{from}
+        UPDATE batch_student
+        SET match_status = #{to}, status_changed_by = NULL
+        WHERE batch_id = #{batchId} AND match_status = #{from}
     </update>
 </mapper>

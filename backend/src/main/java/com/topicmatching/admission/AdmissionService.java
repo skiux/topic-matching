@@ -1,6 +1,7 @@
 package com.topicmatching.admission;
 
 import java.time.Clock;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -19,6 +20,7 @@ import com.topicmatching.batch.Stage;
 import com.topicmatching.batch.StageService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.oplog.EntityType;
 import com.topicmatching.oplog.OperationLog;
@@ -187,9 +189,16 @@ public class AdmissionService {
         return admission;
     }
 
-    /** The administrator admits a student who was left over by the allocation (ADM-4); it is effective at once. */
+    /**
+     * The administrator gives a topic to a student who is left over after the allocation (ADM-4), or in advance
+     * before the first round (ADM-5). The admission is effective at once.
+     *
+     * @param exclusionConfirmed whether the administrator goes on although the teacher has returned the student's
+     *                           application for the topic, or the student has declined it (BR-17)
+     */
     @WriteTransaction
-    public Admission assign(long userId, long batchId, long studentId, long topicId, String reason) {
+    public Admission assign(long userId, long batchId, long studentId, long topicId, String reason,
+            boolean exclusionConfirmed) {
         // Before the lock, because a missing student or topic is reported before a closed batch
         long majorId = personService.getParticipant(batchId, studentId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND)).getMajorId();
@@ -197,24 +206,44 @@ public class AdmissionService {
 
         batchGuard.lockShared(batchId);
         roundService.requireNotFrozen(batchId);
-        Participant student = personService.lockParticipant(batchId, studentId);
-        TopicPlaces topic = quotaService.getPlaces(batchId, topicId, student.getMajorId());
-        student.requireStatus(MatchStatus.MANUAL);
-        if (!topic.isApproved()) {
-            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION);
+        boolean inAdvance = stageService.getTopicReview(batchId).isPresent();
+        if (!inAdvance && !roundService.isAllocationClosed(batchId)) {
+            throw new BusinessException(ErrorCode.STAGE_CLOSED, "只能在第一轮填报开始前，或调剂结束后指派");
         }
+        Participant student = personService.lockParticipant(batchId, studentId);
+        MatchStatus before = inAdvance ? MatchStatus.UNMATCHED : MatchStatus.MANUAL;
+        student.requireStatus(before);
+        TopicPlaces topic = getApproved(batchId, topicId, student);
         if (topic.getMajorPlaces() == null) {
             throw new BusinessException(ErrorCode.TOPIC_NOT_ELIGIBLE);
         }
 
         placeService.occupy(batchId, topic.getTeacherId(), topicId, student.getMajorId());
-        Admission admission = insert(student, topic.getTeacherId(), topicId, AdmissionSource.MANUAL,
-                AdmissionStatus.EFFECTIVE, null, null);
+        // Read again, because before the first round the teacher can have changed the topic until it was locked
+        getApproved(batchId, topicId, student);
+        boolean excluded = applicationService.isRuledOut(batchId, studentId, topicId);
+        if (excluded && !exclusionConfirmed) {
+            throw new BusinessException(ErrorCode.CONFIRMATION_REQUIRED, "确认并在原因中说明后可以继续",
+                    List.of(new ErrorItem(null, "教师退回过该生对这道题目的志愿，或该生拒绝过这道题目的录取")));
+        }
+        Admission admission = insert(student, topic.getTeacherId(), topicId,
+                inAdvance ? AdmissionSource.PRE_ASSIGNED : AdmissionSource.MANUAL, AdmissionStatus.EFFECTIVE, null,
+                null);
+        Map<String, Object> after = new HashMap<>(state(AdmissionStatus.EFFECTIVE, MatchStatus.MATCHED, null));
+        if (excluded) {
+            after.put("exclusionConfirmed", true);
+        }
         operationLogService.save(log(admission).actorId(userId).action(OperationType.ASSIGN_MANUALLY)
-                .before(Map.of("student", MatchStatus.MANUAL))
-                .after(Map.of("status", AdmissionStatus.EFFECTIVE, "student", MatchStatus.MATCHED))
-                .reason(reason).build());
+                .before(Map.of("student", before)).after(after).reason(reason).build());
         return admission;
+    }
+
+    private TopicPlaces getApproved(long batchId, long topicId, Participant student) {
+        TopicPlaces topic = quotaService.getPlaces(batchId, topicId, student.getMajorId());
+        if (!topic.isApproved()) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "题目未通过审核或已撤下");
+        }
+        return topic;
     }
 
     /**

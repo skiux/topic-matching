@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.topicmatching.auth.CurrentUser;
 import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.common.web.PageResult;
+import com.topicmatching.common.web.ReasonRequest;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +56,20 @@ class AdminParticipantController {
             @PathVariable long studentId, @Valid @RequestBody CorrectMajorRequest request) {
         return ParticipantResponse.of(participantService.updateMajor(batchId, studentId, request.majorId(),
                 request.reason(), admin.getId()));
+    }
+
+    @PostMapping("/{studentId}/exclude")
+    ParticipantResponse exclude(@AuthenticationPrincipal CurrentUser admin, @PathVariable long batchId,
+            @PathVariable long studentId, @Valid @RequestBody ReasonRequest request) {
+        return ParticipantResponse.of(
+                participantService.exclude(batchId, studentId, request.reason(), admin.getId()));
+    }
+
+    @PostMapping("/{studentId}/readmit")
+    ParticipantResponse readmit(@AuthenticationPrincipal CurrentUser admin, @PathVariable long batchId,
+            @PathVariable long studentId, @Valid @RequestBody ReasonRequest request) {
+        return ParticipantResponse.of(
+                participantService.readmit(batchId, studentId, request.reason(), admin.getId()));
     }
 
     @DeleteMapping("/{studentId}")

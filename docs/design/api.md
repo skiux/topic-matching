@@ -103,10 +103,11 @@
 | GET | `/admin/allocation-runs/{id}/export` | 导出快照、摘要和明细，供离线复现 | NFR-05 |
 | POST | `/admin/rounds/{id}/allocation/commit` | 提交该调剂轮 PLANNED 的运行记录 | FR-05 |
 | POST | `/admin/allocation-runs/{id}/void` | 作废方案（须填原因） | FR-05 |
-| GET | `/admin/batches/{id}/manual-pool` | 人工兜底名单 | FR-14 |
-| POST | `/admin/batches/{id}/manual-assignments` | 人工指派或预分配（须填原因） | FR-14 |
+| GET | `/admin/batches/{id}/admissions?source=&keyword=&page=&size=` | 本批次待确认和已生效的录取，按学号排列 | FR-14 |
+| GET | `/admin/batches/{id}/participants/{studentId}/assignable-topics?keyword=&page=&size=` | 指派时可选的题目，见第 2.12 节 | FR-14 |
+| POST | `/admin/batches/{id}/manual-assignments` | 人工指派或预分配（须填原因），见第 2.12 节 | FR-14 |
 | POST | `/admin/admissions/{id}/revoke` | 解除录取（须填原因） | FR-14 |
-| POST | `/admin/batches/{id}/participants/{studentId}/exclude`、`/admin/batches/{id}/participants/{studentId}/unexclude` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
+| POST | `/admin/batches/{id}/participants/{studentId}/exclude`、`/admin/batches/{id}/participants/{studentId}/readmit` | 标记或取消 EXCLUDED（须填原因） | FR-14 |
 | POST | `/admin/rounds/{id}/publications` | 发布本轮公示，见第 2.10 节 | FR-06 |
 | POST | `/admin/batches/{id}/publications` | 发布最终公示 | FR-06 |
 | POST | `/admin/batches/{id}/close` | 结束批次 | FR-04 |
@@ -240,6 +241,14 @@
 - 运行记录的 `triggeredBy`、`committedBy`、`voidedBy` 为管理员的用户名；系统作废时 `voidedBy` 为 null。
 - 明细按处理顺序排列。`matchType` 为 ALLOCATION_PREFERENCE、ALLOCATION_RANDOM 或 UNASSIGNED；`preferenceMisses` 按志愿顺序列出未命中的志愿和原因（TOPIC_FULL、MAJOR_QUOTA_FULL、NOT_ASSIGNABLE）；随机分配的 `candidateCount` 为候选数，`drawnIndex` 为抽中的位置，从 0 起。`changed` 表示提交后被管理员修改过。
 - 复核的响应为 `{"problem": null, "changed": 0}`。`problem` 是第一处不符的说明，一致时为 null；人工修改只计入 `changed`，不是不符。
+
+### 2.12 人工兜底
+
+- 人工兜底名单就是参与名单中 `matchStatus=MANUAL` 的学生（`GET /admin/batches/{id}/participants`），不另设接口。
+- 可选的题目为已通过、面向该生专业的全部题目，有余量的在前。`topicPlaces`、`majorPlaces`、`teacherPlaces` 是三层余量，都不小于 1 才能指派；`ruledOut` 表示该题在该生的排除名单中。
+- 指派的请求体为 `{"studentId": 1, "topicId": 2, "reason": "...", "exclusionConfirmed": false}`，成功返回 201。第一轮填报开始前为预分配（来源 PRE_ASSIGNED），调剂轮关闭后为人工指派（来源 MANUAL），其他时候返回 STAGE_CLOSED。
+- 题目在排除名单中、`exclusionConfirmed` 不为 true 时，返回 CONFIRMATION_REQUIRED，`errors[]` 说明原因；其他条件都满足时才返回这个警告。
+- 解除、标记和取消 EXCLUDED 的请求体为 `{"reason": "..."}`；重复请求按同一操作者的重放处理。
 
 ## 3. 错误、时间与分页格式
 

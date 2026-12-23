@@ -39,7 +39,7 @@ class AllocationVerificationTests extends AllocationScenario {
         assertThat(changed(run)).containsExactly("S3");
 
         // The same topic again is a change, too
-        admissionService.assign(admin, batchId, students.get("S3"), freed, "恢复");
+        admissionService.assign(admin, batchId, students.get("S3"), freed, "恢复", false);
         testData.exclude("S4");
         assertThat(verify(run)).isEqualTo(new AllocationVerificationResponse(null, 2));
         assertThat(changed(run)).containsExactlyInAnyOrder("S3", "S4");

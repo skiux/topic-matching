@@ -9,12 +9,14 @@
             FROM application a
             JOIN selection_round r ON r.id = a.round_id
             WHERE r.batch_id = t.batch_id AND a.student_id = #{student.studentId} AND a.topic_id = t.id
-              AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED')))
+              AND <include refid="com.topicmatching.application.ApplicationMapper.rulesOut"/>)
     </sql>
 
-    <!-- The first error that ApplicationService would report for an application -->
+    <!-- The first error that ApplicationService would report for an application. One that was cancelled when the
+         student was excluded cannot be submitted again in the same round -->
     <sql id="unavailableReason">
         CASE
+            WHEN own.reason_code = 'STUDENT_EXCLUDED' THEN 'INVALID_STATE_TRANSITION'
             WHEN <include refid="ruledOut"/> THEN 'REAPPLY_NOT_ALLOWED'
             WHEN l.active_count >= l.application_limit THEN 'APPLICATION_LIMIT_REACHED'
             WHEN t.occupied >= t.capacity THEN 'TOPIC_QUOTA_EXHAUSTED'

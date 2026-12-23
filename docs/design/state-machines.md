@@ -73,8 +73,9 @@
 7. 实体状态：INVALID_STATE_TRANSITION；新建志愿时的 DUPLICATE_APPLICATION。
 8. 资格与限额：TOPIC_NOT_ELIGIBLE、REAPPLY_NOT_ALLOWED、PREFERENCE_LIMIT_REACHED、APPLICATION_LIMIT_REACHED。
 9. 余量：TOPIC_QUOTA_EXHAUSTED、MAJOR_QUOTA_EXHAUSTED、TEACHER_QUOTA_EXHAUSTED，按题目、专业、教师的顺序报告。加锁顺序不变，仍为教师 → 题目 → 专业配额（`docs/design/concurrency.md`）。提交志愿只校验题目和专业两层（APP-1）。
+10. 需要确认的警告：CONFIRMATION_REQUIRED。其他条件都满足时才报告，确认后不会再遇到前面各层的错误。
 
-第 3–9 项在加锁后于事务内判定。阶段、时间窗和分段由调用方（教师录取、调剂提交、人工指派、预分配）在调用统一录取服务之前校验；统一录取服务本身按第 6、7、9 项的顺序校验学生状态、志愿状态和三层余量，并以唯一键兜底唯一有效占位。因此对已匹配的学生再次调用统一录取服务，返回 STUDENT_ALREADY_ADMITTED（AC-10、AC-12）。
+第 3–10 项在加锁后于事务内判定。阶段、时间窗和分段由调用方（教师录取、调剂提交、人工指派、预分配）在调用统一录取服务之前校验；统一录取服务本身按第 6、7、9 项的顺序校验学生状态、志愿状态和三层余量，并以唯一键兜底唯一有效占位。因此对已匹配的学生再次调用统一录取服务，返回 STUDENT_ALREADY_ADMITTED（AC-10、AC-12）。
 
 ## 2. 志愿 application
 

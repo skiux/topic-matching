@@ -192,7 +192,7 @@ class AdmissionDecisionTests extends SelectionScenario {
         long topicId = topic();
         leaveToTheAdministrator();
 
-        Admission admission = admissionService.assign(admin, batchId, studentId, topicId, "调剂未分到题目");
+        Admission admission = admissionService.assign(admin, batchId, studentId, topicId, "调剂未分到题目", false);
 
         assertThat(admissions()).containsExactly("EFFECTIVE");
         assertThat(admission.getSource()).isEqualTo(AdmissionSource.MANUAL);
@@ -227,7 +227,71 @@ class AdmissionDecisionTests extends SelectionScenario {
         leaveToTheAdministrator();
         jdbcTemplate.update(obstacle);
 
-        assertRejected(code, () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"));
+        assertRejected(code, () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+    }
+
+    @Test
+    @DisplayName("AC-69 ②、ADM-4 只能在调剂轮关闭后指派：双选轮和调剂轮进行中返回 STAGE_CLOSED")
+    void assignsAfterTheAllocationOnly() {
+        long topicId = topic();
+        for (String stage : List.of("FILLING", "PROCESSING_1", "CONFIRMING", "CLOSED")) {
+            testData.stage(roundId, stage);
+            assertRejected(ErrorCode.STAGE_CLOSED,
+                    () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+        }
+        long allocationRound = testData.allocationRound(batchId, 2);
+        for (String stage : List.of("PREF_FILLING", "PREF_CLOSED")) {
+            testData.stage(allocationRound, stage);
+            assertRejected(ErrorCode.STAGE_CLOSED,
+                    () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"RETURNED, TEACHER", "CANCELLED, STUDENT_DECLINED"})
+    @DisplayName("AC-69 ⑤ 被教师退回或学生拒绝过的题目：确认后才能指派，流水记录已确认；名额已满时不要求确认")
+    void warnsOfARuledOutTopic(String status, String reasonCode) {
+        long topicId = topic();
+        testData.application(roundId, studentId, topicId, 1, status, reasonCode);
+        leaveToTheAdministrator();
+
+        assertRejected(ErrorCode.CONFIRMATION_REQUIRED,
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+        jdbcTemplate.update("UPDATE topic SET occupied = capacity");
+        assertRejected(ErrorCode.TOPIC_QUOTA_EXHAUSTED,
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+        jdbcTemplate.update("UPDATE topic SET occupied = 0");
+
+        admissionService.assign(admin, batchId, studentId, topicId, "双方协商一致", true);
+        assertThat(testData.operationLogs()).last().asString().endsWith(" 双方协商一致")
+                .contains("\"exclusionConfirmed\": true");
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-77 预分配：第一轮前直接生效，来源 PRE_ASSIGNED；解除后可以再分配；该生不能在第一轮提交志愿")
+    void assignsInAdvance() {
+        testData.topicReview(batchId);
+        long topicId = topic();
+
+        Admission first = admissionService.assign(admin, batchId, studentId, topicId, "竞赛预选", false);
+
+        assertThat(first.getSource()).isEqualTo(AdmissionSource.PRE_ASSIGNED);
+        assertThat(first.getStatus()).isEqualTo(AdmissionStatus.EFFECTIVE);
+        assertThat(countersOf(topicId)).containsExactly(1, 1, 1, 0);
+        assertThat(matchStatus()).isEqualTo("MATCHED");
+        assertThat(testData.operationLogs()).last().asString().startsWith("ASSIGN_MANUALLY ADMISSION " + first.getId()
+                + " by root-admin {\"student\": \"UNMATCHED\"} -> ").endsWith(" 竞赛预选");
+        assertRejected(ErrorCode.STUDENT_ALREADY_ADMITTED,
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false));
+
+        admissionService.revoke(admin, first.getId(), "学生放弃");
+        assertThat(matchStatus()).isEqualTo("UNMATCHED");
+        admissionService.assign(admin, batchId, studentId, topicId, "竞赛预选", false);
+        testData.stage(roundId, "FILLING");
+        assertRejected(ErrorCode.STUDENT_ALREADY_ADMITTED,
+                () -> applicationService.save(student, roundId, topicId, null));
+        reconciliation.verify();
     }
 
     @Test
@@ -246,15 +310,15 @@ class AdmissionDecisionTests extends SelectionScenario {
                 () -> admissionService.confirm(student, admissionId),
                 () -> admissionService.decline(student, admissionId),
                 () -> admissionService.revoke(admin, admissionId, "原因"),
-                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因"),
+                () -> admissionService.assign(admin, batchId, studentId, topicId, "原因", false),
                 () -> updateTeacherQuota(teacherId, 6),
                 () -> quotaService.updateTopicCapacity(topicId, 2, admin),
                 () -> updateMajorQuota(topicId, 0))) {
             assertRejected(ErrorCode.STAGE_CLOSED, write);
         }
 
-        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, studentId, 0, "原因"));
-        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, 0, topicId, "原因"));
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, studentId, 0, "原因", false));
+        assertRejected(ErrorCode.NOT_FOUND, () -> admissionService.assign(admin, batchId, 0, topicId, "原因", false));
         assertRejected(ErrorCode.NOT_FOUND, () -> updateTeacherQuota(0, 6));
         assertRejected(ErrorCode.VALIDATION_FAILED, () -> updateMajorQuota(topicId, 9));
     }

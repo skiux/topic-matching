@@ -292,6 +292,25 @@ public class ApplicationService {
         }
     }
 
+    /** Cancels what an excluded student has submitted (APP-9). Part of that change, like {@link #admit}. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void cancelForExcludedStudent(long batchId, long studentId) {
+        List<Application> submitted = applicationMapper.selectByStudent(batchId, studentId).stream()
+                .filter(application -> application.getStatus() == ApplicationStatus.SUBMITTED)
+                .sorted(Comparator.comparingLong(Application::getTopicId)).toList();
+        submitted.forEach(application ->
+                applicationLimitService.release(application.getRoundId(), application.getTopicId()));
+        submitted.forEach(application -> endSubmitted(batchId, application, ApplicationStatus.CANCELLED,
+                ApplicationReason.STUDENT_EXCLUDED));
+    }
+
+    /** Whether the teacher has returned the student's application for the topic, or the student declined it (BR-17). */
+    @Transactional(readOnly = true)
+    public boolean isRuledOut(long batchId, long studentId, long topicId) {
+        return applicationMapper.selectByStudent(batchId, studentId).stream()
+                .anyMatch(application -> application.getTopicId() == topicId && application.rulesOutReapplying());
+    }
+
     /**
      * Numbers the submitted applications of every student from 1 on, when the filling stage ends (DS-2). Part of
      * that change, which holds the exclusive lock on the batch.

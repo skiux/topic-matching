@@ -9,6 +9,60 @@
     "url" : "/"
   } ],
   "paths" : {
+    "/api/admin/admissions/{id}/revoke" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "id",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdmissionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-admission-controller" ]
+      }
+    },
     "/api/admin/allocation-runs/{id}" : {
       "get" : {
         "parameters" : [ {
@@ -222,7 +276,7 @@
           "content" : {
             "application/json" : {
               "schema" : {
-                "$ref" : "#/components/schemas/VoidRequest"
+                "$ref" : "#/components/schemas/ReasonRequest"
               }
             }
           },
@@ -304,6 +358,135 @@
           }
         },
         "tags" : [ "admin-batch-controller" ]
+      }
+    },
+    "/api/admin/batches/{batchId}/admissions" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "source",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAdminAdmissionResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-admission-controller" ]
+      }
+    },
+    "/api/admin/batches/{batchId}/manual-assignments" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AssignRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AdmissionResponse"
+                }
+              }
+            },
+            "description" : "Created"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-admission-controller" ]
       }
     },
     "/api/admin/batches/{batchId}/participants" : {
@@ -546,6 +729,81 @@
         "tags" : [ "admin-participant-controller" ]
       }
     },
+    "/api/admin/batches/{batchId}/participants/{studentId}/assignable-topics" : {
+      "get" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "keyword",
+          "required" : false,
+          "schema" : {
+            "type" : [ "string", "null" ]
+          }
+        }, {
+          "in" : "query",
+          "name" : "page",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 1
+          }
+        }, {
+          "in" : "query",
+          "name" : "size",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 100,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PageResultAssignableTopicResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-admission-controller" ]
+      }
+    },
     "/api/admin/batches/{batchId}/participants/{studentId}/correct-major" : {
       "post" : {
         "parameters" : [ {
@@ -570,6 +828,130 @@
             "application/json" : {
               "schema" : {
                 "$ref" : "#/components/schemas/CorrectMajorRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ParticipantResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-participant-controller" ]
+      }
+    },
+    "/api/admin/batches/{batchId}/participants/{studentId}/exclude" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ParticipantResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "400" : {
+            "$ref" : "#/components/responses/400"
+          },
+          "401" : {
+            "$ref" : "#/components/responses/401"
+          },
+          "403" : {
+            "$ref" : "#/components/responses/403"
+          },
+          "404" : {
+            "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
+          "500" : {
+            "$ref" : "#/components/responses/500"
+          }
+        },
+        "tags" : [ "admin-participant-controller" ]
+      }
+    },
+    "/api/admin/batches/{batchId}/participants/{studentId}/readmit" : {
+      "post" : {
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "batchId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "path",
+          "name" : "studentId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReasonRequest"
               }
             }
           },
@@ -3466,6 +3848,58 @@
         },
         "required" : [ "reason", "studentNo" ]
       },
+      "AdminAdmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "className" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "majorName" : {
+            "type" : "string"
+          },
+          "roundNo" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "source" : {
+            "type" : "string",
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+          },
+          "status" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "EFFECTIVE", "CANCELLED", "REVOKED" ]
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "studentName" : {
+            "type" : "string"
+          },
+          "studentNo" : {
+            "type" : "string"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicTitle" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "className", "createdAt", "id", "majorName", "roundNo", "source", "status", "studentId", "studentName", "studentNo", "teacherName", "topicId", "topicTitle" ]
+      },
       "AdminTopicResponse" : {
         "type" : "object",
         "properties" : {
@@ -3849,6 +4283,59 @@
           }
         },
         "required" : [ "applyReason", "id", "preferenceRank", "roundId", "status", "submittedAt", "topicId" ]
+      },
+      "AssignRequest" : {
+        "type" : "object",
+        "properties" : {
+          "exclusionConfirmed" : {
+            "type" : [ "boolean", "null" ]
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "studentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "topicId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "reason", "studentId", "topicId" ]
+      },
+      "AssignableTopicResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "majorPlaces" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "ruledOut" : {
+            "type" : "boolean"
+          },
+          "teacherName" : {
+            "type" : "string"
+          },
+          "teacherPlaces" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "topicPlaces" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "id", "majorPlaces", "ruledOut", "teacherName", "teacherPlaces", "title", "topicPlaces" ]
       },
       "BatchDetailsResponse" : {
         "type" : "object",
@@ -4244,6 +4731,22 @@
         },
         "required" : [ "capacity", "id", "occupied", "title" ]
       },
+      "PageResultAdminAdmissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminAdmissionResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
       "PageResultAllocationDetailResponse" : {
         "type" : "object",
         "properties" : {
@@ -4251,6 +4754,22 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/AllocationDetailResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "items", "total" ]
+      },
+      "PageResultAssignableTopicResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AssignableTopicResponse"
             }
           },
           "total" : {
@@ -4591,6 +5110,17 @@
           }
         },
         "required" : [ "freePlaces", "majors", "teacherCapacity", "teacherOccupied", "topicCapacity", "topicOccupied", "unmatched" ]
+      },
+      "ReasonRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "reason" ]
       },
       "ReturnRequest" : {
         "type" : "object",
@@ -5759,17 +6289,6 @@
           }
         },
         "required" : [ "createdAt", "enabled", "id", "role", "username" ]
-      },
-      "VoidRequest" : {
-        "type" : "object",
-        "properties" : {
-          "reason" : {
-            "type" : "string",
-            "maxLength" : 500,
-            "minLength" : 0
-          }
-        },
-        "required" : [ "reason" ]
       }
     }
   }

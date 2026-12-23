@@ -44,6 +44,11 @@
         ORDER BY r.round_no DESC, a.status = 'WITHDRAWN', a.preference_rank, a.id
     </select>
 
+    <!-- Of the application a: the student cannot get the topic any more, except by hand (BR-17) -->
+    <sql id="rulesOut">
+        (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED'))
+    </sql>
+
     <select id="selectSubmittedByTopic" resultType="com.topicmatching.application.Application">
         SELECT <include refid="columns"/>
         FROM selection_round r
