@@ -10,6 +10,7 @@ const PAGES = [
   { name: 'batch-participants', title: '参与名单' },
   { name: 'batch-quotas', title: '名额与供需' },
   { name: 'batch-topics', title: '题目' },
+  { name: 'batch-statistics', title: '统计' },
   { name: 'batch-publications', title: '公示' },
 ]
 </script>

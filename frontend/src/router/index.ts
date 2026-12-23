@@ -17,6 +17,7 @@ import ImportsView from '@/views/admin/ImportsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
 import AdminPublicationsView from '@/views/admin/PublicationsView.vue'
 import QuotasView from '@/views/admin/QuotasView.vue'
+import StatisticsView from '@/views/admin/StatisticsView.vue'
 import AdminTopicsView from '@/views/admin/TopicsView.vue'
 import AdminTopicView from '@/views/admin/TopicView.vue'
 import StudentAdmissionsView from '@/views/student/AdmissionsView.vue'
@@ -78,6 +79,12 @@ const router = createRouter({
           path: '/admin/batches/:id(\\d+)/topics',
           name: 'batch-topics',
           component: AdminTopicsView,
+          props: numericId,
+        },
+        {
+          path: '/admin/batches/:id(\\d+)/statistics',
+          name: 'batch-statistics',
+          component: StatisticsView,
           props: numericId,
         },
         {

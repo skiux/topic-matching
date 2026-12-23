@@ -10,9 +10,10 @@ import {
 } from '@/api/batches'
 import BatchHeader from '@/components/BatchHeader.vue'
 import AdvanceDialog from '@/components/AdvanceDialog.vue'
+import ExtendStageDialog from '@/components/ExtendStageDialog.vue'
 import RoundFields from '@/components/RoundFields.vue'
 import StageTable from '@/components/StageTable.vue'
-import { settingsOf, stageText, statusText } from '@/utils/batch'
+import { deadline, settingsOf, stageText, statusText } from '@/utils/batch'
 import { confirm, useSubmit } from '@/utils/submit'
 import { formatTime } from '@/utils/time'
 
@@ -54,27 +55,31 @@ function save(request: UpdateRoundsRequest) {
   return submit(async () => show(await updateRounds(id, request, load)))
 }
 
-const currentStage = computed(() => {
+/** The time window of the present stage; undefined if it has none */
+const present = computed(() => {
   const current = batch.value?.currentStage
-  if (!current) return undefined
-  const window = findWindow(current.stage, current.roundNo)
-  return `${stageText(current)}，${window ? `${formatTime(window.endAt)} 截止` : '没有截止时间'}`
+  return current ? findWindow(current.stage, current.roundNo) : undefined
+})
+/** The round to which the next stage belongs; the allocation round belongs to milestone M5 */
+const nextRound = computed(() => {
+  const next = batch.value?.rounds.find(({ status }) => status !== 'CLOSED')
+  return batch.value?.currentStage && next?.type === 'DUAL_SELECTION' ? next : undefined
 })
 
 function findWindow(stage: string, roundNo?: number | null) {
   return batch.value?.stages.find((window) => window.stage === stage && window.roundNo === roundNo)
 }
 
-const advancing = ref(false)
+const dialog = ref<'advance' | 'extend'>()
 
-function advanced(data: BatchDetails) {
-  advancing.value = false
+function changed(data: BatchDetails) {
+  dialog.value = undefined
   show(data)
 }
 
-/** The preview is out of date; the reason is shown as a message */
+/** What the dialog shows is out of date; the reason is shown as a message */
 function reloadAfterConflict() {
-  advancing.value = false
+  dialog.value = undefined
   return load()
 }
 
@@ -90,8 +95,12 @@ async function start() {
   <template v-if="batch && settings">
     <BatchHeader :batch="batch" />
     <p>状态：{{ statusText(batch.status) }}</p>
-    <p v-if="currentStage">当前阶段：{{ currentStage }}</p>
-    <p v-if="batch.status === 'DRAFT' || batch.currentStage?.stage === 'TOPIC_REVIEW'">
+    <p v-if="batch.currentStage">
+      当前阶段：{{ stageText(batch.currentStage) }}，{{
+        present ? deadline(present.endAt) : '没有截止时间'
+      }}
+    </p>
+    <p v-if="batch.status === 'DRAFT' || nextRound">
       <el-button
         v-if="batch.status === 'DRAFT'"
         type="primary"
@@ -101,25 +110,41 @@ async function start() {
       >
         启动批次
       </el-button>
-      <el-button
-        v-else
-        type="primary"
-        :disabled="settingsChanged || stagesChanged"
-        @click="advancing = true"
-      >
-        推进到第一轮填报
-      </el-button>
+      <template v-else>
+        <el-button
+          type="primary"
+          :disabled="settingsChanged || stagesChanged"
+          @click="dialog = 'advance'"
+        >
+          推进到下一阶段
+        </el-button>
+        <el-button
+          v-if="present"
+          :disabled="settingsChanged || stagesChanged"
+          @click="dialog = 'extend'"
+        >
+          延长当前阶段
+        </el-button>
+      </template>
       <span v-if="settingsChanged || stagesChanged" class="reason">
         有未保存的修改，请先保存或放弃
       </span>
     </p>
 
     <AdvanceDialog
-      v-if="advancing"
-      :round-id="batch.rounds[0]!.id"
-      :review-end-at="findWindow('TOPIC_REVIEW', null)?.endAt"
-      @close="advancing = false"
-      @advanced="advanced"
+      v-if="dialog === 'advance' && nextRound"
+      :round-id="nextRound.id"
+      :stage-end-at="present?.endAt"
+      @close="dialog = undefined"
+      @advanced="changed"
+      @conflict="reloadAfterConflict"
+    />
+    <ExtendStageDialog
+      v-if="dialog === 'extend' && present"
+      :batch-id="id"
+      :window="present"
+      @close="dialog = undefined"
+      @extended="changed"
       @conflict="reloadAfterConflict"
     />
 

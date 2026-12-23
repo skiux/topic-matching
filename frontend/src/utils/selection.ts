@@ -11,7 +11,7 @@ const APPLICATION_STATUS_NAMES: Record<Application['status'], string> = {
   SUBMITTED: '已提交',
   WITHDRAWN: '已撤回',
   RETURNED: '已退回',
-  ADMITTED: '已录取，待学生确认',
+  ADMITTED: '已录取，待确认',
   CONFIRMED: '已确认',
   CANCELLED: '已撤销',
 }
@@ -26,6 +26,15 @@ const REASONS: Record<NonNullable<Application['reasonCode']>, string> = {
   ADMIN_REVOKED: '管理员解除录取',
   ALLOCATION_CLOSED: '调剂中未命中',
   STUDENT_EXCLUDED: '学生已退出本批次',
+}
+
+/** With the code, for administrators */
+export function applicationStatusText(status: Application['status']): string {
+  return `${APPLICATION_STATUS_NAMES[status]}（${status}）`
+}
+
+export function admissionStatusText(status: Schemas['StudentAdmissionResponse']['status']): string {
+  return `${ADMISSION_STATUS_NAMES[status]}（${status}）`
 }
 
 /** For example 已退回（教师未在本段处理） */

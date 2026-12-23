@@ -13,7 +13,7 @@ describe('批次列表', () => {
         status: 200,
         body: [
           { ...draft(), id: 8, name: '2028 届', stageEndAt: null },
-          { ...started(), stageEndAt: '2027-01-01T01:00:00Z' },
+          { ...started(), stageEndAt: '2099-01-01T01:00:00Z' },
         ],
       }),
       'GET /api/admin/batches/7': () => ({ status: 200, body: started() }),
@@ -31,7 +31,7 @@ describe('批次列表', () => {
         '2027 届',
         '进行中（IN_PROGRESS）',
         '出题与审核期（TOPIC_REVIEW）',
-        '2027-01-01 09:00',
+        '2099-01-01 09:00（北京时间）截止',
         '2026-12-21 00:30',
       ],
     ])
