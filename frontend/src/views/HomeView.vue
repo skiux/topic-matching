@@ -26,10 +26,11 @@ onMounted(async () => {
     </template>
     <el-table-column label="名称">
       <template #default="{ row }">
-        <RouterLink v-if="isTeacher" :to="{ name: 'teacher-topics', params: { id: row.id } }">
+        <RouterLink
+          :to="{ name: isTeacher ? 'teacher-topics' : 'student-topics', params: { id: row.id } }"
+        >
           {{ row.name }}
         </RouterLink>
-        <template v-else>{{ row.name }}</template>
       </template>
     </el-table-column>
     <el-table-column label="当前阶段" :formatter="(batch: Batch) => presentStage(batch)" />

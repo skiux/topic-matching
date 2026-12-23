@@ -1,5 +1,6 @@
 import { DOMWrapper, flushPromises } from '@vue/test-utils'
 import { vi } from 'vitest'
+import type { App } from 'vue'
 // Takes long to load; imported here so that it does not count towards the time limit of a test
 import 'element-plus'
 
@@ -124,6 +125,8 @@ export async function choose(page: DOMWrapper<Element>, label: string, option: s
 
 /** Loads the whole application anew, as if the address had been entered in the browser */
 export async function openApp(path: string) {
+  // Otherwise the application of the previous test still reacts to events of the window
+  document.querySelector<Element & { __vue_app__?: App }>('#app')?.__vue_app__?.unmount()
   vi.resetModules()
   window.history.replaceState(null, '', path)
   document.body.innerHTML = '<div id="app"></div>'

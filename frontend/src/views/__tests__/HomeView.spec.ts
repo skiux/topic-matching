@@ -38,10 +38,13 @@ describe('首页', () => {
     ])
   })
 
-  it('教师从批次进入“我的题目”', async () => {
-    const page = await openHome('TEACHER', { status: 200, body: BATCHES })
+  it.each([
+    ['TEACHER', '/teacher/batches/3/topics'],
+    ['STUDENT', '/student/batches/3/topics'],
+  ] as const)('角色为 %s 时，批次链接到本角色的题目页面', async (role, href) => {
+    const page = await openHome(role, { status: 200, body: BATCHES })
 
-    expect(page.get('tbody a').attributes('href')).toBe('/teacher/batches/3/topics')
+    expect(page.get('tbody a').attributes('href')).toBe(href)
   })
 
   it.each([
