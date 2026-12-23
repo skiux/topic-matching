@@ -51,7 +51,7 @@ public class TopicService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public TeacherTopicsResponse listOwn(long userId, long batchId) {
         long teacherId = personService.getTeacherId(userId);
-        TeacherQuota quota = getQuota(batchId, teacherId);
+        TeacherQuota quota = quotaService.getTeacherQuota(batchId, teacherId);
         return new TeacherTopicsResponse(stageService.isTopicReviewOpen(batchId),
                 stageService.getTopicReview(batchId).orElse(null),
                 quota.getCapacity(), quota.getOccupied(), quotaService.getValidCapacitySum(batchId, teacherId),
@@ -63,7 +63,7 @@ public class TopicService {
     @WriteTransaction
     public Topic save(long userId, long batchId, TopicRequest request) {
         long teacherId = personService.getTeacherId(userId);
-        getQuota(batchId, teacherId);
+        quotaService.getTeacherQuota(batchId, teacherId);
         TopicRequest complete = request.withMajors(getMajorIds(batchId, request));
         batchGuard.lockShared(batchId);
         requireReviewOpen(batchId);
@@ -241,13 +241,8 @@ public class TopicService {
         if (topic.getTeacherId() != teacherId) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
-        getQuota(topic.getBatchId(), teacherId);
+        quotaService.getTeacherQuota(topic.getBatchId(), teacherId);
         return topic;
-    }
-
-    private TeacherQuota getQuota(long batchId, long teacherId) {
-        return quotaService.getTeacherQuota(batchId, teacherId).orElseThrow(
-                () -> new BusinessException(ErrorCode.ACCESS_DENIED, "您在本批次没有教师名额，不能维护题目"));
     }
 
     /** The majors of the request in the order of their ids. */

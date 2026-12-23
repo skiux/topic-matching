@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Function;
@@ -113,10 +112,14 @@ public class QuotaService {
         return places;
     }
 
-    /** Empty if the teacher does not belong to the batch (decision 0019, item 5). */
+    /** For a request of the teacher, who belongs to the batches with a quota only (decision 0019, item 5). */
     @Transactional(readOnly = true)
-    public Optional<TeacherQuota> getTeacherQuota(long batchId, long teacherId) {
-        return Optional.ofNullable(quotaMapper.selectTeacherQuota(batchId, teacherId));
+    public TeacherQuota getTeacherQuota(long batchId, long teacherId) {
+        TeacherQuota quota = quotaMapper.selectTeacherQuota(batchId, teacherId);
+        if (quota == null) {
+            throw new BusinessException(ErrorCode.ACCESS_DENIED, "您在本批次没有教师名额");
+        }
+        return quota;
     }
 
     /** The capacities of the teacher's topics that are pending review or approved. */

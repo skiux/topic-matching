@@ -45,6 +45,18 @@
         ORDER BY a.id DESC
     </select>
 
+    <select id="selectForTeacher" resultType="com.topicmatching.admission.TeacherAdmissionResponse">
+        SELECT a.id, a.topic_id, t.title, s.student_no, s.name AS student_name, m.name AS major_name, s.class_name,
+               a.source, r.round_no, a.status, a.created_at
+        FROM topic t
+        JOIN admission a ON a.topic_id = t.id AND a.active_flag = 1
+        JOIN student s ON s.id = a.student_id
+        JOIN major m ON m.id = a.major_id
+        LEFT JOIN selection_round r ON r.id = a.round_id
+        WHERE t.batch_id = #{batchId} AND t.teacher_id = #{teacherId}
+        ORDER BY t.id, s.student_no
+    </select>
+
     <insert id="insert" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO admission (batch_id, student_id, topic_id, teacher_id, major_id, source, status, application_id,
                                round_id, created_at)

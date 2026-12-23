@@ -18,6 +18,10 @@ interface AdmissionMapper {
     List<StudentAdmissionResponse> selectForStudent(@Param("batchId") long batchId,
             @Param("studentId") long studentId, @Param("now") Instant now);
 
+    /** The pending and effective admissions to the teacher's topics, by topic and student number. */
+    List<TeacherAdmissionResponse> selectForTeacher(@Param("batchId") long batchId,
+            @Param("teacherId") long teacherId);
+
     /** Inserts the admission and sets its generated id. */
     int insert(Admission admission);
 
