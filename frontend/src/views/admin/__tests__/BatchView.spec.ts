@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, type DOMWrapper } from '@vue/test-utils'
 import { button, fakeServer, openApp, problem, type FakeResponse } from '@/__tests__/testApp'
-import type { BatchDetails } from '@/api/batches'
+import type { AdvancePreview, BatchDetails } from '@/api/batches'
 import { draft, inFirstRound, started } from './batchData'
 
 type Page = DOMWrapper<Element>
@@ -217,6 +217,90 @@ describe('批次页面', () => {
     expect(time(page, '出题与审核期（TOPIC_REVIEW）的结束时间').element.value).toBe(
       '2027-01-01T09:00',
     )
+  })
+})
+
+describe('推进到第一轮填报', () => {
+  const ADVANCE = 'POST /api/admin/rounds/1/advance'
+
+  async function openPreview(
+    fields: Partial<AdvancePreview>,
+    respond: () => FakeResponse = () => ({ status: 200, body: inFirstRound('FILLING') }),
+    get = started,
+  ) {
+    const preview: AdvancePreview = {
+      currentStage: { roundNo: null, stage: 'TOPIC_REVIEW' },
+      nextStage: { roundNo: 1, stage: 'FILLING' },
+      topicsToWithdraw: 0,
+      freePlaces: 4,
+      unmatched: 4,
+      majors: [{ majorId: 1, majorName: '网络', freePlaces: 1, unmatched: 1 }],
+      ...fields,
+    }
+    const { page, writes } = await openBatch(get, {
+      'GET /api/admin/rounds/1/advance-preview': () => ({ status: 200, body: preview }),
+      [ADVANCE]: respond,
+    })
+    await button(page, '推进到第一轮填报').trigger('click')
+    await flushPromises()
+    return { page, writes, dialog: page.get('[role="dialog"]') }
+  }
+
+  async function confirmAdvance(page: Page) {
+    await page.get('[role="dialog"] form').trigger('submit')
+    await flushPromises()
+  }
+
+  it('显示将撤下的题目数和供需，确认后推进，页面显示新的阶段', async () => {
+    const { page, writes, dialog } = await openPreview({ topicsToWithdraw: 2 })
+    expect(dialog.text()).toContain('2 道没有通过审核的题目会被撤下')
+    expect(dialog.text()).toContain('可录名额 4 / 未匹配人数 4')
+    expect(dialog.find('textarea').exists()).toBe(false)
+
+    await confirmAdvance(page)
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      currentStage: { roundNo: null, stage: 'TOPIC_REVIEW' },
+      confirmationReason: null,
+    })
+    expect(page.text()).toContain('当前阶段：第 1 轮填报（FILLING）')
+    expect(page.text()).not.toContain('推进到第一轮填报')
+  })
+
+  it('某专业名额不足时标出该专业，填写原因后推进（AC-34 ②）', async () => {
+    const { page, writes, dialog } = await openPreview({
+      majors: [{ majorId: 1, majorName: '网络', freePlaces: 0, unmatched: 1 }],
+    })
+    expect(dialog.get('tbody tr').text()).toContain('不足')
+
+    await dialog.get('textarea').setValue('人工兜底')
+    await confirmAdvance(page)
+
+    expect(JSON.parse(writes()[0]!.body!).confirmationReason).toBe('人工兜底')
+  })
+
+  it('总量不足时不能推进，并说明原因', async () => {
+    const { page, dialog } = await openPreview({ freePlaces: 3 })
+
+    expect(dialog.text()).toContain('名额不足，不能推进')
+    expect(button(page, '确认推进').element.disabled).toBe(true)
+  })
+
+  it('他人已经推进时提示原因，关闭预览并重新加载批次', async () => {
+    let batch = started()
+    const detail = '批次的阶段已有变化，请刷新后重试'
+    const { page } = await openPreview(
+      {},
+      () => problem(409, 'INVALID_STATE_TRANSITION', { title: '当前状态不允许此操作', detail }),
+      () => batch,
+    )
+
+    batch = inFirstRound('FILLING')
+    await confirmAdvance(page)
+
+    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.text()).toContain('当前阶段：第 1 轮填报（FILLING）')
+    expect(page.text()).not.toContain('确认推进')
   })
 })
 
