@@ -58,8 +58,8 @@ flowchart LR
 
 - Vue 3.5 + TypeScript 6.0 + Vite + Pinia + Vue Router + Element Plus（ADR 0001）。
 - 路由按角色分区（`/admin`、`/teacher`、`/student`），路由守卫用 `GET /api/auth/me` 判断登录状态和角色。
-- axios 统一封装：同源请求自动携带 CSRF 令牌；把 ProblemDetail 的 code 转为提示文字；401 跳转登录页，409 刷新数据。
-- 时间按业务时区 Asia/Shanghai 显示（ADR 0003）。
+- axios 统一封装：同源请求自动携带 CSRF 令牌；ProblemDetail 的 detail 说明了具体原因时显示 detail，否则按 code 显示提示文字；errors[] 中的原因显示在字段旁或附在提示文字之后；401 跳转登录页，409 刷新数据。
+- 时间按业务时区 Asia/Shanghai 显示和输入（ADR 0003）。输入用浏览器的 `datetime-local` 控件（`TimeInput.vue`）：它只处理不带时区的文字，由 `utils/time.ts` 换算；Element Plus 的日期选择器在内部按浏览器时区保存时间，“此刻”按钮和夏令时开始时跳过的时间会出错。
 
 ## 4. 部署
 

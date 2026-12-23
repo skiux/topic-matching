@@ -85,7 +85,7 @@ describe('页头', () => {
     await flushPromises()
 
     expect(page.text()).toContain('操作失败，请稍后重试（追踪号：trace-1）')
-    expect(location.pathname).toBe('/admin')
+    expect(location.pathname).toBe('/admin/batches')
     expect(page.get('header').text()).toContain('admin（管理员）')
   })
 })

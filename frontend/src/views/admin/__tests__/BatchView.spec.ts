@@ -1,0 +1,260 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { flushPromises, type DOMWrapper } from '@vue/test-utils'
+import { button, fakeServer, openApp, problem, type FakeResponse } from '@/__tests__/testApp'
+import type { BatchDetails } from '@/api/batches'
+import { draft, inFirstRound, started } from './batchData'
+
+type Page = DOMWrapper<Element>
+
+const PUT = 'PUT /api/admin/batches/7/rounds'
+const START = 'POST /api/admin/batches/7/start'
+
+/** @param get called for every GET of the batch */
+async function openBatch(
+  get: () => BatchDetails,
+  handlers: Record<string, () => FakeResponse | Promise<FakeResponse>> = {},
+) {
+  const requests = fakeServer({
+    'GET /api/auth/me': () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } }),
+    'GET /api/admin/batches/7': () => ({ status: 200, body: get() }),
+    ...handlers,
+  })
+  const page = await openApp('/admin/batches/7')
+  return { page, writes: () => requests.filter(({ method }) => method !== 'GET') }
+}
+
+const time = (page: Page, label: string) =>
+  page.get<HTMLInputElement>(`input[aria-label="${label}"]`)
+
+const FILLING_END = '第 1 轮填报（FILLING）的结束时间'
+
+/** The radio buttons of the number of rounds, of K of each round and of the allocation round */
+const radio = (page: Page, group: number, value: number) =>
+  page.findAll('[role="radiogroup"]')[group]!.get<HTMLInputElement>(`input[value="${value}"]`)
+
+const limits = (page: Page) => page.findAll<HTMLInputElement>('fieldset input[type="number"]')
+
+async function submit(page: Page, form: number) {
+  await page.findAll('form')[form]!.trigger('submit')
+  await flushPromises()
+}
+
+describe('批次页面', () => {
+  afterEach(() => vi.unstubAllEnvs())
+
+  it.each(['UTC', 'America/Los_Angeles'])(
+    '浏览器时区为 %s 时，时间窗的显示和输入都按 Asia/Shanghai',
+    async (zone) => {
+      vi.stubEnv('TZ', zone)
+      const batch = draft()
+      // Los Angeles has no 02:30 on this day; an instant with seconds comes from an early advance
+      batch.stages[4]!.endAt = '2027-03-13T18:30:00Z'
+      batch.stages[3]!.endAt = '2027-01-08T00:59:59.123Z'
+      const { page, writes } = await openBatch(() => batch, {
+        [PUT]: () => ({ status: 200, body: batch }),
+      })
+      expect(time(page, FILLING_END).element.value).toBe('2027-01-04T09:00')
+      expect(time(page, '第 2 轮调剂志愿填报（PREF_FILLING）的结束时间').element.value).toBe(
+        '2027-03-14T02:30',
+      )
+
+      await time(page, FILLING_END).setValue('2027-01-03T18:00')
+      await submit(page, 1)
+
+      const stages = batch.stages.map((window) => ({ ...window }))
+      stages[1]!.endAt = '2027-01-03T10:00:00Z'
+      expect(JSON.parse(writes()[0]!.body!)).toEqual({
+        dualSelectionRounds: [{ preferenceLimit: 1, defaultApplicationLimit: 6 }],
+        allocationRound: { preferenceLimit: 3, defaultApplicationLimit: null },
+        stages,
+      })
+    },
+  )
+
+  it('修改轮次设置时不提交时间窗，保存后显示服务器重新生成的时间窗', async () => {
+    const changed = draft()
+    changed.rounds[0]!.preferenceLimit = 2
+    changed.stages.splice(3, 0, {
+      roundNo: 1,
+      stage: 'PROCESSING_2',
+      startAt: '2027-01-06T01:00:00Z',
+      endAt: '2027-01-08T01:00:00Z',
+    })
+    const { page, writes } = await openBatch(draft, {
+      [PUT]: () => ({ status: 200, body: changed }),
+    })
+
+    await radio(page, 1, 2).setValue()
+    await limits(page)[0]!.setValue('4')
+    await limits(page)[1]!.setValue('8')
+    expect(time(page, FILLING_END).element.disabled).toBe(true)
+    expect(button(page, '启动批次').element.disabled).toBe(true)
+    expect(page.text()).toContain('轮次设置有未保存的修改')
+    await submit(page, 0)
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      dualSelectionRounds: [{ preferenceLimit: 2, defaultApplicationLimit: 4 }],
+      allocationRound: { preferenceLimit: 3, defaultApplicationLimit: 8 },
+    })
+    expect(page.text()).toContain('第 1 轮第 2 处理分段（PROCESSING_2）')
+    expect(time(page, FILLING_END).element.disabled).toBe(false)
+    expect(page.text()).not.toContain('未保存的修改')
+  })
+
+  it('增加的双选轮取默认值，清空调剂轮的选报上限表示取调剂池人数', async () => {
+    const batch = draft()
+    batch.rounds[1]!.defaultApplicationLimit = 5
+    const { page, writes } = await openBatch(() => batch, {
+      [PUT]: () => ({ status: 200, body: batch }),
+    })
+
+    await radio(page, 0, 2).setValue()
+    await limits(page)[2]!.setValue('')
+    await submit(page, 0)
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      dualSelectionRounds: [
+        { preferenceLimit: 1, defaultApplicationLimit: 6 },
+        { preferenceLimit: 3, defaultApplicationLimit: 6 },
+      ],
+      allocationRound: { preferenceLimit: 3, defaultApplicationLimit: null },
+    })
+  })
+
+  it('放弃修改后恢复已保存的内容', async () => {
+    const { page, writes } = await openBatch(draft)
+    await time(page, FILLING_END).setValue('2027-01-03T18:00')
+    expect(radio(page, 1, 1).element.disabled).toBe(true)
+
+    await page.findAll('form')[1]!.findAll('button')[1]!.trigger('click')
+
+    expect(time(page, FILLING_END).element.value).toBe('2027-01-04T09:00')
+    expect(radio(page, 1, 1).element.disabled).toBe(false)
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('把时间改回原值后，不再算作未保存的修改', async () => {
+    const { page } = await openBatch(draft)
+
+    await time(page, FILLING_END).setValue('2027-01-03T18:00')
+    expect(page.text()).toContain('时间窗有未保存的修改')
+    await time(page, FILLING_END).setValue('2027-01-04T09:00')
+    expect(page.text()).not.toContain('未保存的修改')
+  })
+
+  it('时间窗不合法时显示服务器给出的原因，保留输入（AC-01）', async () => {
+    const detail = '第 1 轮填报的开始时间须早于结束时间'
+    const { page } = await openBatch(draft, {
+      [PUT]: () => problem(400, 'VALIDATION_FAILED', { title: '请求参数不合法', detail }),
+    })
+
+    await time(page, FILLING_END).setValue('2026-12-31T09:00')
+    await submit(page, 1)
+
+    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(time(page, FILLING_END).element.value).toBe('2026-12-31T09:00')
+  })
+
+  it('没有填完整的时间按字段提示', async () => {
+    const errors = [{ field: 'stages[1].endAt', reason: '不能为 null' }]
+    const { page } = await openBatch(draft, {
+      [PUT]: () => problem(400, 'VALIDATION_FAILED', { errors }),
+    })
+
+    await time(page, FILLING_END).setValue('')
+    await submit(page, 1)
+
+    expect(page.findAll('table tbody tr')[1]!.text()).toContain('不能为 null')
+  })
+
+  it('确认后启动，显示当前阶段和截止时间；请求返回前按钮不可用', async () => {
+    let respond = (_response: FakeResponse) => {}
+    const { page, writes } = await openBatch(draft, {
+      [START]: () => new Promise<FakeResponse>((resolve) => (respond = resolve)),
+    })
+    expect(page.text()).toContain('状态：草稿（DRAFT）')
+
+    await button(page, '启动批次').trigger('click')
+    await flushPromises()
+    expect(page.get('[role="dialog"]').text()).toContain('2026-12-25 09:00 至 2027-01-01 09:00')
+    expect(writes()).toHaveLength(0)
+    await button(page, '确定').trigger('click')
+    await flushPromises()
+    expect(button(page, '启动批次').element.disabled).toBe(true)
+    respond({ status: 200, body: started() })
+    await flushPromises()
+
+    expect(page.text()).toContain('状态：进行中（IN_PROGRESS）')
+    expect(page.text()).toContain('当前阶段：出题与审核期（TOPIC_REVIEW），2027-01-01 09:00 截止')
+    expect(page.text()).not.toContain('启动批次')
+  })
+
+  it('取消确认时不启动', async () => {
+    const { page, writes } = await openBatch(draft)
+
+    await button(page, '启动批次').trigger('click')
+    await flushPromises()
+    await button(page, '取消').trigger('click')
+    await flushPromises()
+
+    expect(writes()).toHaveLength(0)
+    expect(button(page, '启动批次').element.disabled).toBe(false)
+  })
+
+  it('返回 409 时提示原因并重新加载', async () => {
+    let batch = draft()
+    const detail = '出题与审核期已经开始，不能再修改时间窗'
+    const { page } = await openBatch(() => batch, {
+      [PUT]: () => problem(409, 'STAGE_CLOSED', { title: '当前阶段不允许此操作', detail }),
+    })
+
+    await time(page, '出题与审核期（TOPIC_REVIEW）的结束时间').setValue('2026-12-31T09:00')
+    batch = started()
+    await submit(page, 1)
+
+    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.text()).toContain('状态：进行中（IN_PROGRESS）')
+    expect(time(page, '出题与审核期（TOPIC_REVIEW）的结束时间').element.value).toBe(
+      '2027-01-01T09:00',
+    )
+  })
+})
+
+describe('已冻结的内容不可修改，并说明原因', () => {
+  const disabledTimes = (page: Page) =>
+    page.findAll<HTMLInputElement>('table input').map(({ element }) => element.disabled)
+
+  /** Two inputs for each of the stages */
+  const firstStages = (count: number) => Array.from({ length: 10 }, (_, i) => i < count * 2)
+
+  it('出题与审核期开始后：只有它的时间窗', async () => {
+    const { page } = await openBatch(started)
+
+    expect(disabledTimes(page)).toEqual(firstStages(1))
+    expect(page.findAll('table tbody tr')[0]!.text()).toContain('阶段已经开始，不能再修改时间窗')
+    expect(radio(page, 0, 1).element.disabled).toBe(false)
+    expect(radio(page, 1, 1).element.disabled).toBe(false)
+  })
+
+  it('第一轮进行中：双选轮数、本轮的设置和已开始的阶段', async () => {
+    const { page } = await openBatch(() => inFirstRound('PROCESSING_1'))
+
+    expect(page.text()).toContain('第 1 轮第 1 处理分段（PROCESSING_1），2027-01-06 09:00 截止')
+    expect(disabledTimes(page)).toEqual(firstStages(3))
+    expect(radio(page, 0, 1).element.disabled).toBe(true)
+    expect(page.text()).toContain('第一轮填报已经开始，不能再修改双选轮数')
+    expect(radio(page, 1, 1).element.disabled).toBe(true)
+    expect(page.findAll('fieldset')[0]!.text()).toContain('本轮填报已经开始，不能再修改')
+    expect(radio(page, 2, 1).element.disabled).toBe(false)
+    expect(limits(page).map(({ element }) => element.disabled)).toEqual([true, false])
+  })
+
+  it('批次已结束：全部', async () => {
+    const { page } = await openBatch(() => ({ ...draft(), status: 'CLOSED' }))
+
+    const inputs = page.findAll<HTMLInputElement>('main input')
+    expect(inputs.every(({ element }) => element.disabled)).toBe(true)
+    expect(page.text()).toContain('批次已结束，不能再修改')
+    expect(page.find('main button').exists()).toBe(false)
+  })
+})

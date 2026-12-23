@@ -25,8 +25,8 @@ const DEFAULT_HANDLERS: Record<string, Handler> = {
   'GET /api/batches': () => ({ status: 200, body: [] }),
 }
 
-export function problem(status: number, code: string): FakeResponse {
-  return { status, body: { status, code, traceId: 'trace-1', errors: [] } }
+export function problem(status: number, code: string, fields: object = {}): FakeResponse {
+  return { status, body: { status, code, traceId: 'trace-1', errors: [], ...fields } }
 }
 
 export function csrfCookie() {
@@ -34,12 +34,12 @@ export function csrfCookie() {
 }
 
 export function deleteCsrfCookie() {
-  document.cookie = 'XSRF-TOKEN=; max-age=0'
+  document.cookie = 'XSRF-TOKEN=; path=/; max-age=0'
 }
 
 /**
  * Stands in for the server by replacing XMLHttpRequest, so that the tests include axios. Like the
- * server, it sets the CSRF cookie if there is none and rejects a POST without the matching header.
+ * server, it sets the CSRF cookie if there is none and rejects a write without the matching header.
  *
  * @param handlers by method and path, for example 'GET /api/auth/me'
  * @returns the requests received so far
@@ -76,11 +76,11 @@ export function fakeServer(handlers: Record<string, Handler>) {
       // A redirect loop would otherwise block the test run for ever
       if (requests.length > 20) throw new Error('Too many requests')
       const token = csrfCookie()
-      const forbidden = method === 'POST' && (!token || headers['X-XSRF-TOKEN'] !== token)
+      const forbidden = method !== 'GET' && (!token || headers['X-XSRF-TOKEN'] !== token)
       const response = forbidden ? problem(403, 'ACCESS_DENIED') : await handler(this.request)
 
       if (!response) return this.onerror?.()
-      if (!token) document.cookie = `XSRF-TOKEN=token-${requests.length}`
+      if (!token) document.cookie = `XSRF-TOKEN=token-${requests.length}; path=/`
       this.status = response.status
       this.responseText = response.body === undefined ? '' : JSON.stringify(response.body)
       this.onloadend?.()
@@ -89,6 +89,20 @@ export function fakeServer(handlers: Record<string, Handler>) {
 
   vi.stubGlobal('XMLHttpRequest', FakeXMLHttpRequest)
   return requests
+}
+
+/** Finds a button by its text, also in a dialog */
+export function button(page: DOMWrapper<Element>, text: string) {
+  const found = page.findAll<HTMLButtonElement>('button').find((other) => other.text() === text)
+  if (!found) throw new Error(`No button: ${text}`)
+  return found
+}
+
+/** Finds the input that belongs to a label */
+export function field(page: DOMWrapper<Element>, label: string) {
+  const found = page.findAll('label').find((other) => other.text() === label)
+  if (!found) throw new Error(`No label: ${label}`)
+  return page.get<HTMLInputElement>(`[id="${found.attributes('for')}"]`)
 }
 
 /** Loads the whole application anew, as if the address had been entered in the browser */

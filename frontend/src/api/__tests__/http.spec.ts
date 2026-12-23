@@ -5,7 +5,7 @@ import http from '../http'
 
 describe('axios 实例', () => {
   it('把 XSRF-TOKEN cookie 的值放进 X-XSRF-TOKEN 请求头', async () => {
-    document.cookie = 'XSRF-TOKEN=abc'
+    document.cookie = 'XSRF-TOKEN=abc; path=/'
     const requests = fakeServer({ 'POST /api/any': () => ({ status: 204 }) })
 
     await http.post('/any')
