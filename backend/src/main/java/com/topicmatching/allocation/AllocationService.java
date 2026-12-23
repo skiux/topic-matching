@@ -123,9 +123,11 @@ public class AllocationService {
     /**
      * Gives the students the topics of the plan (AS-4). If the plan does not fit the present data any more, nobody
      * gets a topic: the system voids the plan, and that is kept although the request is rejected (AS-6).
+     *
+     * @param runId the plan that the administrator has seen; another administrator can have made a new one since then
      */
     @WriteTransaction(noRollbackFor = SnapshotMismatchException.class)
-    public AllocationRun commit(long roundId, long actorId) {
+    public AllocationRun commit(long roundId, long runId, long actorId) {
         Batch batch = batchGuard.lockExclusive(roundService.get(roundId).getBatchId());
         long batchId = batch.getId();
         Round round = roundService.get(roundId);
@@ -133,6 +135,9 @@ public class AllocationService {
         AllocationRun run = allocationMapper.selectRunByStatus(roundId, AllocationRunStatus.PLANNED);
         if (run == null) {
             throw new BusinessException(ErrorCode.ALLOCATION_NOT_READY, "没有可以提交的方案，请先冻结");
+        }
+        if (run.getId() != runId) {
+            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "方案已由其他管理员作废并重新生成，请查看新的方案");
         }
         reconciliationService.requireConsistent(batchId);
         AllocationInput present = allocationInputLoader.load(round, MatchStatus.ALLOCATING);

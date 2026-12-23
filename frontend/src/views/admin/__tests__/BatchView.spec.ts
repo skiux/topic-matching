@@ -10,7 +10,7 @@ import {
   type FakeResponse,
 } from '@/__tests__/testApp'
 import type { AdvancePreview, BatchDetails } from '@/api/batches'
-import { draft, inFirstRound, started } from './batchData'
+import { draft, inAllocationRound, inFirstRound, started } from './batchData'
 
 type Page = DOMWrapper<Element>
 
@@ -402,13 +402,54 @@ describe('推进到之后的阶段', () => {
     expect(JSON.parse(writes()[0]!.body!).confirmationReason).toBe('由调剂处理')
   })
 
-  it('双选轮全部关闭后不能再推进', async () => {
+  it('最后一个双选轮关闭后推进到调剂志愿填报', async () => {
     const batch = inFirstRound('CLOSED')
     batch.rounds[0]!.status = 'CLOSED'
-    const { page } = await openBatch(() => batch)
-
+    const nextStage = { roundNo: 2, stage: 'PREF_FILLING' } as const
+    const { page, writes, dialog } = await openPreview(batch, { nextStage }, 2)
     expect(page.text()).toContain('当前阶段：第 1 轮关闭（CLOSED），没有截止时间')
+    expect(dialog.text()).toContain('未匹配的学生可以从还有余量的题目中填报调剂志愿，名额只能调增')
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      currentStage: { roundNo: 1, stage: 'CLOSED' },
+      confirmationReason: null,
+    })
+  })
+
+  it('调剂志愿填报期间可以延长，也可以推进到填报结束', async () => {
+    const nextStage = { roundNo: 2, stage: 'PREF_CLOSED' } as const
+    const { page, writes, dialog } = await openPreview(
+      inAllocationRound('PREF_FILLING'),
+      { nextStage },
+      2,
+    )
+    expect(button(page, '延长当前阶段').element.disabled).toBe(false)
+    expect(dialog.text()).toContain('学生不能再提交、撤回调剂志愿或调整顺序')
+
+    await dialog.get('form').trigger('submit')
+    await flushPromises()
+
+    expect(JSON.parse(writes()[0]!.body!)).toEqual({
+      currentStage: { roundNo: 2, stage: 'PREF_FILLING' },
+      confirmationReason: null,
+    })
+  })
+
+  it.each([
+    ['PREF_CLOSED', '在调剂页面冻结、查看方案并提交', 'allocation'],
+    ['FROZEN', '在调剂页面冻结、查看方案并提交', 'allocation'],
+    ['COMMITTED', '在人工兜底页面处理剩余的学生', 'fallback'],
+    ['SKIPPED', '在人工兜底页面处理剩余的学生', 'fallback'],
+  ] as const)('调剂轮为 %s 时不能在这里推进，链接到之后的页面', async (stage, text, path) => {
+    const { page } = await openBatch(() => inAllocationRound(stage))
+
     expect(page.text()).not.toContain('推进到下一阶段')
+    expect(page.text()).not.toContain('延长当前阶段')
+    const link = page.findAll('main p a').find((other) => other.text().endsWith(text))
+    expect(link?.attributes('href')).toBe(`/admin/batches/7/${path}`)
   })
 })
 

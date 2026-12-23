@@ -8,7 +8,9 @@ import {
 } from '@/api/batches'
 import { stageName } from '@/utils/batch'
 import { useSubmit } from '@/utils/submit'
+import { enough, isShort } from '@/utils/supply'
 import { formatTime } from '@/utils/time'
+import SupplyCheck from './SupplyCheck.vue'
 
 /** Shows what happens when the batch goes on to its next stage and does it after a confirmation (FR-04) */
 const { roundId, stageEndAt } = defineProps<{
@@ -18,8 +20,6 @@ const { roundId, stageEndAt } = defineProps<{
   stageEndAt?: string
 }>()
 const emit = defineEmits<{ close: []; advanced: [batch: BatchDetails]; conflict: [] }>()
-
-type Supply = NonNullable<AdvancePreview['supply']>
 
 const { submitting, submit } = useSubmit()
 const preview = ref<AdvancePreview>()
@@ -44,19 +44,19 @@ const consequence = computed(() => {
       return '推进后教师不能再录取或退回，被录取的学生开始确认。'
     case 'CLOSED':
       return '推进后本轮结算并关闭，志愿不再变化。之后可以发布本轮公示，下一轮开始前可以调减名额。'
+    case 'PREF_FILLING':
+      return '推进后未匹配的学生可以从还有余量的题目中填报调剂志愿，名额只能调增。'
+    case 'PREF_CLOSED':
+      return '推进后学生不能再提交、撤回调剂志愿或调整顺序。之后在调剂页面冻结并查看方案。'
     default:
       return '推进后教师开始处理下一志愿序号的申请。'
   }
 })
 
-const enough = (places: { freePlaces: number; unmatched: number }) =>
-  places.freePlaces >= places.unmatched
-const supply = computed<Supply | null>(() => preview.value?.supply ?? null)
+const supply = computed(() => preview.value?.supply)
 /** The first round needs enough places in total; everything else can be confirmed (BR-08) */
 const blocked = computed(() => firstRound.value && !!supply.value && !enough(supply.value))
-const needsReason = computed(
-  () => !blocked.value && !!supply.value && ![supply.value, ...supply.value.majors].every(enough),
-)
+const needsReason = computed(() => !blocked.value && !!supply.value && isShort(supply.value))
 
 function advance() {
   return submit(async () => {
@@ -94,26 +94,8 @@ function advance() {
         {{ preview.admissionsToCancel }} 名学生没有确认的录取会被取消，名额随之释放。
       </p>
       <template v-if="supply">
-        <p>可录名额 {{ supply.freePlaces }} / 未匹配人数 {{ supply.unmatched }}</p>
+        <SupplyCheck :supply="supply" />
         <p v-if="blocked" class="error">名额不足，不能推进。请先调整教师名额、题目容量或题目。</p>
-        <table>
-          <thead>
-            <tr>
-              <th>专业</th>
-              <th>可录名额</th>
-              <th>未匹配人数</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="major in supply.majors" :key="major.majorId">
-              <td>{{ major.majorName }}</td>
-              <td>{{ major.freePlaces }}</td>
-              <td>{{ major.unmatched }}</td>
-              <td class="error">{{ enough(major) ? '' : '不足' }}</td>
-            </tr>
-          </tbody>
-        </table>
       </template>
       <el-form label-position="top" @submit.prevent="advance">
         <el-form-item v-if="needsReason" label="名额不足，仍要推进的原因">
@@ -129,16 +111,6 @@ function advance() {
 </template>
 
 <style scoped>
-table {
-  margin-bottom: 16px;
-}
-
-th,
-td {
-  padding: 4px 24px 4px 0;
-  text-align: left;
-}
-
 .error {
   color: var(--el-color-danger);
 }

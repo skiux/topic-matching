@@ -56,3 +56,12 @@ export function inFirstRound(stage: StageRef['stage']): BatchDetails {
   Object.assign(batch.rounds[0]!, { status: 'IN_PROGRESS', stage })
   return { ...batch, currentStage: { roundNo: 1, stage } }
 }
+
+/** The first round is closed and the allocation round, which has the id 2, is in the given stage */
+export function inAllocationRound(stage: StageRef['stage']): BatchDetails {
+  const batch = inFirstRound('CLOSED')
+  const closed = stage === 'COMMITTED' || stage === 'SKIPPED'
+  batch.rounds[0]!.status = 'CLOSED'
+  Object.assign(batch.rounds[1]!, { status: closed ? 'CLOSED' : 'IN_PROGRESS', stage })
+  return { ...batch, currentStage: { roundNo: 2, stage } }
+}

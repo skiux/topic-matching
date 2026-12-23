@@ -1555,7 +1555,11 @@ export interface paths {
                 };
                 cookie?: never;
             };
-            requestBody?: never;
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["CommitRequest"];
+                };
+            };
             responses: {
                 /** @description OK */
                 200: {
@@ -3680,6 +3684,10 @@ export interface components {
             stageEndAt: string | null;
             /** @enum {string} */
             status: "DRAFT" | "IN_PROGRESS" | "CLOSED";
+        };
+        CommitRequest: {
+            /** Format: int64 */
+            runId: number;
         };
         CorrectMajorRequest: {
             /** Format: int64 */

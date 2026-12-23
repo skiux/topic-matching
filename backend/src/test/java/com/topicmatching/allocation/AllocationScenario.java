@@ -118,6 +118,12 @@ abstract class AllocationScenario {
         return testData.application(round, students.get(student), topics.get(topic), rank, "SUBMITTED", null);
     }
 
+    /** Commits the latest plan. */
+    protected AllocationRun commit() {
+        Long run = jdbcTemplate.queryForObject("SELECT COALESCE(MAX(id), 0) FROM allocation_run", Long.class);
+        return allocationService.commit(roundId, run, admin);
+    }
+
     /** Confirms that there is no place for S4. */
     protected AllocationRun freeze() {
         return allocationService.freeze(roundId, "人工兜底", admin);

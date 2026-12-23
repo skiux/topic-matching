@@ -284,7 +284,7 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
 
 ### 5.3 提交（事务 2）
 
-请求：调剂轮 ID。提交的是该轮 PLANNED 的运行记录，每轮至多一条（第 4.2 节的唯一键）。
+请求：调剂轮 ID，以及管理员看过的运行记录的 ID。提交的是该轮 PLANNED 的运行记录，每轮至多一条（第 4.2 节的唯一键）。
 
 1. 校验角色为管理员。
 2. 开启事务，对批次行取排他锁。
@@ -292,6 +292,7 @@ miss(s, t) 实现决策 0009 第 4 条的 assignable 判定：返回空表示可
    - 批次已结束：返回 STAGE_CLOSED（决策 0019 第 2、13 条）。
    - 本轮已有 COMMITTED 的运行记录：返回 ALLOCATION_ALREADY_EXECUTED（决策 0010 第 5 条，不按重放处理）。
    - 不是调剂轮，或调剂轮不在 FROZEN，即没有 PLANNED 的运行记录：返回 ALLOCATION_NOT_READY（SRS §9.5）。
+   - PLANNED 的运行记录不是请求中的那一条：返回 INVALID_STATE_TRANSITION。其他管理员可能已作废并重新冻结，这一核对与推进阶段时携带预期阶段的作用相同（建议设计）。
 4. 执行核对 SQL，不一致时返回 RECONCILIATION_FAILED。运行记录保持 PLANNED。
 5. 快照核对，以下任一项不满足即为不一致，按第 5.4 节处理：
    - 批次的 seed 等于运行记录的 seed；snapshot_json 的 SHA-256 等于 snapshot_sha256；

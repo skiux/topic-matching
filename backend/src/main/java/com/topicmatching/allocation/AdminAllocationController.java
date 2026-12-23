@@ -38,8 +38,10 @@ class AdminAllocationController {
     }
 
     @PostMapping("/rounds/{id}/allocation/commit")
-    AllocationRunResponse commit(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id) {
-        return allocationOverviewService.getRun(allocationService.commit(id, admin.getId()).getId());
+    AllocationRunResponse commit(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id,
+            @Valid @RequestBody CommitRequest request) {
+        allocationService.commit(id, request.runId(), admin.getId());
+        return allocationOverviewService.getRun(request.runId());
     }
 
     @PostMapping("/allocation-runs/{id}/void")

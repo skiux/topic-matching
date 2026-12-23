@@ -149,7 +149,7 @@ class WholeBatchEndToEndTests {
 
         int second = json(ok(browser("root-admin").post(allocation + "/freeze", CONFIRMED)), "$.id");
         assertThat(browser("S4").get("/api/student/allocation-result?batchId=" + batchId).statusCode()).isEqualTo(404);
-        ok(browser("root-admin").post(allocation + "/commit", ""));
+        ok(browser("root-admin").post(allocation + "/commit", "{\"runId\": " + second + "}"));
         reconciliation.verify();
         assertThat(this.<List<String>>read("root-admin", allocation, "$.runs[*].status"))
                 .containsExactly("COMMITTED", "VOIDED");

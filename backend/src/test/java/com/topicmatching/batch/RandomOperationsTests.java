@@ -153,7 +153,7 @@ class RandomOperationsTests {
         if (next != null) {
             advanceService.advance(rounds.get(next.roundNo() - 1).getId(), present, "名额不足", admin);
         } else if (present.stage() == Stage.FROZEN) {
-            allocationService.commit(allocationRound, admin);
+            allocationService.commit(allocationRound, anyId("SELECT MAX(id) FROM allocation_run"), admin);
         } else if (present.stage() == Stage.PREF_CLOSED) {
             allocationService.freeze(allocationRound, "名额不足", admin);
         }

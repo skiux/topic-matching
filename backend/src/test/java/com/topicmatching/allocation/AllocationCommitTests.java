@@ -40,7 +40,7 @@ class AllocationCommitTests extends AllocationScenario {
     void carriesOutThePlan() {
         AllocationRun run = freeze();
 
-        AllocationRun committed = allocationService.commit(roundId, admin);
+        AllocationRun committed = commit();
 
         assertThat(committed.getId()).isEqualTo(run.getId());
         assertThat(committed.getStatus()).isEqualTo(AllocationRunStatus.COMMITTED);
@@ -75,7 +75,7 @@ class AllocationCommitTests extends AllocationScenario {
         freeze();
         int entries = testData.operationLogs().size();
 
-        AllocationRun run = allocationService.commit(roundId, admin);
+        AllocationRun run = commit();
 
         List<String> logs = testData.operationLogs().subList(entries, testData.operationLogs().size());
         assertThat(logs).filteredOn(log -> log.startsWith("ALLOCATE ADMISSION ")).hasSize(3)
@@ -91,26 +91,37 @@ class AllocationCommitTests extends AllocationScenario {
     @Test
     @DisplayName("AC-16 ① 对双选轮提交；还没有冻结就提交：ALLOCATION_NOT_READY")
     void refusesToCommitWithoutAPlan() {
-        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> allocationService.commit(dualSelectionRound, admin));
-        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> allocationService.commit(roundId, admin));
+        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> allocationService.commit(dualSelectionRound, 1, admin));
+        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> commit());
     }
 
     @Test
     @DisplayName("AC-21 ①、AC-32 提交之后再次提交、冻结，同一管理员也是 ALLOCATION_ALREADY_EXECUTED；不能作废")
     void commitsOnlyOnce() {
         long run = freeze().getId();
-        allocationService.commit(roundId, admin);
+        commit();
 
-        assertRejected(ErrorCode.ALLOCATION_ALREADY_EXECUTED, () -> allocationService.commit(roundId, admin));
+        assertRejected(ErrorCode.ALLOCATION_ALREADY_EXECUTED, () -> commit());
         assertRejected(ErrorCode.ALLOCATION_ALREADY_EXECUTED, this::freeze);
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION, () -> allocationService.voidPlan(run, "原因", admin));
+    }
+
+    @Test
+    @DisplayName("管理员看过的方案已被作废并重新生成：INVALID_STATE_TRANSITION，不会提交没有看过的方案")
+    void commitsOnlyThePlanThatHasBeenSeen() {
+        long seen = freeze().getId();
+        allocationService.voidPlan(seen, "调整名额", admin);
+        AllocationRun other = freeze();
+
+        assertRejected(ErrorCode.INVALID_STATE_TRANSITION, () -> allocationService.commit(roundId, seen, admin));
+        assertThat(allocationService.commit(roundId, other.getId(), admin).getId()).isEqualTo(other.getId());
     }
 
     @ConcurrentTest
     @DisplayName("AC-21 ② 两个提交同时到达：恰好一个成功，另一个 ALLOCATION_ALREADY_EXECUTED，没有重复的录取")
     void commitsOnlyOnceInARace() throws Exception {
         freeze();
-        Callable<Object> commit = () -> allocationService.commit(roundId, admin);
+        Callable<Object> commit = this::commit;
 
         List<Race.Outcome<Object>> outcomes = Race.run(List.of(commit, commit));
 
@@ -137,10 +148,10 @@ class AllocationCommitTests extends AllocationScenario {
         }).when(AopTestUtils.<AdmissionService>getTargetObject(admissionService))
                 .allocate(anyLong(), anyLong(), anyLong(), anyLong(), anyLong(), any());
 
-        assertThatThrownBy(() -> allocationService.commit(roundId, admin)).hasMessage("injected");
+        assertThatThrownBy(() -> commit()).hasMessage("injected");
         assertThat(testData.businessRows()).isEqualTo(frozen);
 
-        allocationService.commit(roundId, admin);
+        commit();
         assertThat(details(run)).isEqualTo(plan);
         assertThat(allocated()).isEqualTo(3);
         reconciliation.verify();
@@ -159,7 +170,7 @@ class AllocationCommitTests extends AllocationScenario {
         AllocationRun run = freeze();
         jdbcTemplate.update(situation);
 
-        assertThatThrownBy(() -> allocationService.commit(roundId, admin))
+        assertThatThrownBy(() -> commit())
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getCode()).isEqualTo(ErrorCode.ALLOCATION_SNAPSHOT_MISMATCH));
 
@@ -183,7 +194,7 @@ class AllocationCommitTests extends AllocationScenario {
         jdbcTemplate.update("UPDATE topic SET occupied = 1 WHERE title = 'A'");
         Object frozen = testData.businessRows();
 
-        assertThatThrownBy(() -> allocationService.commit(roundId, admin))
+        assertThatThrownBy(() -> commit())
                 .isInstanceOfSatisfying(BusinessException.class,
                         exception -> assertThat(exception.getCode()).isEqualTo(ErrorCode.RECONCILIATION_FAILED));
         assertThat(testData.businessRows()).isEqualTo(frozen);
@@ -214,7 +225,7 @@ class AllocationCommitTests extends AllocationScenario {
                 + second.getId())).singleElement().asString().contains("\"inputDifference\": {",
                 "\"topics\": {\"changed\": [{", "\"majorQuotas\": {\"changed\": [{", "\"topicId\": " + g)
                 .doesNotContain("\"students\"", "\"preferences\"", "\"teachers\"", "\"exclusions\"", "\"rules\"");
-        allocationService.commit(roundId, admin);
+        commit();
         assertThat(jdbcTemplate.queryForList("SELECT status FROM allocation_run ORDER BY run_no", String.class))
                 .containsExactly("VOIDED", "COMMITTED");
         assertThat(details(first)).hasSize(4);
@@ -232,7 +243,7 @@ class AllocationCommitTests extends AllocationScenario {
         assertThat(testData.businessRows()).isEqualTo(voided);
         long otherAdmin = testData.admin("other-admin");
         assertRejected(ErrorCode.INVALID_STATE_TRANSITION, () -> allocationService.voidPlan(run, "原因", otherAdmin));
-        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> allocationService.commit(roundId, admin));
+        assertRejected(ErrorCode.ALLOCATION_NOT_READY, () -> commit());
         assertRejected(ErrorCode.NOT_FOUND, () -> allocationService.voidPlan(0, "原因", admin));
     }
 
