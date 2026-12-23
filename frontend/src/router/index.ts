@@ -6,11 +6,17 @@ import { showError } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
+import AdminLayout from '@/views/admin/AdminLayout.vue'
+import BatchCreateView from '@/views/admin/BatchCreateView.vue'
+import BatchListView from '@/views/admin/BatchListView.vue'
+import BatchView from '@/views/admin/BatchView.vue'
 
 declare module 'vue-router' {
   interface RouteMeta {
     /** The only role that can open the page */
     role?: Role
+    /** The title in the menu of the administrators; other pages belong to the entry whose path they extend */
+    menu?: string
   }
 }
 
@@ -20,7 +26,22 @@ const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
     { path: '/login', name: 'login', component: LoginView },
-    { path: HOMES.ADMIN, component: HomeView, meta: { role: 'ADMIN' } },
+    {
+      path: HOMES.ADMIN,
+      component: AdminLayout,
+      redirect: '/admin/batches',
+      meta: { role: 'ADMIN' },
+      children: [
+        { path: '/admin/batches', component: BatchListView, meta: { menu: '批次' } },
+        { path: '/admin/batches/new', name: 'batch-new', component: BatchCreateView },
+        {
+          path: '/admin/batches/:id(\\d+)',
+          name: 'batch',
+          component: BatchView,
+          props: ({ params }) => ({ id: Number(params.id) }),
+        },
+      ],
+    },
     { path: HOMES.TEACHER, component: HomeView, meta: { role: 'TEACHER' } },
     { path: HOMES.STUDENT, component: HomeView, meta: { role: 'STUDENT' } },
     // "/" and unknown paths. Never shown: without a role, the guard leads to the user's home page.

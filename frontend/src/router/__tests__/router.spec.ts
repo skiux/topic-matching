@@ -18,7 +18,7 @@ describe('路由守卫', () => {
   )
 
   describe.each([
-    ['ADMIN', '/admin'],
+    ['ADMIN', '/admin/batches'],
     ['TEACHER', '/teacher'],
     ['STUDENT', '/student'],
   ])('角色为 %s 时', (role, home) => {
