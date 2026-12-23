@@ -156,7 +156,7 @@
 `PUT /admin/batches/{id}/rounds` 提交全部轮次的设置，返回与 `GET /admin/batches/{id}` 相同的内容：
 
 - `dualSelectionRounds`：1–3 项，按顺序对应各双选轮，每项为 `preferenceLimit`（K）和 `defaultApplicationLimit`；项数即双选轮数。
-- `allocationRound`：调剂轮的 `preferenceLimit`（调剂志愿个数上限）和 `defaultApplicationLimit`，后者为空表示取调剂池人数。
+- `allocationRound`：调剂轮的 `preferenceLimit`（调剂志愿个数上限）和 `defaultApplicationLimit`，后者为空表示取参与学生人数。
 - `stages`：各阶段的时间窗，每项为 `roundNo`（出题与审核期为空）、`stage`、`startAt`、`endAt`，格式与查询结果相同。
   - 不填：沿用现有时间窗；双选轮数或 K 有变化时，由系统重新生成（`docs/design/state-machines.md` 第 7.3 节）。
   - 填写：须与提交的轮数和 K 对应，每个阶段恰好一个时间窗，否则返回 VALIDATION_FAILED。

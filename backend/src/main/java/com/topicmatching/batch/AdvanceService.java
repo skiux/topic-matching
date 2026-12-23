@@ -24,6 +24,7 @@ import com.topicmatching.oplog.OperationLog;
 import com.topicmatching.oplog.OperationLogService;
 import com.topicmatching.oplog.OperationType;
 import com.topicmatching.person.PersonService;
+import com.topicmatching.quota.ApplicationLimitService;
 import com.topicmatching.quota.MajorSupply;
 import com.topicmatching.quota.QuotaOverviewService;
 import com.topicmatching.quota.QuotaService;
@@ -36,8 +37,8 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 /**
- * Moves a batch from one stage to the next, up to the end of the dual selection rounds (FR-04), and does what
- * belongs to the change (BR-12).
+ * Moves a batch from one stage to the next, up to the end of the filling stage of the allocation round (FR-04),
+ * and does what belongs to the change (BR-12).
  *
  * <p>Everything happens under the exclusive lock on the batch. Other writes either finish before and are taken
  * into account, or find the new stage.
@@ -58,6 +59,7 @@ public class AdvanceService {
     private final TopicService topicService;
     private final QuotaService quotaService;
     private final QuotaOverviewService quotaOverviewService;
+    private final ApplicationLimitService applicationLimitService;
     private final PersonService personService;
     private final ApplicationService applicationService;
     private final AdmissionService admissionService;
@@ -105,8 +107,8 @@ public class AdvanceService {
         Map<String, Object> after = new HashMap<>(changeData(round, from.stage(), next.stage(), confirmationReason));
         boolean closes = next.stage() == Stage.CLOSED;
         Instant now = clock.instant();
-        BatchSchedule schedule = closes
-                ? batch.schedule().close(round.getRoundNo(), now)
+        BatchSchedule schedule = closes || next.stage() == Stage.PREF_CLOSED
+                ? batch.schedule().end(from, now)
                 : batch.schedule().advance(next, now);
         roundMapper.updateStages(batchId, schedule.stages());
         round.setStatus(closes ? RoundStatus.CLOSED : RoundStatus.IN_PROGRESS);
@@ -150,10 +152,9 @@ public class AdvanceService {
                 .after(Map.of("stage", new StageRef(next.getRoundNo(), Stage.SKIPPED))).build());
     }
 
-    /** @param next the next stage of the batch; null if there is none. The allocation round belongs to milestone M5. */
+    /** @param next the next stage of the batch; null if there is none */
     private static void requireRound(Round round, StageRef next) {
-        if (next == null || !Objects.equals(next.roundNo(), round.getRoundNo())
-                || round.getRoundType() != RoundType.DUAL_SELECTION) {
+        if (next == null || !Objects.equals(next.roundNo(), round.getRoundNo())) {
             throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "批次的阶段已有变化，请刷新后重试");
         }
     }
@@ -171,7 +172,14 @@ public class AdvanceService {
                 }
                 yield checkSupply(quotaOverviewService.getSupply(batchId), firstRound, confirmationReason);
             }
-            case PROCESSING_1 -> Map.of("renumberedApplications", applicationService.updateRanks(round.getId()));
+            case PREF_FILLING -> {
+                int limit = Objects.requireNonNullElseGet(round.getDefaultApplicationLimit(),
+                        () -> personService.countParticipants(batchId));
+                applicationLimitService.saveMissing(round.getId(), limit);
+                yield Map.of("applicationLimit", limit);
+            }
+            case PROCESSING_1, PREF_CLOSED ->
+                    Map.of("renumberedApplications", applicationService.updateRanks(round.getId()));
             case PROCESSING_2, PROCESSING_3, CONFIRMING -> Map.of("returnedApplications",
                     applicationService.returnUndecided(batchId, round.getId(), from.processedRank()));
             case CLOSED -> Map.of("cancelledAdmissions", admissionService.cancelUnconfirmed(round.getId()));

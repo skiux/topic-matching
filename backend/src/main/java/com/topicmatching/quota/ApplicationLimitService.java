@@ -70,6 +70,12 @@ public class ApplicationLimitService {
         }
     }
 
+    /** Gives this limit to the topics that have none yet, when an allocation round opens. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveMissing(long roundId, int limit) {
+        applicationLimitMapper.insertMissing(roundId, limit);
+    }
+
     /**
      * Gives topics a limit of their own in a round that has not started. In an allocation round without a
      * default that creates the limit, and the other topics still get theirs when the round opens.

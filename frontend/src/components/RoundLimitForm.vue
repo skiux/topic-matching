@@ -49,7 +49,7 @@ function save() {
         :max="limit.roundNo === 1 ? 6 : undefined"
         :precision="0"
         :disabled="!!frozen"
-        :placeholder="allocation ? '调剂池人数' : undefined"
+        :placeholder="allocation ? '参与学生人数' : undefined"
       />
     </el-form-item>
     <el-form-item>

@@ -11,7 +11,7 @@ import org.jspecify.annotations.Nullable;
  * @param preferenceLimit         applications per student; also the number of processing stages of a dual
  *                                selection round
  * @param defaultApplicationLimit applications per topic; null, for the allocation round only, stands for the
- *                                size of the allocation pool
+ *                                number of participants when it starts (decision 0020)
  */
 public record RoundSettings(@NotNull @Min(1) @Max(Round.MAX_PREFERENCE_LIMIT) Integer preferenceLimit,
         @Nullable @Min(1) Integer defaultApplicationLimit) {

@@ -33,7 +33,7 @@
 | `batch_stage` | id, batch_id, stage_type, start_at, end_at | 批次级阶段，目前只有 TOPIC_REVIEW |
 | `batch_student` | batch_id, student_id, major_id, match_status, joined_at, added_by | 参与名单，added_by 为加入该生的管理员，用来判断重复补充是否由同一人发出（需求规格 §9.3）；主键为 (batch_id, student_id)，加锁时按主键只锁一行；major_id 为专业快照（决策 0014）；match_status 在学生守护锁内维护 |
 | `batch_major_count` | batch_id, major_id, participant_count, frozen_at | 各专业参与人数的快照，第一轮填报开始（DS-1）时写入，作为 BR-08 冻结的分母 n；某题的 N 为其各面向专业的 participant_count 之和（面向专业在发布时锁定）。此前的配额计算按参与名单的实时人数（决策 0007 第 4 条、0019 第 18 条） |
-| `selection_round` | id, batch_id, round_no, round_type, status, stage, stage_changed_by, preference_limit, default_application_limit | stage_changed_by 为推进到当前阶段的管理员，用来判断重复推进是否由同一人发出（需求规格 §9.3），系统触发时为空；preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取调剂池人数（决策 0009） |
+| `selection_round` | id, batch_id, round_no, round_type, status, stage, stage_changed_by, preference_limit, default_application_limit | stage_changed_by 为推进到当前阶段的管理员，用来判断重复推进是否由同一人发出（需求规格 §9.3），系统触发时为空；preference_limit 即 K（决策 0008）；未开始的轮次 stage 为空；default_application_limit 为每题选报上限的默认值，调剂轮为空，表示取参与学生人数（决策 0009、0020） |
 | `round_stage` | id, round_id, stage_type, start_at, end_at | 时间窗按半开区间校验（决策 0011） |
 | `round_settlement` | round_id, unmatched_students, free_places, settled_at | 双选轮结算时的未匹配池和余量池（BR-12）：前者为学生 ID 的数组；后者为教师和题目都有余量的题目，含教师、题目和各专业的余量。只用于审计和核对，写入后不修改，程序不据此判断 |
 | `teacher_quota` | batch_id, teacher_id, capacity, occupied | |
@@ -73,7 +73,7 @@
 
 ## 4. 行预生成
 
-- `topic_major_quota` 的行在题目审核通过时一次性生成；`round_topic_limit` 的行在题目审核通过时按各轮的默认选报上限生成，没有默认值的调剂轮在轮次开放时按调剂池人数生成。0 表示不可选。
+- `topic_major_quota` 的行在题目审核通过时一次性生成；`round_topic_limit` 的行在题目审核通过时按各轮的默认选报上限生成，没有默认值的调剂轮在轮次开放时按参与学生人数生成。0 表示不可选。
 - 这两张表的行只在题目为已通过时有效。已通过的题目被教师修改而回到待审核时，行保持不变；管理员此时调整容量也不改动它们。再次审核通过时按当时的容量、面向专业和轮次更新：重算配额，新增专业补行，不再面向的专业删行（连同覆盖值），高于新容量的覆盖值截断并记入流水（决策 0019 第 6 条）；补齐新增轮次的限额，已有的限额不变。
 - 第一轮填报开始前增加双选轮时，为已通过的题目补齐新一轮的限额行；减少时连同限额行一起删除。
 - 修改某轮的默认选报上限时，该轮中等于原默认值的限额一并修改，与原默认值不同的视为逐题调整过，保持不变。调剂轮的默认值改为空时，删除等于原默认值的行，轮次开放时再生成。

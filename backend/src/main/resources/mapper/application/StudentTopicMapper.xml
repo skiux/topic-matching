@@ -2,16 +2,20 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.topicmatching.application.StudentTopicMapper">
 
+    <!-- The student cannot apply for the topic again (BR-17) -->
+    <sql id="ruledOut">
+        EXISTS (
+            SELECT 1
+            FROM application a
+            JOIN selection_round r ON r.id = a.round_id
+            WHERE r.batch_id = t.batch_id AND a.student_id = #{student.studentId} AND a.topic_id = t.id
+              AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED')))
+    </sql>
+
     <!-- The first error that ApplicationService would report for an application -->
     <sql id="unavailableReason">
         CASE
-            WHEN EXISTS (
-                SELECT 1
-                FROM application a
-                JOIN selection_round r ON r.id = a.round_id
-                WHERE r.batch_id = t.batch_id AND a.student_id = #{student.studentId} AND a.topic_id = t.id
-                  AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED')))
-                THEN 'REAPPLY_NOT_ALLOWED'
+            WHEN <include refid="ruledOut"/> THEN 'REAPPLY_NOT_ALLOWED'
             WHEN l.active_count >= l.application_limit THEN 'APPLICATION_LIMIT_REACHED'
             WHEN t.occupied >= t.capacity THEN 'TOPIC_QUOTA_EXHAUSTED'
             WHEN q.occupied >= q.effective_quota THEN 'MAJOR_QUOTA_EXHAUSTED'
@@ -35,7 +39,12 @@
         WHERE t.batch_id = #{round.batchId} AND t.review_status = 'APPROVED'
     </sql>
 
+    <!-- An allocation round offers only what the student can still get. If a topic has a free place, its teacher has
+         one, too (BR-07) -->
     <sql id="matchesQuery">
+        <if test="round.roundType.name() == 'ALLOCATION'">
+            AND t.occupied &lt; t.capacity AND q.occupied &lt; q.effective_quota AND NOT <include refid="ruledOut"/>
+        </if>
         <if test="query.keyword != null">
             AND (INSTR(t.title, #{query.keyword}) > 0 OR INSTR(p.name, #{query.keyword}) > 0)
         </if>
