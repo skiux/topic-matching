@@ -78,6 +78,11 @@ async function withdraw() {
         <div class="text">{{ topic[key] ?? '—' }}</div>
       </el-descriptions-item>
     </el-descriptions>
+    <p>
+      <RouterLink :to="{ name: 'batch-logs', params: { id: batch.id }, query: { topicId: id } }">
+        本题的流水
+      </RouterLink>
+    </p>
     <p v-if="status !== 'WITHDRAWN'">
       <el-button
         type="danger"

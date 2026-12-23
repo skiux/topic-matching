@@ -4974,6 +4974,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "entityName" : {
+            "type" : [ "string", "null" ]
+          },
           "entityType" : {
             "type" : "string",
             "enum" : [ "BATCH", "TEACHER_QUOTA", "TOPIC", "MAJOR_QUOTA", "APPLICATION_LIMIT", "ROUND", "APPLICATION", "ADMISSION", "ALLOCATION_RUN", "PUBLICATION", "ACCOUNT", "STUDENT", "PARTICIPANT" ]
@@ -5006,7 +5009,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "action", "actor", "after", "before", "createdAt", "entityId", "entityType", "id", "reason", "reasonCode", "roundNo", "studentName", "studentNo", "topicId", "topicTitle" ]
+        "required" : [ "action", "actor", "after", "before", "createdAt", "entityId", "entityName", "entityType", "id", "reason", "reasonCode", "roundNo", "studentName", "studentNo", "topicId", "topicTitle" ]
       },
       "OwnTopicResponse" : {
         "type" : "object",

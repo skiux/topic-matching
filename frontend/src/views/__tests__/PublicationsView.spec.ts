@@ -137,6 +137,21 @@ describe('学生和教师查看公示', () => {
     expect(column(page, 7)).toEqual(['第 1 轮双选', '调剂', '人工', '人工（预分配）'])
   })
 
+  it('最终公示列出调剂的运行次数；没有运行过时不列出，轮次公示没有这一项（AC-72 ②）', async () => {
+    const skipped = { ...publication(4, null, 1), allocationRuns: 0 }
+    const { page } = await openPublications([
+      publication(5, null, 2),
+      skipped,
+      publication(1, 1, 1),
+    ])
+
+    expect(main(page)).toContain('调剂共运行 2 次')
+    await choose(page, '公示', '最终结果，第 1 版，2027-03-14 09:00')
+    expect(main(page)).not.toContain('调剂共运行')
+    await choose(page, '公示', VERSION_1)
+    expect(main(page)).not.toContain('调剂共运行')
+  })
+
   it('按学号、姓名、题目或教师查找，不区分大小写，人数是符合条件的人数', async () => {
     const { page } = await openPublications([
       publication(1, 1, 1, [

@@ -3821,6 +3821,7 @@ export interface components {
             createdAt: string;
             /** Format: int64 */
             entityId: number;
+            entityName: string | null;
             /** @enum {string} */
             entityType: "BATCH" | "TEACHER_QUOTA" | "TOPIC" | "MAJOR_QUOTA" | "APPLICATION_LIMIT" | "ROUND" | "APPLICATION" | "ADMISSION" | "ALLOCATION_RUN" | "PUBLICATION" | "ACCOUNT" | "STUDENT" | "PARTICIPANT";
             /** Format: int64 */

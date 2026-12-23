@@ -16,7 +16,7 @@ const APPLICATION_STATUS_NAMES: Record<Application['status'], string> = {
   CANCELLED: '已撤销',
 }
 
-const REASONS: Record<NonNullable<Application['reasonCode']>, string> = {
+export const REASONS: Record<NonNullable<Application['reasonCode']>, string> = {
   TEACHER: '教师退回',
   PHASE_TIMEOUT: '教师未在本段处理',
   STUDENT_DECLINED: '学生拒绝录取',

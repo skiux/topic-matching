@@ -23,6 +23,15 @@ http.interceptors.response.use(undefined, (error: unknown) => {
   return Promise.reject(error)
 })
 
+http.interceptors.response.use(undefined, async (error: unknown) => {
+  // The error body of a request for a file comes as a file, too
+  if (isAxiosError(error) && error.response?.data instanceof Blob) {
+    const text: Promise<string> = error.response.data.text()
+    error.response.data = await text.then(JSON.parse).catch(() => null)
+  }
+  throw error
+})
+
 /** The body of a request that uploads a file */
 export function fileForm(file: File): FormData {
   const form = new FormData()

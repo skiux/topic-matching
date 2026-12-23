@@ -25,3 +25,22 @@ export async function publishRound(
   })
   return data
 }
+
+/** Like publishRound, for the results of the whole batch */
+export async function publishFinal(
+  batchId: number,
+  onConflict: () => Promise<void>,
+): Promise<Publication> {
+  const { data } = await http.post<Publication>(`/admin/batches/${batchId}/publications`, null, {
+    onConflict,
+  })
+  return data
+}
+
+/** An .xlsx file */
+export async function exportResults(batchId: number): Promise<Blob> {
+  const { data } = await http.get<Blob>(`/admin/batches/${batchId}/results/export`, {
+    responseType: 'blob',
+  })
+  return data
+}

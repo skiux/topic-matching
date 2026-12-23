@@ -3,6 +3,8 @@ package com.topicmatching.admission;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.util.List;
+
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,6 +15,10 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.quota.MajorOverride;
+import com.topicmatching.quota.QuotaService;
+import com.topicmatching.quota.TeacherCapacity;
+import com.topicmatching.quota.TeacherQuotaService;
 
 /** The administrator follows the history of a student, a topic or the batch (BR-14). */
 @AutoConfigureMockMvc
@@ -23,6 +29,12 @@ class OperationLogApiTests extends SelectionScenario {
 
     @Autowired
     private UserDetailsService accounts;
+
+    @Autowired
+    private TeacherQuotaService teacherQuotaService;
+
+    @Autowired
+    private QuotaService quotaService;
 
     @Test
     @DisplayName("AC-23 学生的时间线依次为提交、录取、确认，含操作者、时间、对象和前后状态；被拒绝的请求不出现")
@@ -63,6 +75,19 @@ class OperationLogApiTests extends SelectionScenario {
         assertThat(get("batchId=" + batchId)).bodyJson().isLenientlyEqualTo("""
                 {"total": 4, "items": [{}, {}, {"actor": "root-admin", "action": "REVOKE_ADMISSION",
                  "reasonCode": "ADMIN_REVOKED", "reason": "录错了学生"}, {"actor": null}]}
+                """);
+    }
+
+    @Test
+    @DisplayName("名额和配额的变更带教师或专业的名称")
+    void namesTheOwnerOfAQuota() {
+        long topicId = topic();
+        teacherQuotaService.updateAll(batchId, List.of(new TeacherCapacity(teacherId, 6)), admin);
+        quotaService.updateOverrides(topicId, List.of(new MajorOverride(majorId, 1)), "预留", admin);
+
+        assertThat(get("batchId=" + batchId)).bodyJson().isLenientlyEqualTo("""
+                {"items": [{"entityType": "TEACHER_QUOTA", "entityName": "教师 T001", "after": {"capacity": 6}},
+                           {"entityType": "MAJOR_QUOTA", "entityName": "计算机", "reason": "预留"}]}
                 """);
     }
 
