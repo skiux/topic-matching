@@ -14,6 +14,8 @@ import BatchListView from '@/views/admin/BatchListView.vue'
 import BatchView from '@/views/admin/BatchView.vue'
 import ImportsView from '@/views/admin/ImportsView.vue'
 import ParticipantsView from '@/views/admin/ParticipantsView.vue'
+import TopicListView from '@/views/student/TopicListView.vue'
+import TopicView from '@/views/student/TopicView.vue'
 import TopicsView from '@/views/teacher/TopicsView.vue'
 
 declare module 'vue-router' {
@@ -75,7 +77,26 @@ const router = createRouter({
       path: HOMES.STUDENT,
       component: UserLayout,
       meta: { role: 'STUDENT' },
-      children: [{ path: '', component: HomeView }],
+      children: [
+        { path: '', component: HomeView },
+        {
+          path: 'batches/:id(\\d+)/topics',
+          name: 'student-topics',
+          component: TopicListView,
+          props: ({ params, query }) => ({
+            id: Number(params.id),
+            keyword: String(query.keyword ?? ''),
+            availableOnly: query.availableOnly === 'true',
+            page: Number(query.page) || 1,
+          }),
+        },
+        {
+          path: 'topics/:id(\\d+)',
+          name: 'student-topic',
+          component: TopicView,
+          props: ({ params }) => ({ id: Number(params.id) }),
+        },
+      ],
     },
     // "/" and unknown paths. Never shown: without a role, the guard leads to the user's home page.
     { path: '/:path(.*)*', component: HomeView },
