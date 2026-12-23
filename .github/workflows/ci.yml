@@ -97,13 +97,17 @@ jobs:
       - name: Start
         # Compose itself waits without a limit while a container keeps restarting
         timeout-minutes: 6
-        # Now and then a port of the runner is taken for a moment; shows by whom and tries once more
+        # Only on 127.0.0.1: on some runners a proxy of GitHub listens on 127.0.0.2:443, which keeps port 443 of
+        # all addresses from being bound
         run: |
-          docker compose up --detach --wait || {
-            sudo ss --listening --tcp --numeric --processes
-            sleep 10
-            docker compose up --detach --wait
-          }
+          cat > docker-compose.override.yml << 'END'
+          services:
+            nginx:
+              ports: !override
+                - 127.0.0.1:80:80
+                - 127.0.0.1:443:443
+          END
+          docker compose up --detach --wait
 
       - name: Smoke test
         run: |
