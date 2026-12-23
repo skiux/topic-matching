@@ -3,7 +3,7 @@
 <mapper namespace="com.topicmatching.batch.BatchMapper">
 
     <sql id="batch">
-        SELECT id, name, status, started_by, created_at FROM selection_batch
+        SELECT id, name, status, started_by, random_seed, created_at FROM selection_batch
     </sql>
 
     <select id="selectAll" resultType="com.topicmatching.batch.Batch">
@@ -46,5 +46,9 @@
 
     <update id="updateStarted">
         UPDATE selection_batch SET status = #{status}, started_by = #{startedBy} WHERE id = #{id}
+    </update>
+
+    <update id="updateRandomSeed">
+        UPDATE selection_batch SET random_seed = #{seed} WHERE id = #{id} AND random_seed IS NULL
     </update>
 </mapper>

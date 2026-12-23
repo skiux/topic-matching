@@ -48,6 +48,18 @@
                OR r.stage NOT IN ('PROCESSING_1', 'PROCESSING_2', 'PROCESSING_3', 'CONFIRMING'))
     </select>
 
+    <select id="selectC4" resultType="map">
+        SELECT bs.student_id
+        FROM batch_student bs
+        WHERE bs.batch_id = #{batchId} AND bs.match_status = 'ALLOCATING'
+          AND NOT EXISTS (
+              SELECT 1
+              FROM selection_round r
+              JOIN allocation_run run ON run.round_id = r.id AND run.status = 'PLANNED'
+              JOIN allocation_detail d ON d.run_id = run.id
+              WHERE r.batch_id = bs.batch_id AND r.stage = 'FROZEN' AND d.student_id = bs.student_id)
+    </select>
+
     <select id="selectC5" resultType="map">
         SELECT bs.student_id
         FROM batch_student bs
@@ -128,6 +140,17 @@
         WHERE r.batch_id = #{batchId}
           AND (ap.status = 'SUBMITTED' AND (r.stage = 'CONFIRMING' OR r.status = 'CLOSED')
                OR ap.status = 'ADMITTED' AND r.status = 'CLOSED')
+    </select>
+
+    <!-- A frozen round has one planned run, every other round has none -->
+    <select id="selectC10" resultType="map">
+        SELECT r.id AS round_id, COUNT(IF(run.status = 'PLANNED', 1, NULL)) AS planned_runs,
+               COUNT(IF(run.status = 'COMMITTED', 1, NULL)) AS committed_runs
+        FROM selection_round r
+        LEFT JOIN allocation_run run ON run.round_id = r.id
+        WHERE r.batch_id = #{batchId}
+        GROUP BY r.id, r.stage
+        HAVING planned_runs != (COALESCE(r.stage, '') = 'FROZEN') OR committed_runs > 1
     </select>
 
     <select id="selectC11" resultType="map">

@@ -15,6 +15,8 @@ interface ReconciliationMapper {
 
     List<Map<String, Object>> selectC3(long batchId);
 
+    List<Map<String, Object>> selectC4(long batchId);
+
     List<Map<String, Object>> selectC5(long batchId);
 
     List<Map<String, Object>> selectC6(long batchId);
@@ -24,6 +26,8 @@ interface ReconciliationMapper {
     List<Map<String, Object>> selectC8(long batchId);
 
     List<Map<String, Object>> selectC9(long batchId);
+
+    List<Map<String, Object>> selectC10(long batchId);
 
     List<Map<String, Object>> selectC11(long batchId);
 

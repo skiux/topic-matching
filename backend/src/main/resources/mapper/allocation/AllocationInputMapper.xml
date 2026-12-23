@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<!-- The columns are in the order of the records' components, which is how MyBatis maps them -->
+<mapper namespace="com.topicmatching.allocation.AllocationInputMapper">
+
+    <select id="selectDualSelectionUnfinished" resultType="boolean">
+        SELECT EXISTS (
+            SELECT 1
+            FROM selection_round r
+            WHERE r.batch_id = #{batchId} AND r.round_type = 'DUAL_SELECTION'
+              AND (r.status != 'CLOSED' OR EXISTS (
+                  SELECT 1 FROM application a WHERE a.round_id = r.id AND a.status IN ('SUBMITTED', 'ADMITTED'))))
+    </select>
+
+    <select id="selectStudents" resultType="com.topicmatching.allocation.algorithm.AllocationInput$Student">
+        SELECT student_id, major_id
+        FROM batch_student
+        WHERE batch_id = #{batchId} AND match_status = #{poolStatus}
+    </select>
+
+    <select id="selectPreferences" resultType="com.topicmatching.allocation.algorithm.AllocationInput$Preference">
+        SELECT a.id, a.student_id, a.topic_id, a.preference_rank
+        FROM application a
+        JOIN batch_student bs
+            ON bs.batch_id = #{batchId} AND bs.student_id = a.student_id AND bs.match_status = #{poolStatus}
+        WHERE a.round_id = #{roundId} AND a.status = 'SUBMITTED'
+    </select>
+
+    <select id="selectTopics" resultType="com.topicmatching.allocation.AllocationInputMapper$TopicPlaces">
+        SELECT id, teacher_id, capacity - occupied AS remaining
+        FROM topic
+        WHERE batch_id = #{batchId} AND review_status = 'APPROVED'
+    </select>
+
+    <select id="selectTopicMajors" resultType="com.topicmatching.allocation.AllocationInputMapper$TopicMajorPlaces">
+        SELECT q.topic_id, q.major_id, q.effective_quota - q.occupied AS remaining
+        FROM topic t
+        JOIN topic_major_quota q ON q.topic_id = t.id
+        WHERE t.batch_id = #{batchId} AND t.review_status = 'APPROVED'
+    </select>
+
+    <select id="selectTeachers" resultType="com.topicmatching.allocation.algorithm.AllocationInput$Teacher">
+        SELECT teacher_id, capacity - occupied AS remaining
+        FROM teacher_quota
+        WHERE batch_id = #{batchId}
+          AND teacher_id IN (SELECT teacher_id FROM topic WHERE batch_id = #{batchId} AND review_status = 'APPROVED')
+    </select>
+
+    <select id="selectExclusions" resultType="com.topicmatching.allocation.algorithm.AllocationInput$Exclusion">
+        SELECT a.student_id, a.topic_id
+        FROM selection_round r
+        JOIN application a ON a.round_id = r.id
+        JOIN batch_student bs
+            ON bs.batch_id = r.batch_id AND bs.student_id = a.student_id AND bs.match_status = #{poolStatus}
+        WHERE r.batch_id = #{batchId}
+          AND (a.status, a.reason_code) IN (('RETURNED', 'TEACHER'), ('CANCELLED', 'STUDENT_DECLINED'))
+    </select>
+</mapper>

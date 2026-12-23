@@ -17,13 +17,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.topicmatching.batch.AdvancePreviewResponse.MajorPlacesResponse;
-import com.topicmatching.batch.AdvancePreviewResponse.SupplyResponse;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ErrorItem;
 import com.topicmatching.person.ParticipantService;
 import com.topicmatching.quota.QuotaService;
+import com.topicmatching.quota.SupplyResponse;
+import com.topicmatching.quota.SupplyResponse.MajorPlacesResponse;
 import com.topicmatching.support.ConcurrentTest;
 import com.topicmatching.support.DatabaseCleaner;
 import com.topicmatching.support.Race;

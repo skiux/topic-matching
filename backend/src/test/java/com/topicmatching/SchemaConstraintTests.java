@@ -134,6 +134,27 @@ class SchemaConstraintTests {
         jdbcTemplate.update(insert, batchId, studentId, majorId, "EFFECTIVE");
     }
 
+    @Test
+    @DisplayName("每个调剂轮至多一条 PLANNED、一条 COMMITTED 的运行记录；已作废的不限条数")
+    void oneCurrentAllocationRunPerRound() {
+        long roundId = testData.allocationRound(batchId, 1);
+        String insert = """
+                INSERT INTO allocation_run (batch_id, round_id, run_no, status, algorithm_version, seed, snapshot_json,
+                                            input_sha256, snapshot_sha256, pool_size, preference_count, random_count,
+                                            unassigned_count, triggered_by, started_at, finished_at)
+                VALUES (?, ?, ?, ?, 'ALLOC-RSD-1', 1, '{}', '', '', 0, 0, 0, 0, 1, NOW(3), NOW(3))
+                """;
+        List<String> statuses = List.of("VOIDED", "VOIDED", "PLANNED", "COMMITTED");
+        for (int runNo = 1; runNo <= statuses.size(); runNo++) {
+            jdbcTemplate.update(insert, batchId, roundId, runNo, statuses.get(runNo - 1));
+        }
+
+        assertDuplicate("uk_allocation_run_planned", () -> jdbcTemplate.update(insert, batchId, roundId, 5, "PLANNED"));
+        assertDuplicate("uk_allocation_run_committed",
+                () -> jdbcTemplate.update(insert, batchId, roundId, 5, "COMMITTED"));
+        assertDuplicate("uk_allocation_run_no", () -> jdbcTemplate.update(insert, batchId, roundId, 1, "VOIDED"));
+    }
+
     private static void assertCheckViolation(String constraint, ThrowingCallable statement) {
         assertThatThrownBy(statement).isInstanceOf(DataAccessException.class).hasMessageContaining(constraint)
                 .rootCause().isInstanceOfSatisfying(SQLException.class,

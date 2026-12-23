@@ -3,6 +3,7 @@ package com.topicmatching.batch;
 import java.util.List;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Param;
 
 @Mapper
 interface BatchMapper {
@@ -27,4 +28,7 @@ interface BatchMapper {
 
     /** Stores the status and who started the batch. */
     int updateStarted(Batch batch);
+
+    /** Does nothing if the batch has a seed already. */
+    int updateRandomSeed(@Param("id") long id, @Param("seed") long seed);
 }

@@ -104,9 +104,10 @@ class ReconciliationServiceTests {
             C2          | UPDATE admission SET status = 'EFFECTIVE' WHERE status = 'PENDING'
             C3          | UPDATE selection_round SET stage = 'FILLING' WHERE round_no = 2
             C3          | UPDATE selection_round SET round_type = 'ALLOCATION' WHERE round_no = 2
+            C4          | UPDATE batch_student SET match_status = 'ALLOCATING' WHERE student_id = {waiting}
             C5          | UPDATE batch_student SET match_status = 'MANUAL' WHERE student_id = {waiting}
             C5 C5       | UPDATE selection_round SET status = 'CLOSED', stage = 'SKIPPED' WHERE round_no = 3
-            C5 C5       | UPDATE batch_student SET match_status = 'ALLOCATING' WHERE student_id = {waiting}; \
+            C4 C5 C5    | UPDATE batch_student SET match_status = 'ALLOCATING' WHERE student_id = {waiting}; \
                           UPDATE selection_round SET status = 'CLOSED', stage = 'COMMITTED' WHERE round_no = 3
             C6          | UPDATE teacher_quota SET occupied = 0 WHERE capacity = 1
             C6          | UPDATE topic SET occupied = 2 WHERE title = 'A'
@@ -119,6 +120,7 @@ class ReconciliationServiceTests {
                           UPDATE selection_round SET preference_limit = 1 WHERE round_no = 2
             C9 C9 C9    | UPDATE selection_round SET stage = 'CONFIRMING' WHERE round_no = 2
             C3 C9 C9 C9 C9 | UPDATE selection_round SET status = 'CLOSED', stage = 'CLOSED' WHERE round_no = 2
+            C10         | UPDATE selection_round SET stage = 'FROZEN' WHERE round_no = 3
             C11 C11     | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'A'
             C11         | UPDATE topic SET review_status = 'WITHDRAWN' WHERE title = 'C'
             C12         | UPDATE batch_student SET match_status = 'EXCLUDED' WHERE student_id = {waiting}

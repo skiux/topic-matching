@@ -3,6 +3,7 @@ package com.topicmatching.batch;
 import java.util.Optional;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.common.error.BusinessException;
@@ -42,6 +43,20 @@ public class RoundService {
     @Transactional(readOnly = true)
     public boolean hasFirstRoundStarted(long batchId) {
         return roundMapper.selectCurrent(batchId) != null;
+    }
+
+    /**
+     * The allocation takes its round to another stage (AS-3 to AS-6). Part of that change, which holds the
+     * exclusive lock on the batch.
+     *
+     * @param actorId null for the system
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void updateAllocationStage(Round round, Stage stage, Long actorId) {
+        round.setStage(stage);
+        round.setStatus(stage == Stage.COMMITTED ? RoundStatus.CLOSED : RoundStatus.IN_PROGRESS);
+        round.setStageChangedBy(actorId);
+        roundMapper.updateProgress(round);
     }
 
     /** Afterwards the administrator assigns the remaining students by hand. */

@@ -1,0 +1,49 @@
+package com.topicmatching.allocation;
+
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.topicmatching.auth.CurrentUser;
+import com.topicmatching.common.web.PageQuery;
+import com.topicmatching.common.web.PageResult;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
+/** The administrator freezes the allocation round and looks at the plan (FR-05). */
+@RestController
+@RequestMapping("/api/admin")
+@RequiredArgsConstructor
+class AdminAllocationController {
+
+    private final AllocationService allocationService;
+    private final AllocationOverviewService allocationOverviewService;
+
+    @GetMapping("/rounds/{id}/allocation")
+    AllocationOverviewResponse getOverview(@PathVariable long id) {
+        return allocationOverviewService.get(id);
+    }
+
+    @PostMapping("/rounds/{id}/allocation/freeze")
+    AllocationRunResponse freeze(@AuthenticationPrincipal CurrentUser admin, @PathVariable long id,
+            @Valid @RequestBody FreezeRequest request) {
+        AllocationRun run = allocationService.freeze(id, request.confirmationReason(), admin.getId());
+        return allocationOverviewService.getRun(run.getId());
+    }
+
+    @GetMapping("/allocation-runs/{id}")
+    AllocationRunResponse getRun(@PathVariable long id) {
+        return allocationOverviewService.getRun(id);
+    }
+
+    @GetMapping("/allocation-runs/{id}/details")
+    PageResult<AllocationDetailResponse> listDetails(@PathVariable long id, AllocationDetailQuery query,
+            @Valid PageQuery page) {
+        return allocationOverviewService.listDetails(id, query, page);
+    }
+}

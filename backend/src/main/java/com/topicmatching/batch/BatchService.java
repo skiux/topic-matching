@@ -12,6 +12,7 @@ import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.topicmatching.common.error.BusinessException;
@@ -118,6 +119,14 @@ public class BatchService {
         operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
                 .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
         return new BatchDetails(batch, schedule);
+    }
+
+    /** Fixes the seed of the allocation (decision 0010, item 2). Part of the first freeze. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void saveRandomSeed(long batchId, long seed) {
+        if (batchMapper.updateRandomSeed(batchId, seed) != 1) {
+            throw new IllegalStateException("Batch " + batchId + " has a seed already");
+        }
     }
 
     /**
