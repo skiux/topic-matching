@@ -3,96 +3,22 @@ package com.topicmatching.batch;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.IntStream;
-import java.util.stream.Stream;
 
-import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
 
-import com.topicmatching.admission.AdmissionService;
-import com.topicmatching.application.ApplicationService;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
-import com.topicmatching.common.error.ErrorItem;
-import com.topicmatching.support.DatabaseCleaner;
-import com.topicmatching.support.ReconciliationInvariant;
-import com.topicmatching.support.TestData;
 
-/**
- * A batch with two dual selection rounds in the filling stage of the first one. There are four students and four
- * topics with one place each, all of the teacher T001.
- */
-@SpringBootTest
-class RoundProgressTests {
+/** What happens when the administrator goes on, extends a stage or settles a round (BR-12). */
+class RoundProgressTests extends RoundScenario {
 
     private static final String LATER = "须晚于原来的截止时间和现在的时间";
-
-    @Autowired
-    private AdvanceService advanceService;
-
-    @Autowired
-    private BatchService batchService;
-
-    @Autowired
-    private ApplicationService applicationService;
-
-    @Autowired
-    private AdmissionService admissionService;
-
-    @Autowired
-    private TestData testData;
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @Autowired
-    private DatabaseCleaner databaseCleaner;
-
-    @Autowired
-    private ReconciliationInvariant reconciliation;
-
-    @Autowired
-    private Clock clock;
-
-    private long admin;
-    private long teacher;
-    private long batchId;
-    private List<Round> rounds;
-    private long firstRound;
-    private long secondRound;
-    private List<Long> students;
-    private final List<Long> topics = new ArrayList<>();
-
-    @BeforeEach
-    void beginTheFirstRound() {
-        databaseCleaner.clean();
-        admin = testData.admin("root-admin");
-        BatchDetails batch = batchService.save("2027 届", 2, clock.instant().minus(Duration.ofDays(1)), admin);
-        batchId = batch.batch().getId();
-        rounds = batch.schedule().rounds();
-        firstRound = rounds.get(0).getId();
-        secondRound = rounds.get(1).getId();
-        batchService.start(batchId, admin);
-        long majorId = testData.major("计算机");
-        students = testData.participants(batchId, majorId, 4).stream().map(testData::studentUser).toList();
-        long teacherId = testData.teacher("T001");
-        teacher = testData.teacherUser(teacherId);
-        testData.teacherQuota(batchId, teacherId, 20);
-        Stream.generate(() -> testData.topic(batchId, teacherId, 1, majorId)).limit(4).forEach(topics::add);
-        advance();
-    }
 
     @Test
     @DisplayName("AC-59、DS-2 填报结束：志愿序号规范化为 1..n 并锁定；第 1 分段中只能处理序号为 1 的申请")
@@ -405,30 +331,6 @@ class RoundProgressTests {
         assertThat(advance().currentStage()).isEqualTo(new StageRef(1, Stage.CONFIRMING));
     }
 
-    private void beginTheSecondRound() {
-        advanceTo(Stage.CLOSED);
-        advance();
-    }
-
-    private void advanceTo(Stage stage) {
-        while (batchService.get(batchId).currentStage().stage() != stage) {
-            advance();
-        }
-    }
-
-    /**
-     * In the filling stage: each of the first students applies for a topic of its own. The teacher admits all of
-     * them in the first processing stage.
-     *
-     * @return the ids of the admissions
-     */
-    private List<Long> admitStudents(long roundId, int count) {
-        List<Long> requested = IntStream.range(0, count).mapToObj(index -> applicationService
-                .save(students.get(index), roundId, topics.get(index), null).getId()).toList();
-        advance();
-        return requested.stream().map(application -> admissionService.admit(teacher, application).getId()).toList();
-    }
-
     private List<Integer> occupiedTopics() {
         return jdbcTemplate.queryForList("SELECT occupied FROM topic ORDER BY id", Integer.class);
     }
@@ -458,35 +360,7 @@ class RoundProgressTests {
                 """, String.class));
     }
 
-    /** Goes on to the next stage of the batch. */
-    private BatchDetails advance() {
-        BatchDetails batch = batchService.get(batchId);
-        StageRef next = batch.schedule().next(batch.currentStage());
-        return advanceService.advance(rounds.get(next.roundNo() - 1).getId(), batch.currentStage(), null, admin);
-    }
-
-    /** Returns the id of the application. */
-    private long apply(int student, int topic) {
-        return applicationService.save(students.get(student), firstRound, topics.get(topic), null).getId();
-    }
-
     private int rankOf(long applicationId) {
         return applicationService.get(applicationId).getPreferenceRank();
-    }
-
-    /** For example {@code 7 RETURNED TEACHER}. */
-    private List<String> applications() {
-        return jdbcTemplate.queryForList(
-                "SELECT CONCAT_WS(' ', id, status, reason_code) FROM application ORDER BY id", String.class);
-    }
-
-    /** Also checks that the rejected request has changed nothing. */
-    private void assertRejected(ErrorCode code, ThrowingCallable request, String... reasons) {
-        Object before = testData.businessRows();
-        assertThatThrownBy(request).isInstanceOfSatisfying(BusinessException.class, exception -> {
-            assertThat(exception.getCode()).isEqualTo(code);
-            assertThat(exception.getErrors()).extracting(ErrorItem::reason).containsExactly(reasons);
-        });
-        assertThat(testData.businessRows()).isEqualTo(before);
     }
 }

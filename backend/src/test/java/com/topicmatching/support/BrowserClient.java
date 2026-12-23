@@ -52,6 +52,12 @@ public class BrowserClient {
                 .POST(BodyPublishers.ofString(json)));
     }
 
+    /** Like {@link #post}. */
+    public HttpResponse<String> put(String path, String json) {
+        return send(request(path, "Content-Type", "application/json", CSRF_HEADER, csrfToken())
+                .PUT(BodyPublishers.ofString(json)));
+    }
+
     /** Sends one file with the CSRF token, as a form with a file field does. */
     public HttpResponse<String> upload(String path, String filename, byte[] content) {
         String head = "--boundary\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + filename
