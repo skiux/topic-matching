@@ -46,7 +46,7 @@ public class PublicationService {
      * number of the version from changing meanwhile.
      */
     @WriteTransaction
-    PublicationResponse saveForRound(long roundId, long actorId) {
+    public PublicationResponse saveForRound(long roundId, long actorId) {
         long batchId = roundService.get(roundId).getBatchId();
         batchGuard.lockExclusive(batchId);
         Round round = roundService.get(roundId);
@@ -64,7 +64,7 @@ public class PublicationService {
 
     /** Publishes the results of the whole batch, once every participant has a topic or has been excluded. */
     @WriteTransaction
-    PublicationResponse saveFinal(long batchId, long actorId) {
+    public PublicationResponse saveFinal(long batchId, long actorId) {
         batchGuard.lockExclusive(batchId);
         requireSettled(batchId);
         PublicationContent content = new PublicationContent(publicationMapper.selectAdmissions(batchId, null),
