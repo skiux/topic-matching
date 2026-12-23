@@ -21,10 +21,12 @@ import AdminTopicsView from '@/views/admin/TopicsView.vue'
 import AdminTopicView from '@/views/admin/TopicView.vue'
 import StudentAdmissionsView from '@/views/student/AdmissionsView.vue'
 import StudentApplicationsView from '@/views/student/ApplicationsView.vue'
+import StudentProfileView from '@/views/student/ProfileView.vue'
 import TopicListView from '@/views/student/TopicListView.vue'
 import TopicView from '@/views/student/TopicView.vue'
 import TeacherAdmissionsView from '@/views/teacher/AdmissionsView.vue'
 import TeacherApplicationsView from '@/views/teacher/ApplicationsView.vue'
+import TeacherProfileView from '@/views/teacher/ProfileView.vue'
 import TopicsView from '@/views/teacher/TopicsView.vue'
 
 declare module 'vue-router' {
@@ -101,6 +103,7 @@ const router = createRouter({
       meta: { role: 'TEACHER' },
       children: [
         { path: '', component: HomeView },
+        { path: 'profile', name: 'teacher-profile', component: TeacherProfileView },
         {
           path: 'batches/:id(\\d+)/topics',
           name: 'teacher-topics',
@@ -133,6 +136,7 @@ const router = createRouter({
       meta: { role: 'STUDENT' },
       children: [
         { path: '', component: HomeView },
+        { path: 'profile', name: 'student-profile', component: StudentProfileView },
         {
           path: 'batches/:id(\\d+)/topics',
           name: 'student-topics',

@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema'
+import { formatTime } from '@/utils/time'
 
 type Schemas = components['schemas']
 type Application = Pick<Schemas['StudentApplicationResponse'], 'status' | 'reasonCode'>
@@ -51,5 +52,22 @@ export function sourceName({ source, roundNo }: Admission): string {
       return '人工（预分配）'
     default:
       return '调剂'
+  }
+}
+
+/** Until when a student can answer a pending admission, or why not at present; it always has both times */
+export function answerPeriod({
+  unavailableReason,
+  confirmStartAt,
+  confirmEndAt,
+}: Schemas['StudentAdmissionResponse']): string {
+  const end = formatTime(confirmEndAt!)
+  switch (unavailableReason) {
+    case null:
+      return `请在 ${end}（北京时间）前确认，逾期未确认的录取会被取消`
+    case 'STAGE_CLOSED':
+      return `确认阶段开始后才能确认，计划 ${formatTime(confirmStartAt!)} 至 ${end}（北京时间）`
+    default:
+      return '确认时间已过，等待管理员结算'
   }
 }

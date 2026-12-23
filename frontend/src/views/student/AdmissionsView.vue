@@ -8,9 +8,8 @@ import {
 } from '@/api/studentAdmissions'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { useRefresh } from '@/utils/refresh'
-import { ADMISSION_STATUS_NAMES, sourceName } from '@/utils/selection'
+import { ADMISSION_STATUS_NAMES, answerPeriod, sourceName } from '@/utils/selection'
 import { confirm, useSubmit } from '@/utils/submit'
-import { formatTime } from '@/utils/time'
 
 const { id } = defineProps<{ id: number }>()
 
@@ -25,19 +24,6 @@ useRefresh(load)
 
 /** There is never more than one (BR-04) */
 const pending = computed(() => admissions.value?.find(({ status }) => status === 'PENDING'))
-
-/** Until when a pending admission can be answered, or why it cannot; it always has both times */
-function answerPeriod({ unavailableReason, confirmStartAt, confirmEndAt }: StudentAdmission) {
-  const end = formatTime(confirmEndAt!)
-  switch (unavailableReason) {
-    case null:
-      return `请在 ${end}（北京时间）前确认，逾期未确认的录取会被取消`
-    case 'STAGE_CLOSED':
-      return `确认阶段开始后才能确认，计划 ${formatTime(confirmStartAt!)} 至 ${end}（北京时间）`
-    default:
-      return '确认时间已过，等待管理员结算'
-  }
-}
 
 async function accept({ id: admissionId, topicTitle }: StudentAdmission) {
   const consequence = '确认后录取生效，不能再拒绝。'
