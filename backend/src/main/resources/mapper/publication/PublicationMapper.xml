@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.topicmatching.publication.PublicationMapper">
+
+    <sql id="publication">
+        SELECT id, batch_id, round_id, version_no, content_snapshot, published_at, publisher_id FROM publication
+    </sql>
+
+    <!-- The columns of the records are in the order of their components, which is how MyBatis maps them -->
+    <sql id="summary">
+        SELECT p.id, r.round_no, p.version_no, p.published_at
+        FROM publication p
+        LEFT JOIN selection_round r ON r.id = p.round_id
+    </sql>
+
+    <select id="selectById" resultType="com.topicmatching.publication.Publication">
+        <include refid="publication"/> WHERE id = #{id}
+    </select>
+
+    <select id="selectSummary" resultType="com.topicmatching.publication.PublicationSummaryResponse">
+        <include refid="summary"/> WHERE p.id = #{id}
+    </select>
+
+    <select id="selectSummaries" resultType="com.topicmatching.publication.PublicationSummaryResponse">
+        <include refid="summary"/> WHERE p.batch_id = #{batchId} ORDER BY p.id DESC
+    </select>
+
+    <select id="selectLatest" resultType="com.topicmatching.publication.Publication">
+        <include refid="publication"/> WHERE round_id = #{roundId} ORDER BY version_no DESC LIMIT 1
+    </select>
+
+    <select id="selectAdmissions" resultType="com.topicmatching.publication.PublishedAdmissionResponse">
+        <!-- The aliases keep the three names apart -->
+        SELECT s.student_no, s.name AS student_name, m.name AS major_name, s.class_name, t.title,
+               p.name AS teacher_name, a.source, r.round_no
+        FROM selection_round r
+        JOIN admission a ON a.batch_id = r.batch_id AND a.round_id = r.id AND a.status = 'EFFECTIVE'
+        JOIN student s ON s.id = a.student_id
+        JOIN major m ON m.id = a.major_id
+        JOIN topic t ON t.id = a.topic_id
+        JOIN teacher p ON p.id = a.teacher_id
+        WHERE r.id = #{roundId}
+        ORDER BY s.student_no
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO publication (batch_id, round_id, version_no, content_snapshot, published_at, publisher_id)
+        VALUES (#{batchId}, #{roundId}, #{versionNo}, #{contentSnapshot}, #{publishedAt}, #{publisherId})
+    </insert>
+</mapper>
