@@ -4,8 +4,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
 import java.util.List;
 
+import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
+import org.apache.poi.ss.usermodel.Row;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -123,6 +130,57 @@ class FinalResultsTests extends AllocationScenario {
                 .isEqualTo("RECONCILIATION_FAILED");
         assertThat(jdbcTemplate.queryForObject("SELECT status FROM selection_batch", String.class))
                 .isEqualTo("IN_PROGRESS");
+    }
+
+    @Test
+    @DisplayName("AC-24、AC-45、AC-73 导出：调剂轮关闭前 STAGE_CLOSED；之后两个工作表与当时的数据一致，单元格都是文本；写入流水")
+    void exportsTheResults() throws Exception {
+        assertThat(export()).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
+                .isEqualTo("STAGE_CLOSED");
+        jdbcTemplate.update("UPDATE topic SET title = '=1+1' WHERE title = 'G'");
+        jdbcTemplate.update("UPDATE admission SET decided_at = '2027-06-01 16:30:00'");
+        freeze();
+        allocationService.commit(roundId, admin);
+
+        MvcTestResult result = export();
+
+        assertThat(result).hasStatusOk().hasHeader("Content-Disposition",
+                "attachment; filename=\"results-" + batchId + ".xlsx\"");
+        try (XSSFWorkbook workbook = new XSSFWorkbook(
+                new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+            List<List<String>> matched = rows(workbook.getSheet("已匹配"));
+            assertThat(matched.get(0)).containsExactly("学号", "姓名", "专业", "班级", "题目", "教师工号", "指导教师", "来源", "确认方式",
+                    "确认或生效时间");
+            assertThat(matched.subList(1, matched.size())).extracting(row -> row.get(0))
+                    .containsExactly("S1", "S2", "S3", "S5");
+            assertThat(matched.get(1).subList(7, 9)).containsExactly("调剂", "调剂提交生效");
+            assertThat(matched.get(4)).containsExactly("S5", "学生 S5", "数学", "一班", "=1+1", "T001", "教师 T001",
+                    "第 1 轮双选", "学生确认", "2027-06-02 00:30:00");
+            assertThat(rows(workbook.getSheet("未解决"))).containsExactly(List.of("学号", "姓名", "专业", "班级", "状态"),
+                    List.of("S4", "学生 S4", "数学", "一班", "待人工指派"), List.of("S6", "学生 S6", "软件", "一班", "已退出本批次"));
+        }
+        assertThat(testData.operationLogs()).last().isEqualTo("EXPORT_RESULTS BATCH " + batchId
+                + " by root-admin -> {\"matched\": 4, \"unresolved\": 2}");
+        jdbcTemplate.update("UPDATE selection_batch SET status = 'CLOSED'");
+        assertThat(export()).hasStatusOk();
+    }
+
+    private MvcTestResult export() {
+        return getAs("root-admin", "/api/admin/batches/" + batchId + "/results/export");
+    }
+
+    /** Fails if a cell is not a text. */
+    private static List<List<String>> rows(Sheet sheet) {
+        List<List<String>> rows = new ArrayList<>();
+        for (Row row : sheet) {
+            List<String> cells = new ArrayList<>();
+            for (Cell cell : row) {
+                assertThat(cell.getCellType()).isEqualTo(CellType.STRING);
+                cells.add(cell.getStringCellValue());
+            }
+            rows.add(cells);
+        }
+        return rows;
     }
 
     /** The round is frozen twice, and S4 gets a second place in the only topic for mathematics. */
