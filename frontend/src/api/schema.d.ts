@@ -3145,6 +3145,8 @@ export interface components {
             /** Format: int64 */
             id: number;
             majorName: string;
+            /** @enum {string|null} */
+            placeError: "UNAUTHENTICATED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "INTERNAL_ERROR" | null;
             /** Format: int32 */
             preferenceRank: number;
             /** @enum {string|null} */

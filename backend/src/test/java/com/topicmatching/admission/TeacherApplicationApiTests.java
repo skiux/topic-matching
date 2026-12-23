@@ -7,6 +7,8 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -85,8 +87,24 @@ class TeacherApplicationApiTests {
                   {"id": %d, "roundNo": 1, "topicId": %d, "topicTitle": "题目", "preferenceRank": 1,
                    "status": "SUBMITTED", "reasonCode": null, "reasonText": null, "applyReason": "感兴趣",
                    "submittedAt": "2026-03-01T00:00:00Z", "studentNo": "S001", "studentName": "学生 S001",
-                   "majorName": "计算机", "className": "一班", "studentProfile": "熟悉 Java", "decidable": true}]}}
+                   "majorName": "计算机", "className": "一班", "studentProfile": "熟悉 Java", "decidable": true,
+                   "placeError": null}]}}
                 """.formatted(topicId, applicationId, topicId));
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource(delimiter = '|', textBlock = """
+            TOPIC_QUOTA_EXHAUSTED   | UPDATE topic SET occupied = capacity
+            MAJOR_QUOTA_EXHAUSTED   | UPDATE topic_major_quota SET occupied = effective_quota
+            TEACHER_QUOTA_EXHAUSTED | UPDATE teacher_quota SET occupied = capacity
+            """)
+    @DisplayName("BR-09 名额不足时标注原因，与录取时的错误码一致")
+    void showsWhyThereIsNoPlace(String code, String situation) {
+        jdbcTemplate.update(situation);
+
+        assertThat(listAs("T001", "")).bodyJson().extractingPath("$.applications.items[0].placeError")
+                .isEqualTo(code);
+        assertRejected(postAs("T001", "admit", ""), HttpStatus.CONFLICT, code);
     }
 
     @Test

@@ -4452,6 +4452,10 @@
           "majorName" : {
             "type" : "string"
           },
+          "placeError" : {
+            "type" : [ "string", "null" ],
+            "enum" : [ "UNAUTHENTICATED", "ACCESS_DENIED", "VALIDATION_FAILED", "NOT_FOUND", "IMPORT_INVALID", "STAGE_CLOSED", "NOT_CURRENT_PREFERENCE_STAGE", "INVALID_STATE_TRANSITION", "DUPLICATE_APPLICATION", "APPLICATION_LIMIT_REACHED", "PREFERENCE_LIMIT_REACHED", "REAPPLY_NOT_ALLOWED", "TOPIC_NOT_ELIGIBLE", "TOPIC_QUOTA_EXHAUSTED", "MAJOR_QUOTA_EXHAUSTED", "TEACHER_QUOTA_EXHAUSTED", "STUDENT_ALREADY_ADMITTED", "STUDENT_EXCLUDED_FROM_BATCH", "CONFIRM_EXPIRED", "CAPACITY_BELOW_OCCUPIED", "QUOTA_SUM_EXCEEDED", "SUPPLY_INSUFFICIENT", "CONFIRMATION_REQUIRED", "RECONCILIATION_FAILED", "INTERNAL_ERROR" ]
+          },
           "preferenceRank" : {
             "type" : "integer",
             "format" : "int32"
@@ -4492,7 +4496,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "applyReason", "className", "decidable", "id", "majorName", "preferenceRank", "reasonCode", "reasonText", "roundNo", "status", "studentName", "studentNo", "studentProfile", "submittedAt", "topicId", "topicTitle" ]
+        "required" : [ "applyReason", "className", "decidable", "id", "majorName", "placeError", "preferenceRank", "reasonCode", "reasonText", "roundNo", "status", "studentName", "studentNo", "studentProfile", "submittedAt", "topicId", "topicTitle" ]
       },
       "TeacherApplicationsResponse" : {
         "type" : "object",
