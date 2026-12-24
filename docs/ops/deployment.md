@@ -71,12 +71,11 @@
 
 8. 按第 3 节设置每日备份。
 
-M3 之前没有创建批次的接口，需要批次时用 SQL 插入一条。容器里没有设置 locale，不写 `--default-character-set=utf8mb4` 时中文会变成乱码：
+需要直接查询数据库时，进入 MySQL 客户端。容器里没有设置 locale，不写 `--default-character-set=utf8mb4` 时中文会变成乱码：
 
 ```bash
-docker compose exec -T mysql sh -c \
-  'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysql --user=root --default-character-set=utf8mb4 topic_matching' <<< \
-  "INSERT INTO selection_batch (name, status, created_at) VALUES ('演练批次', 'DRAFT', UTC_TIMESTAMP(3))"
+docker compose exec mysql sh -c \
+  'MYSQL_PWD=$MYSQL_ROOT_PASSWORD exec mysql --user=root --default-character-set=utf8mb4 topic_matching'
 ```
 
 ## 3. 每日备份
