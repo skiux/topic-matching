@@ -11,6 +11,7 @@ import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.security.web.authentication.logout.HttpStatusReturningLogoutSuccessHandler;
 import org.springframework.security.web.session.HttpSessionEventPublisher;
 
@@ -22,9 +23,11 @@ import jakarta.servlet.DispatcherType;
 @Configuration(proxyBeanMethods = false)
 class SecurityConfig {
 
+    static final String LOGIN_URL = "/api/auth/login";
+
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityResponses responses,
-            SessionRegistry sessionRegistry) {
+            SessionRegistry sessionRegistry, LoginAttempts loginAttempts) {
         return http
                 .authorizeHttpRequests(requests -> requests
                         // The original request has been authorized already; otherwise its error would turn into a 401
@@ -35,9 +38,11 @@ class SecurityConfig {
                         .requestMatchers("/api/student/**").hasRole(Role.STUDENT.name())
                         .anyRequest().authenticated())
                 .formLogin(form -> form
-                        .loginProcessingUrl("/api/auth/login")
+                        .loginProcessingUrl(LOGIN_URL)
                         .successHandler(responses::loginSucceeded)
                         .failureHandler(responses::loginFailed))
+                .addFilterBefore(new LoginLockFilter(loginAttempts, responses),
+                        UsernamePasswordAuthenticationFilter.class)
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         // Would also take the user from other requests of the session that are still in progress

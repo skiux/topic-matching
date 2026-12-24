@@ -9,6 +9,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     UNAUTHENTICATED(HttpStatus.UNAUTHORIZED, "身份认证未通过"),
+    LOGIN_LOCKED(HttpStatus.TOO_MANY_REQUESTS, "登录失败次数过多"),
     ACCESS_DENIED(HttpStatus.FORBIDDEN, "没有权限执行此操作"),
     VALIDATION_FAILED(HttpStatus.BAD_REQUEST, "请求参数不合法"),
     NOT_FOUND(HttpStatus.NOT_FOUND, "资源不存在"),

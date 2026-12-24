@@ -107,7 +107,7 @@ class OpenApiConfig {
                         .content(content(MediaType.APPLICATION_FORM_URLENCODED_VALUE, "LoginRequest")))
                 .responses(new ApiResponses().addApiResponse("200", new ApiResponse().description("OK")
                         .content(content(MediaType.APPLICATION_JSON_VALUE, "CurrentUserResponse"))));
-        addErrors(login, List.of(400, 401, 403, 500));
+        addErrors(login, List.of(400, 401, 403, 429, 500));
         return login;
     }
 

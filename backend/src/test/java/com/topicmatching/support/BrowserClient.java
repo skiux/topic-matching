@@ -37,9 +37,9 @@ public class BrowserClient {
     }
 
     /** Fetches a CSRF token first, as the login page does. */
-    public HttpResponse<String> login(String username, String password) {
+    public HttpResponse<String> login(String username, String password, String... headers) {
         get("/api/auth/me");
-        return postForm("/api/auth/login", loginForm(username, password), csrfToken());
+        return sendForm("POST", "/api/auth/login", loginForm(username, password), csrfToken(), headers);
     }
 
     public HttpResponse<String> logout() {
@@ -77,8 +77,9 @@ public class BrowserClient {
     }
 
     /** @param csrfToken value of the header; null to leave it out */
-    public HttpResponse<String> sendForm(String method, String path, String form, String csrfToken) {
-        HttpRequest.Builder request = request(path)
+    public HttpResponse<String> sendForm(String method, String path, String form, String csrfToken,
+            String... headers) {
+        HttpRequest.Builder request = request(path, headers)
                 .header("Content-Type", "application/x-www-form-urlencoded")
                 .method(method, BodyPublishers.ofString(form));
         if (csrfToken != null) {

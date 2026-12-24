@@ -20,7 +20,7 @@ import com.topicmatching.user.UserService;
 
 import jakarta.servlet.ServletContext;
 
-/** The web settings of the prod profile on the test database: the test profile comes last and replaces the data source. */
+/** The web settings of the prod profile; the test profile comes last and replaces the data source. */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT,
         // Keeps the text log format, because the logging configuration is shared by all tests of a run
         properties = "logging.structured.format.console=")
@@ -65,5 +65,22 @@ class ProductionSessionSettingsTests {
                 new BrowserClient(port).get("/api/auth/me", "X-Forwarded-Proto", "https");
 
         assertThat(setCookieHeaders(response, "XSRF-TOKEN")).singleElement().asString().contains("; Secure");
+    }
+
+    @Test
+    @DisplayName("AC-47 生产配置：按 X-Forwarded-For 识别客户端 IP，一个 IP 被锁定后，其他 IP 仍可以登录")
+    void locksTheAddressForwardedByNginx() {
+        databaseCleaner.clean();
+        userService.save("T002", "right-password", Role.TEACHER);
+        for (int i = 0; i < 5; i++) {
+            assertThat(loginFrom("10.1.0.1", "wrong")).isEqualTo(401);
+        }
+
+        assertThat(loginFrom("10.1.0.1", "right-password")).isEqualTo(429);
+        assertThat(loginFrom("10.1.0.2", "right-password")).isEqualTo(200);
+    }
+
+    private int loginFrom(String address, String password) {
+        return new BrowserClient(port).login("T002", password, "X-Forwarded-For", address).statusCode();
     }
 }
