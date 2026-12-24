@@ -98,7 +98,7 @@ abstract class AllocationScenario {
         reconciliation.verify();
     }
 
-    private void student(String number, long majorId) {
+    protected void student(String number, long majorId) {
         long studentId = testData.student(number, majorId);
         testData.participant(batchId, studentId);
         students.put(number, studentId);
@@ -111,7 +111,7 @@ abstract class AllocationScenario {
     }
 
     /** Returns the id of the submitted application. */
-    private long apply(long round, String student, String topic, int rank) {
+    protected long apply(long round, String student, String topic, int rank) {
         jdbcTemplate.update("""
                 UPDATE round_topic_limit SET active_count = active_count + 1 WHERE round_id = ? AND topic_id = ?
                 """, round, topics.get(topic));

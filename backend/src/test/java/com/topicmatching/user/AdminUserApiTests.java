@@ -179,10 +179,11 @@ class AdminUserApiTests {
     }
 
     @Test
-    @DisplayName("AC-52 停用账号：会话的下一次请求和登录都返回 401；账号保留，写入流水")
+    @DisplayName("AC-52 停用账号：会话的下一次请求和登录都返回 401；账号和已有的流水保留，写入流水")
     void disablesAnAccount() {
-        BrowserClient first = loggedIn("T001", "old-password");
-        BrowserClient second = loggedIn("T001", "old-password");
+        String password = json(admin.post(USERS + "/" + teacherId + "/reset-password", ""), "$.password");
+        BrowserClient first = loggedIn("T001", password);
+        BrowserClient second = loggedIn("T001", password);
 
         HttpResponse<String> response = admin.post(USERS + "/" + teacherId + "/disable", "");
 
@@ -190,9 +191,9 @@ class AdminUserApiTests {
         assertThat(BrowserClient.<Boolean>json(response, "$.enabled")).isFalse();
         assertRejected(first.get("/api/auth/me"), ErrorCode.UNAUTHENTICATED);
         assertRejected(second.get("/api/batches"), ErrorCode.UNAUTHENTICATED);
-        assertRejected(first.login("T001", "old-password"), ErrorCode.UNAUTHENTICATED);
+        assertRejected(first.login("T001", password), ErrorCode.UNAUTHENTICATED);
         assertThat(userService.get(teacherId).isEnabled()).isFalse();
-        assertThat(log()).containsExactly(
+        assertThat(log()).containsExactly(logEntry("RESET_PASSWORD", "- -> -"),
                 logEntry("DISABLE_ACCOUNT", "{\"enabled\": true} -> {\"enabled\": false}"));
     }
 

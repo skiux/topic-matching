@@ -58,7 +58,10 @@ class OperationLogApiTests extends SelectionScenario {
                   {"actor": "S001", "action": "CONFIRM_ADMISSION", "after": {"status": "EFFECTIVE"}}]}
                 """.formatted(application, topicId, admission.getId()));
         assertThat(result).bodyJson().extractingPath("$.items[0].createdAt").asString().endsWith("Z");
-        assertThat(get("topicId=" + topicId)).bodyJson().extractingPath("$.total").isEqualTo(3);
+        for (String condition : List.of("studentNo=S001", "topicId=" + topicId, "batchId=" + batchId)) {
+            assertThat(get(condition)).bodyJson().extractingPath("$.items[*].action").asArray()
+                    .containsExactly("SUBMIT_APPLICATION", "ADMIT", "CONFIRM_ADMISSION");
+        }
         assertThat(get("batchId=" + batchId + "&studentNo=S001&topicId=" + topicId + "&size=1&page=3")).bodyJson()
                 .extractingPath("$.items[*].action").asArray().containsExactly("CONFIRM_ADMISSION");
         assertThat(get("studentNo=S002")).bodyJson().extractingPath("$.total").isEqualTo(0);

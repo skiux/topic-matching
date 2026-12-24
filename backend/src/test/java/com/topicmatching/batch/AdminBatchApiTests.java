@@ -101,7 +101,7 @@ class AdminBatchApiTests {
     }
 
     @Test
-    @DisplayName("AC-55 ③ 延长当前阶段：返回新的时间窗；不填原因 400 VALIDATION_FAILED，教师 403")
+    @DisplayName("AC-55 ③ 延长当前阶段：返回新的时间窗；不填原因 400 VALIDATION_FAILED，教师 403，数据不变")
     void extendsAStage() {
         long id = createDraft();
         batchService.start(id, admin);
@@ -110,12 +110,15 @@ class AdminBatchApiTests {
                 {"stage": {"stage": "TOPIC_REVIEW"}, "endAt": "2098-01-01T00:00:00Z", "reason": "%s"}
                 """;
 
-        assertThat(send(HttpMethod.POST, path, request.formatted("题目较多"))).hasStatusOk().bodyJson()
-                .extractingPath("$.stages[0].endAt").isEqualTo("2098-01-01T00:00:00Z");
+        Object before = testData.businessRows();
         assertRejected(send(HttpMethod.POST, path, request.formatted(" ")), HttpStatus.BAD_REQUEST,
                 "VALIDATION_FAILED");
         assertRejected(sendAs("T001", HttpMethod.POST, path, request.formatted("原因")), HttpStatus.FORBIDDEN,
                 "ACCESS_DENIED");
+        assertThat(testData.businessRows()).isEqualTo(before);
+
+        assertThat(send(HttpMethod.POST, path, request.formatted("题目较多"))).hasStatusOk().bodyJson()
+                .extractingPath("$.stages[0].endAt").isEqualTo("2098-01-01T00:00:00Z");
     }
 
     @ParameterizedTest

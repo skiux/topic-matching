@@ -199,6 +199,11 @@ class ApplicationServiceTests {
 
         if (allowed) {
             applicationService.save(user, nextRound, topicId, null);
+            assertThat(jdbcTemplate.queryForList("""
+                    SELECT CONCAT_WS(' ', r.round_no, a.status, a.reason_code)
+                    FROM application a JOIN selection_round r ON r.id = a.round_id ORDER BY r.round_no
+                    """, String.class)).containsExactly("1 " + status + (reason == null ? "" : " " + reason),
+                    "2 SUBMITTED");
             reconciliation.verify();
         } else {
             assertRejected(ErrorCode.REAPPLY_NOT_ALLOWED,

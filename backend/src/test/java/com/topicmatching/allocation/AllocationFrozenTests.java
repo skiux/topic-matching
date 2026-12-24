@@ -78,6 +78,21 @@ class AllocationFrozenTests extends AllocationScenario {
     }
 
     @Test
+    @DisplayName("AC-66 冻结后调减名额、容量和配额同样返回 ALLOCATION_FROZEN")
+    void refusesLowerNumbers() {
+        quotaService.updateTopicCapacity(topics.get("G"), 3, admin);
+        freeze();
+
+        for (ThrowingCallable change : List.<ThrowingCallable>of(
+                () -> teacherQuotaService.updateAll(batchId, List.of(new TeacherCapacity(teacherId, 19)), admin),
+                () -> quotaService.updateTopicCapacity(topics.get("G"), 2, admin),
+                () -> quotaService.updateOverrides(topics.get("G"), List.of(new MajorOverride(mathematics, 1)), "原因",
+                        admin))) {
+            assertRejected(ErrorCode.ALLOCATION_FROZEN, change);
+        }
+    }
+
+    @Test
     @DisplayName("与现有的值相同的请求在冻结期间也按重复请求处理，不报错，不写入")
     void acceptsWhatChangesNothing() {
         freeze();

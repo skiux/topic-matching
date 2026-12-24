@@ -146,14 +146,26 @@ class SessionAuthenticationTests {
     }
 
     @Test
-    @DisplayName("AC-82 已登录用户的写请求不带或带错 CSRF 令牌：403 ACCESS_DENIED，会话仍有效")
+    @DisplayName("AC-82 已登录用户的写请求不带或带错 CSRF 令牌：403 ACCESS_DENIED，数据和流水不变，会话仍有效")
     void writeWithoutAValidCsrfTokenIsRejected() {
-        browser.login("T001", "right-password");
+        userService.save("root-admin", "right-password", Role.ADMIN);
+        browser.login("root-admin", "right-password");
+        String majors = "/api/admin/majors";
+        String major = "{\"name\": \"计算机\"}";
+        List<Long> log = operationLog();
 
-        assertProblem(browser.postForm("/api/auth/logout", "", null), ErrorCode.ACCESS_DENIED);
-        assertProblem(browser.postForm("/api/auth/logout", "", "not-the-token"), ErrorCode.ACCESS_DENIED);
+        for (String token : new String[] {null, "not-the-token"}) {
+            assertProblem(browser.postForm("/api/auth/logout", "", token), ErrorCode.ACCESS_DENIED);
+            assertProblem(browser.post(majors, major, token), ErrorCode.ACCESS_DENIED);
+        }
 
-        assertThat(browser.get("/api/auth/me").statusCode()).isEqualTo(200);
+        assertThat(jdbcTemplate.queryForList("SELECT id FROM major")).isEmpty();
+        assertThat(operationLog()).isEqualTo(log);
+        assertThat(browser.post(majors, major).statusCode()).isEqualTo(201);
+    }
+
+    private List<Long> operationLog() {
+        return jdbcTemplate.queryForList("SELECT id FROM operation_log ORDER BY id", Long.class);
     }
 
     @Test

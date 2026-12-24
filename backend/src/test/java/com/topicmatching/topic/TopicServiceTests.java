@@ -155,15 +155,18 @@ class TopicServiceTests extends TopicScenario {
     }
 
     @Test
-    @DisplayName("AC-49 ① 发布后教师修改或撤下题目：STAGE_CLOSED，题目不变")
+    @DisplayName("AC-49 ① 发布后教师修改题目的任何一项或撤下题目：STAGE_CLOSED，题目不变")
     void publishedTopicsAreLocked() {
         long topicId = topicWith(ReviewStatus.APPROVED, 1);
         testData.stage(roundId, "FILLING");
 
-        assertRejected(ErrorCode.STAGE_CLOSED, () -> topicService.update(teacher, topicId, request("新名称", 1)));
-        assertRejected(ErrorCode.STAGE_CLOSED, () -> topicService.update(teacher, topicId, request("题目", 2)));
-        assertRejected(ErrorCode.STAGE_CLOSED,
-                () -> topicService.update(teacher, topicId, request("题目", 1, software)));
+        for (TopicRequest change : List.of(request("新名称", 1), request("题目", 2), request("题目", 1, software),
+                new TopicRequest("题目", "熟悉 C", "应用开发", "教师自拟", "研究内容", 1, null),
+                new TopicRequest("题目", "熟悉 Java", "理论研究", "教师自拟", "研究内容", 1, null),
+                new TopicRequest("题目", "熟悉 Java", "应用开发", "科研项目", "研究内容", 1, null),
+                new TopicRequest("题目", "熟悉 Java", "应用开发", "教师自拟", "其他内容", 1, null))) {
+            assertRejected(ErrorCode.STAGE_CLOSED, () -> topicService.update(teacher, topicId, change));
+        }
         assertRejected(ErrorCode.STAGE_CLOSED, () -> topicService.withdraw(teacher, topicId));
         assertThat(topicService.listOwn(teacher, batchId).topicReview()).isNull();
     }

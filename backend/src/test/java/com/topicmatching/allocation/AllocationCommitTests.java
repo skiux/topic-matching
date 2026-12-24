@@ -32,6 +32,9 @@ class AllocationCommitTests extends AllocationScenario {
     @Autowired
     private QuotaService quotaService;
 
+    @Autowired
+    private AllocationOverviewService allocationOverviewService;
+
     @MockitoSpyBean
     private AdmissionService admissionService;
 
@@ -66,6 +69,29 @@ class AllocationCommitTests extends AllocationScenario {
                 .containsExactly("ALLOCATION_CLOSED", "ALLOCATION_CLOSED");
         assertThat(jdbcTemplate.queryForList("SELECT occupied FROM topic WHERE title IN ('A', 'B')", Integer.class))
                 .containsExactly(1, 1);
+        reconciliation.verify();
+    }
+
+    @Test
+    @DisplayName("AC-18 调剂志愿都不可用的学生由随机分配得到题目；提交后他的调剂志愿全部取消（ALLOCATION_CLOSED）")
+    void cancelsThePreferencesOfAStudentWhoseTopicIsDrawn() {
+        student("S8", jdbcTemplate.queryForObject("SELECT id FROM major WHERE name = '软件'", Long.class));
+        apply(roundId, "S3", "D", 1);
+        apply(roundId, "S8", "D", 1);
+
+        freeze();
+        commit();
+
+        // Whoever comes first gets the only place
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT CONCAT_WS(' ', a.source, a.status, p.status, p.reason_code)
+                FROM allocation_detail d
+                JOIN admission a ON a.id = d.admission_id
+                JOIN application p ON p.student_id = d.student_id AND p.round_id = ?
+                WHERE d.student_id IN (?, ?)
+                ORDER BY d.sequence_no
+                """, String.class, roundId, students.get("S3"), students.get("S8"))).containsExactly(
+                "ALLOCATION_PREFERENCE EFFECTIVE CONFIRMED", "ALLOCATION_RANDOM EFFECTIVE CANCELLED ALLOCATION_CLOSED");
         reconciliation.verify();
     }
 
@@ -134,7 +160,7 @@ class AllocationCommitTests extends AllocationScenario {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3})
-    @DisplayName("AC-43 写入第 k 条录取时发生异常：整批回滚，仍为 PLANNED 和 FROZEN；重试后结果与方案一致")
+    @DisplayName("AC-43 写入第 k 条录取时发生异常：整批回滚，仍为 PLANNED 和 FROZEN；重试后结果与方案和重算的结果一致")
     void rollsBackAsAWhole(int failing) {
         AllocationRun run = freeze();
         List<String> plan = details(run);
@@ -154,6 +180,8 @@ class AllocationCommitTests extends AllocationScenario {
         commit();
         assertThat(details(run)).isEqualTo(plan);
         assertThat(allocated()).isEqualTo(3);
+        assertThat(allocationOverviewService.verify(run.getId()))
+                .isEqualTo(new AllocationVerificationResponse(null, 0));
         reconciliation.verify();
     }
 

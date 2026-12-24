@@ -42,7 +42,9 @@ class AdminAllocationApiTests extends AllocationScenario {
         assertThat(freeze("{}")).hasStatus(HttpStatus.CONFLICT).bodyJson().isLenientlyEqualTo("""
                 {"code": "CONFIRMATION_REQUIRED", "errors": [{"reason": "数学：可录名额 0 / 未匹配人数 1"}]}
                 """);
+        Object before = testData.businessRows();
         assertThat(freeze("{\"confirmationReason\": \" \"}")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(testData.businessRows()).isEqualTo(before);
 
         assertThat(freeze("{\"confirmationReason\": \"人工兜底\"}")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"roundId": %d, "runNo": 1, "status": "PLANNED", "algorithmVersion": "ALLOC-RSD-1", "poolSize": 4,

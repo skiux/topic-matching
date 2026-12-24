@@ -115,6 +115,21 @@ class StudentTopicApiTests {
     }
 
     @Test
+    @DisplayName("AC-57 “本专业配额已满”按本人的专业计算；教师名额用完时题目也已录满，不单列这一原因")
+    void countsThePlacesOfTheOwnMajor() {
+        long shared = topic("跨专业", 2, computing, software);
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota WHERE major_id = ?", software);
+        assertThatTheReasonsAre(null, null);
+
+        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota WHERE topic_id = ?", shared);
+        assertThatTheReasonsAre(null, "MAJOR_QUOTA_EXHAUSTED");
+
+        jdbcTemplate.update("UPDATE topic SET occupied = capacity");
+        jdbcTemplate.update("UPDATE teacher_quota SET occupied = capacity");
+        assertThatTheReasonsAre("TOPIC_QUOTA_EXHAUSTED", "TOPIC_QUOTA_EXHAUSTED");
+    }
+
+    @Test
     @DisplayName("AC-71 ④ 取消排除后，本轮报过的题目标注不能再报，与提交时的错误码一致；下一轮可以报")
     void showsThatACancelledApplicationIsFinal() {
         jdbcTemplate.update("DELETE FROM application");
@@ -176,7 +191,7 @@ class StudentTopicApiTests {
     }
 
     @Test
-    @DisplayName("AC-64 ①⑤、AC-41 调剂轮只列出余量池中本人可以选的题目；提交其他题目被拒绝，不新增志愿")
+    @DisplayName("AC-64 ①⑤、AC-41 调剂轮只列出余量池中本人可以选的题目；提交其他题目被拒绝，数据不变")
     void listsOnlyThePoolInTheAllocationRound() {
         long full = topic("已满", 1, computing);
         long majorFull = topic("本专业已满", 2, computing);
@@ -200,11 +215,13 @@ class StudentTopicApiTests {
                      "topics": {"total": 1, "items": [{"id": %d, "unavailableReason": null}]}}
                     """.formatted(topicId));
         }
+        Object before = testData.businessRows();
         assertRejected(apply(full), HttpStatus.CONFLICT, "TOPIC_QUOTA_EXHAUSTED");
         assertRejected(apply(majorFull), HttpStatus.CONFLICT, "MAJOR_QUOTA_EXHAUSTED");
         assertRejected(apply(software), HttpStatus.CONFLICT, "TOPIC_NOT_ELIGIBLE");
         assertRejected(apply(returned), HttpStatus.CONFLICT, "REAPPLY_NOT_ALLOWED");
         assertRejected(apply(declined), HttpStatus.CONFLICT, "REAPPLY_NOT_ALLOWED");
+        assertThat(testData.businessRows()).isEqualTo(before);
         assertThat(apply(topicId)).hasStatus(HttpStatus.CREATED);
         assertThat(jdbcTemplate.queryForList("SELECT topic_id FROM application WHERE round_id = ?", Long.class,
                 roundId)).containsExactly(topicId);
@@ -291,8 +308,13 @@ class StudentTopicApiTests {
     }
 
     private void assertThatTheReasonIs(String reason) {
+        assertThatTheReasonsAre(reason);
+    }
+
+    /** In the order of the topics. */
+    private void assertThatTheReasonsAre(Object... reasons) {
         assertThat(list("")).bodyJson().extractingPath("$.topics.items[*].unavailableReason").asArray()
-                .containsExactly(reason);
+                .containsExactly(reasons);
     }
 
     private MvcTestResult list(String parameters) {
