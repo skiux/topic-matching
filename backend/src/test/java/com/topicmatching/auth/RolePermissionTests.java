@@ -39,12 +39,9 @@ class RolePermissionTests {
     @Autowired
     private MockMvcTester mvc;
 
-    // Needed by the login only
+    /** Needed by the login only. */
     @MockitoBean
     private UserService userService;
-
-    @MockitoBean
-    private LoginAttempts loginAttempts;
 
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("rolesAndAreas")

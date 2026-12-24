@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
+import java.net.URI;
 import java.time.Instant;
 import java.util.stream.IntStream;
 
@@ -87,6 +88,8 @@ class SubmissionLimitTests {
         assertRejected(submit("S001"), HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
         assertRejected(send("S001", HttpMethod.POST, withdrawal, ""), HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
         assertRejected(send("S001", HttpMethod.PUT, order, "{}"), HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
+        assertRejected(send("S001", HttpMethod.POST, withdrawal.replace("s/", "%73/"), ""),
+                HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED");
         assertThat(testData.businessRows()).isEqualTo(before);
         assertThat(mvc.get().uri("/api/student/applications?batchId=" + batchId)
                 .with(user(accounts.loadUserByUsername("S001")))).hasStatusOk();
@@ -117,8 +120,9 @@ class SubmissionLimitTests {
     }
 
     private MvcTestResult send(String username, HttpMethod method, String path, String content) {
-        return mvc.method(method).uri("/api/student/" + path).with(user(accounts.loadUserByUsername(username)))
-                .with(csrf()).contentType(MediaType.APPLICATION_JSON).content(content).exchange();
+        return mvc.method(method).uri(URI.create("/api/student/" + path))
+                .with(user(accounts.loadUserByUsername(username))).with(csrf())
+                .contentType(MediaType.APPLICATION_JSON).content(content).exchange();
     }
 
     private static void assertRejected(MvcTestResult result, HttpStatus status, String code) {
