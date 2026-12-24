@@ -48,7 +48,7 @@ class AllocationRaceTests extends AllocationScenario {
 
         boolean raised = outcomes.get(0).succeeded();
         assertThat(results(outcomes)).containsExactly(raised ? "ok" : "ALLOCATION_FROZEN", "ok");
-        allocationService.commit(roundId, admin);
+        commit();
         // S4 can only get a topic if there is a second place
         assertThat(matchStatuses()).contains(raised ? "S4 MATCHED" : "S4 MANUAL");
     }
@@ -63,7 +63,7 @@ class AllocationRaceTests extends AllocationScenario {
         assertThat(results(outcomes)).containsExactly(excluded ? "ok" : "ALLOCATION_FROZEN", "ok");
         assertThat(jdbcTemplate.queryForObject("SELECT pool_size FROM allocation_run", Integer.class))
                 .isEqualTo(excluded ? 3 : 4);
-        allocationService.commit(roundId, admin);
+        commit();
     }
 
     @ConcurrentTest
@@ -71,7 +71,7 @@ class AllocationRaceTests extends AllocationScenario {
     void committingMeetsAVoid() throws Exception {
         long run = freeze().getId();
 
-        List<Outcome<Object>> outcomes = race(() -> allocationService.commit(roundId, admin),
+        List<Outcome<Object>> outcomes = race(() -> commit(),
                 () -> allocationService.voidPlan(run, "调整名额", admin));
 
         boolean committed = outcomes.get(0).succeeded();
@@ -85,7 +85,7 @@ class AllocationRaceTests extends AllocationScenario {
     @DisplayName("AC-72 结束批次，同时解除录取：批次已结束，或因为有待指派的学生而不能结束")
     void closingMeetsARevocation() throws Exception {
         freeze();
-        allocationService.commit(roundId, admin);
+        commit();
         participantService.exclude(batchId, students.get("S4"), "没有题目", admin);
         publicationService.saveFinal(batchId, admin);
         long admission = jdbcTemplate.queryForObject("SELECT MAX(id) FROM admission", Long.class);

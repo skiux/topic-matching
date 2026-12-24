@@ -91,12 +91,13 @@ class AdminAllocationApiTests extends AllocationScenario {
         assertThat(post(run + "/void", "{\"reason\": \"名额有误\"}")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"status": "VOIDED", "voidedBy": "root-admin", "voidReason": "名额有误", "committedBy": null}
                 """);
-        freeze();
+        String request = "{\"runId\": " + freeze().getId() + "}";
         String commit = "/rounds/" + roundId + "/allocation/commit";
-        assertThat(post(commit, "")).hasStatusOk().bodyJson().isLenientlyEqualTo("""
+        assertThat(post(commit, "{}")).hasStatus(HttpStatus.BAD_REQUEST);
+        assertThat(post(commit, request)).hasStatusOk().bodyJson().isLenientlyEqualTo("""
                 {"runNo": 2, "status": "COMMITTED", "committedBy": "root-admin", "voidedBy": null}
                 """);
-        assertThat(post(commit, "")).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
+        assertThat(post(commit, request)).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("ALLOCATION_ALREADY_EXECUTED");
         assertThat(get("/rounds/" + roundId + "/allocation")).bodyJson().extractingPath("$.runs[*].runNo").asArray()
                 .containsExactly(2, 1);
@@ -108,7 +109,7 @@ class AdminAllocationApiTests extends AllocationScenario {
         freeze();
         assertThat(getResult("S1")).hasStatus(HttpStatus.NOT_FOUND);
 
-        allocationService.commit(roundId, admin);
+        commit();
         String second = jdbcTemplate.queryForObject("""
                 SELECT CONCAT(s.student_no, ' ', d.sequence_no)
                 FROM allocation_detail d

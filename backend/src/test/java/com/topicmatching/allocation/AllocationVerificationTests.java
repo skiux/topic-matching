@@ -28,7 +28,7 @@ class AllocationVerificationTests extends AllocationScenario {
         long run = freeze().getId();
         assertThat(verify(run)).isEqualTo(new AllocationVerificationResponse(null, 0));
 
-        allocationService.commit(roundId, admin);
+        commit();
         assertThat(verify(run)).isEqualTo(new AllocationVerificationResponse(null, 0));
 
         long admission = jdbcTemplate.queryForObject("SELECT id FROM admission WHERE student_id = ?", Long.class,
@@ -57,7 +57,7 @@ class AllocationVerificationTests extends AllocationScenario {
     @DisplayName("保存的内容被改动：指出第一处不符")
     void findsWhatHasBeenTamperedWith(String situation, String problem) {
         long run = freeze().getId();
-        allocationService.commit(roundId, admin);
+        commit();
 
         jdbcTemplate.update(situation);
 

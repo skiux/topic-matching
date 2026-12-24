@@ -53,7 +53,7 @@ class FinalResultsTests extends AllocationScenario {
         assertRefused(close());
 
         freeze();
-        allocationService.commit(roundId, admin);
+        commit();
 
         assertRefused(publish());
         assertRefused(close());
@@ -160,7 +160,7 @@ class FinalResultsTests extends AllocationScenario {
         jdbcTemplate.update("UPDATE topic SET title = '=1+1' WHERE title = 'G'");
         jdbcTemplate.update("UPDATE admission SET decided_at = '2027-06-01 16:30:00'");
         freeze();
-        allocationService.commit(roundId, admin);
+        commit();
 
         MvcTestResult result = export();
 
@@ -207,7 +207,7 @@ class FinalResultsTests extends AllocationScenario {
     private void settle() {
         allocationService.voidPlan(freeze().getId(), "名额有误", admin);
         freeze();
-        allocationService.commit(roundId, admin);
+        commit();
         quotaService.updateTopicCapacity(topics.get("G"), 2, admin);
         admissionService.assign(admin, batchId, students.get("S4"), topics.get("G"), "数学专业", false);
     }
@@ -239,7 +239,7 @@ class FinalResultsTests extends AllocationScenario {
 
     private MvcTestResult post(String path) {
         return mvc.post().uri("/api/admin" + path).with(user(accounts.loadUserByUsername("root-admin"))).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{}").exchange();
+                .contentType(MediaType.APPLICATION_JSON).content("{\"runId\": 1}").exchange();
     }
 
     private MvcTestResult getAs(String username, String uri) {

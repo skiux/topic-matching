@@ -1869,6 +1869,16 @@
             "format" : "int64"
           }
         } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CommitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
         "responses" : {
           "200" : {
             "content" : {
@@ -4626,6 +4636,16 @@
           }
         },
         "required" : [ "createdAt", "currentStage", "id", "name", "stageEndAt", "status" ]
+      },
+      "CommitRequest" : {
+        "type" : "object",
+        "properties" : {
+          "runId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "runId" ]
       },
       "CorrectMajorRequest" : {
         "type" : "object",

@@ -60,11 +60,28 @@ const present = computed(() => {
   const current = batch.value?.currentStage
   return current ? findWindow(current.stage, current.roundNo) : undefined
 })
-/** The round to which the next stage belongs; the allocation round belongs to milestone M5 */
-const nextRound = computed(() => {
-  const next = batch.value?.rounds.find(({ status }) => status !== 'CLOSED')
-  return batch.value?.currentStage && next?.type === 'DUAL_SELECTION' ? next : undefined
+/** After the filling stage of the allocation round, the batch goes on from other pages */
+const otherPage = computed(() => {
+  switch (batch.value?.currentStage?.stage) {
+    case 'PREF_CLOSED':
+    case 'FROZEN':
+      return {
+        name: 'batch-allocation',
+        text: '调剂志愿填报已结束，在调剂页面冻结、查看方案并提交',
+      }
+    case 'COMMITTED':
+    case 'SKIPPED':
+      return { name: 'batch-fallback', text: '调剂已结束，在人工兜底页面处理剩余的学生' }
+    default:
+      return undefined
+  }
 })
+/** The round to which the next stage belongs; undefined if the administrator cannot go on here */
+const nextRound = computed(() =>
+  batch.value?.currentStage && !otherPage.value
+    ? batch.value.rounds.find(({ status }) => status !== 'CLOSED')
+    : undefined,
+)
 
 function findWindow(stage: string, roundNo?: number | null) {
   return batch.value?.stages.find((window) => window.stage === stage && window.roundNo === roundNo)
@@ -99,6 +116,9 @@ async function start() {
       当前阶段：{{ stageText(batch.currentStage) }}，{{
         present ? deadline(present.endAt) : '没有截止时间'
       }}
+    </p>
+    <p v-if="otherPage">
+      <RouterLink :to="{ name: otherPage.name, params: { id } }">{{ otherPage.text }}</RouterLink>
     </p>
     <p v-if="batch.status === 'DRAFT' || nextRound">
       <el-button

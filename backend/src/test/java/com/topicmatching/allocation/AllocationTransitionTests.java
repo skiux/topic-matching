@@ -34,7 +34,7 @@ class AllocationTransitionTests extends AllocationScenario {
             case "VOIDED" -> allocationService.voidPlan(freeze().getId(), "原因", admin);
             case "COMMITTED" -> {
                 freeze();
-                allocationService.commit(roundId, admin);
+                commit();
             }
             default -> testData.stage(roundId, situation);
         }
@@ -51,7 +51,7 @@ class AllocationTransitionTests extends AllocationScenario {
     private void perform(String operation) {
         switch (operation) {
             case "freeze" -> freeze();
-            case "commit" -> allocationService.commit(roundId, admin);
+            case "commit" -> commit();
             default -> allocationService.voidPlan(jdbcTemplate.queryForObject(LATEST_RUN, Long.class), "原因", admin);
         }
     }
