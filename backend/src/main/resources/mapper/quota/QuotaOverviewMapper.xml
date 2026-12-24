@@ -79,7 +79,7 @@
                    JOIN topic_major_quota mq ON mq.topic_id = t.id
                    WHERE t.batch_id = #{batchId} AND t.review_status = 'APPROVED'
                    GROUP BY mq.major_id) q ON q.major_id = m.id
-        LEFT JOIN (SELECT major_id, SUM(match_status = 'UNMATCHED') AS unmatched
+        LEFT JOIN (SELECT major_id, SUM(match_status NOT IN ('MATCHED', 'EXCLUDED')) AS unmatched
                    FROM batch_student
                    WHERE batch_id = #{batchId}
                    GROUP BY major_id) p ON p.major_id = m.id

@@ -2,8 +2,11 @@ import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vu
 import { isAxiosError } from 'axios'
 import type { Role } from '@/api/auth'
 import http from '@/api/http'
-import { showError } from '@/api/errors'
+import { ignoreError, showError } from '@/api/errors'
 import { useAuthStore } from '@/stores/auth'
+import { mayLeave } from '@/utils/leave'
+import { TOPIC_STATUSES } from '@/utils/status'
+import { cancelQuestion } from '@/utils/submit'
 import HomeView from '@/views/HomeView.vue'
 import LoginView from '@/views/LoginView.vue'
 import PublicationsView from '@/views/PublicationsView.vue'
@@ -84,7 +87,12 @@ const router = createRouter({
           path: '/admin/batches/:id(\\d+)/topics',
           name: 'batch-topics',
           component: AdminTopicsView,
-          props: numericId,
+          props: ({ params, query }) => ({
+            id: Number(params.id),
+            status: String(query.status) in TOPIC_STATUSES ? query.status : undefined,
+            keyword: String(query.keyword ?? ''),
+            page: Number(query.page) || 1,
+          }),
         },
         {
           path: '/admin/batches/:id(\\d+)/statistics',
@@ -214,24 +222,38 @@ const router = createRouter({
   ],
 })
 
-router.beforeEach(async (to) => {
+router.beforeEach(async (to, from) => {
+  cancelQuestion()
   const auth = useAuthStore()
   // Applies at start-up, after logout and after a 401, so also before the login page is shown:
   // the login needs the XSRF-TOKEN cookie that this request brings (ADR 0002)
   if (auth.user === undefined) await auth.load().catch(showError)
 
-  if (!auth.user) {
-    return to.name === 'login' || { name: 'login', query: { redirect: to.fullPath } }
+  if (auth.user ? to.meta.role !== auth.user.role : to.name !== 'login') {
+    // Comes back here
+    return auth.user ? HOMES[auth.user.role] : { name: 'login', query: { redirect: to.fullPath } }
   }
-  return to.meta.role === auth.user.role || HOMES[auth.user.role]
+  // The logout has asked already
+  return to.path === from.path || auth.loggingOut || mayLeave()
 })
+
+/** Set while the end of the session leads to the login page */
+let toLogin: Promise<unknown> | undefined
 
 // GET /auth/me and the login accept 401 as an answer; for other requests the session has expired
 http.interceptors.response.use(undefined, (error: unknown) => {
   if (isAxiosError(error) && error.response?.status === 401) {
-    useAuthStore().clear()
+    const auth = useAuthStore()
     const { name, fullPath } = router.currentRoute.value
-    if (name !== 'login') router.replace({ name: 'login', query: { redirect: fullPath } })
+    if (toLogin || auth.loggingOut || name === 'login') {
+      // Several requests can be under way when the session ends or the user logs out
+      ignoreError(error)
+    } else {
+      auth.clear()
+      toLogin = router
+        .replace({ name: 'login', query: { redirect: fullPath } })
+        .finally(() => (toLogin = undefined))
+    }
   }
   return Promise.reject(error)
 })

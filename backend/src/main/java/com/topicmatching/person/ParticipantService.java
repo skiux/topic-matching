@@ -83,9 +83,13 @@ public class ParticipantService {
         return new ParticipantImportResponse(added.size(), students.size() - added.size());
     }
 
+    /** @param added false for a repeated request, if the same administrator has added the student before */
+    public record AddedParticipant(ParticipantDetails participant, boolean added) {
+    }
+
     /** Adds one student (MS-1, MS-2). */
     @WriteTransaction
-    public ParticipantDetails save(long batchId, String studentNo, String reason, long actorId) {
+    public AddedParticipant save(long batchId, String studentNo, String reason, long actorId) {
         batchService.get(batchId);
         Student student = personService.listStudents(List.of(studentNo)).stream().findFirst()
                 .orElseThrow(() -> new BusinessException(ErrorCode.NOT_FOUND, "系统中没有这个学号的学生"));
@@ -105,7 +109,7 @@ public class ParticipantService {
                 quotaService.recalculateMajorQuotas(batchId);
             }
         }
-        return participantMapper.selectDetails(batchId, student.getId());
+        return new AddedParticipant(participantMapper.selectDetails(batchId, student.getId()), !repeated);
     }
 
     /** Corrects the major that counts for the batch. An admission keeps the one it was made with. */

@@ -592,6 +592,16 @@
           "required" : true
         },
         "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ParticipantResponse"
+                }
+              }
+            },
+            "description" : "同一管理员已加入这名学生，没有变化"
+          },
           "201" : {
             "content" : {
               "application/json" : {
@@ -5734,6 +5744,10 @@
       "StudentAllocationResultResponse" : {
         "type" : "object",
         "properties" : {
+          "matchStatus" : {
+            "type" : "string",
+            "enum" : [ "UNMATCHED", "MATCHED", "ALLOCATING", "MANUAL", "EXCLUDED" ]
+          },
           "matchType" : {
             "type" : "string",
             "enum" : [ "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "UNASSIGNED" ]
@@ -5759,7 +5773,7 @@
             "type" : [ "string", "null" ]
           }
         },
-        "required" : [ "matchType", "preferenceMisses", "preferenceRank", "sequenceNo", "teacherName", "topicTitle" ]
+        "required" : [ "matchStatus", "matchType", "preferenceMisses", "preferenceRank", "sequenceNo", "teacherName", "topicTitle" ]
       },
       "StudentApplicationResponse" : {
         "type" : "object",

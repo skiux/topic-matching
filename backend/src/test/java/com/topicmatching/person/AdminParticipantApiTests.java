@@ -90,7 +90,7 @@ class AdminParticipantApiTests {
     }
 
     @Test
-    @DisplayName("导入、补充、更正和删除：返回变化后的数据")
+    @DisplayName("导入、补充、更正和删除：返回变化后的数据；重复补充返回 200，不再加入")
     void changesTheList() {
         testData.student("S4", software);
 
@@ -100,6 +100,9 @@ class AdminParticipantApiTests {
                 .hasStatusOk().bodyJson().isStrictlyEqualTo("{\"added\": 1, \"unchanged\": 1}");
         assertThat(send(HttpMethod.POST, participants, "{\"studentNo\": \" S4 \", \"reason\": \"补录\"}"))
                 .hasStatus(HttpStatus.CREATED).bodyJson().extractingPath("$.studentNo").isEqualTo("S4");
+        // Imported by the same administrator above
+        assertThat(send(HttpMethod.POST, participants, "{\"studentNo\": \"S3\", \"reason\": \"补录\"}"))
+                .hasStatus(HttpStatus.OK).bodyJson().extractingPath("$.studentNo").isEqualTo("S3");
         assertThat(send(HttpMethod.POST, participants + "/" + student + "/correct-major", majorChange(network)))
                 .hasStatusOk().bodyJson().extractingPath("$.major.name").isEqualTo("网络");
         assertThat(send(HttpMethod.DELETE, participants + "/" + student, "")).hasStatus(HttpStatus.NO_CONTENT);

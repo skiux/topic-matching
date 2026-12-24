@@ -133,7 +133,7 @@ async function remove({ studentId, studentNo, name }: Participant) {
       </el-form>
 
       <template v-if="list">
-        <el-table :data="list.items" empty-text="没有符合条件的学生">
+        <el-table :data="list.items" row-key="studentId" empty-text="没有符合条件的学生">
           <el-table-column prop="studentNo" label="学号" width="120" />
           <el-table-column prop="name" label="姓名" min-width="100" />
           <el-table-column prop="className" label="班级" min-width="120" />

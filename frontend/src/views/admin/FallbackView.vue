@@ -118,7 +118,7 @@ async function revoke(reason: string) {
           </el-form-item>
         </el-form>
         <template v-if="students.list">
-          <el-table :data="students.list.items" empty-text="没有符合条件的学生">
+          <el-table :data="students.list.items" row-key="studentId" empty-text="没有符合条件的学生">
             <el-table-column prop="studentNo" label="学号" min-width="110" />
             <el-table-column prop="name" label="姓名" min-width="90" />
             <el-table-column prop="major.name" label="专业" min-width="110" />
@@ -183,7 +183,7 @@ async function revoke(reason: string) {
         </el-form-item>
       </el-form>
       <template v-if="admissions.list">
-        <el-table :data="admissions.list.items" empty-text="没有符合条件的录取">
+        <el-table :data="admissions.list.items" row-key="id" empty-text="没有符合条件的录取">
           <el-table-column prop="studentNo" label="学号" width="105" />
           <el-table-column prop="studentName" label="姓名" width="80" />
           <el-table-column prop="majorName" label="专业" min-width="110" />

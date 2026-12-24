@@ -23,11 +23,14 @@ export function useRowEdits<Row>(
     return edit === undefined ? savedValue(row) : edit
   }
   const changed = computed(() => rows().filter((row) => valueOf(row) !== savedValue(row)))
-  const errorOf = (row: Row) => errors.value[`${list}[${sent.value.indexOf(idOf(row))}].${field}`]
+  const errorKey = (row: Row) => `${list}[${sent.value.indexOf(idOf(row))}].${field}`
+  const errorOf = (row: Row) => errors.value[errorKey(row)]
 
   /** @param value nothing if the input is empty */
   function edit(row: Row, value: number | null | undefined) {
     edits.value[idOf(row)] = value ?? null
+    // It was about the former value
+    delete errors.value[errorKey(row)]
   }
 
   function discard() {
@@ -35,9 +38,11 @@ export function useRowEdits<Row>(
     errors.value = {}
   }
 
-  function save(request: () => Promise<void>) {
+  async function save(request: () => Promise<void>) {
+    // The Enter key submits a form that has only one field, also without a button
+    if (!changed.value.length) return
     sent.value = changed.value.map(idOf)
-    return submit(async () => {
+    await submit(async () => {
       await request()
       edits.value = {}
     })

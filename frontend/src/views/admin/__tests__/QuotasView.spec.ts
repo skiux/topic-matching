@@ -166,6 +166,22 @@ describe('教师名额', () => {
     expect(urls('teacher-quotas?')).toHaveLength(2)
   })
 
+  it('改回原值后，不再显示被拒绝的原因', async () => {
+    const reason = '名额不能低于已占用的数量（2）'
+    const { page } = await openQuotas(() =>
+      problem(409, 'CAPACITY_BELOW_OCCUPIED', {
+        errors: [{ field: 'quotas[0].capacity', reason }],
+      }),
+    )
+    await quota(page, '王老师').setValue('1')
+    await click(button(page, '保存名额'))
+    expect(row(page, '王老师').text()).toContain(reason)
+
+    await quota(page, '王老师').setValue('5')
+
+    expect(row(page, '王老师').text()).not.toContain(reason)
+  })
+
   it('按工号或姓名查询，在服务端分页；有未保存的修改时须先保存或放弃', async () => {
     const { page, urls } = await openQuotas()
 

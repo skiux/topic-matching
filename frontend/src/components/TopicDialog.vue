@@ -98,7 +98,12 @@ const form = ref<TopicRequest & { eligibleMajorIds: number[] }>({
         </span>
       </el-form-item>
       <el-form-item label="容量" :error="errors.capacity">
-        <el-input-number v-model="form.capacity" :min="1" :precision="0" />
+        <el-input-number
+          v-model="form.capacity"
+          :min="1"
+          :precision="0"
+          :value-on-clear="topic?.capacity ?? 1"
+        />
       </el-form-item>
     </el-form>
     <template #footer>

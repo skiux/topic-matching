@@ -1,5 +1,8 @@
 <script setup lang="ts">
-/** The links between the pages of a batch; a page below one of them names it in its route (meta.tab) */
+/**
+ * The links between the pages of a batch. A page below one of them names it in its route (meta.tab) and keeps
+ * the conditions of that page in its own address, for the way back.
+ */
 defineProps<{ id: number; pages: { name: string; title: string }[] }>()
 </script>
 
@@ -8,7 +11,7 @@ defineProps<{ id: number; pages: { name: string; title: string }[] }>()
     <RouterLink
       v-for="{ name, title } in pages"
       :key="name"
-      :to="{ name, params: { id } }"
+      :to="{ name, params: { id }, query: name === $route.meta.tab ? $route.query : undefined }"
       v-bind="name === $route.meta.tab ? { 'aria-current': 'true' } : {}"
     >
       {{ title }}

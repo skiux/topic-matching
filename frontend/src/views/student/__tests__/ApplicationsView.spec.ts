@@ -279,6 +279,21 @@ describe('志愿顺序', () => {
     expect(isDisabled(page, '保存顺序')).toBe(true)
   })
 
+  it('用键盘上移时，焦点跟随移动的志愿', async () => {
+    const { page } = await openApplications(() => submitted(1, 2, 3))
+    const up = button(row(page, '题目 3'), '上移')
+
+    up.element.focus()
+    await click(up)
+
+    expect(choices(page)[1]).toBe('2 题目 3')
+    expect(document.activeElement).toBe(button(row(page, '题目 3'), '上移').element)
+
+    await click(button(row(page, '题目 3'), '上移'))
+    expect(choices(page)[0]).toBe('1 题目 3')
+    expect(document.activeElement).toBe(button(row(page, '题目 3'), '下移').element)
+  })
+
   it('有未保存的顺序时不能撤回，并说明原因；放弃修改后恢复（AC-59）', async () => {
     const { page } = await openApplications(() => submitted(1, 2))
 

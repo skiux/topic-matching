@@ -19,6 +19,8 @@ watch(
   () => limit.applicationLimit,
   (saved) => (value.value = saved),
 )
+// An error is about the former value
+watch(value, () => (errors.value = {}))
 
 const allocation = computed(() => limit.type === 'ALLOCATION')
 const frozen = computed(() =>
@@ -49,6 +51,7 @@ function save() {
         :min="1"
         :max="limit.roundNo === 1 ? 6 : undefined"
         :precision="0"
+        :value-on-clear="limit.applicationLimit"
         :disabled="!!frozen"
         :placeholder="allocation ? '参与学生人数' : undefined"
       />

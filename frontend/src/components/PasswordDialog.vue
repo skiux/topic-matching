@@ -4,6 +4,7 @@ import type { NewPassword } from '@/api/users'
 
 /** Shows a new password once; closing the dialog drops it */
 const created = defineModel<NewPassword>()
+defineEmits<{ closed: [] }>()
 
 async function copy(password: string) {
   try {
@@ -23,6 +24,7 @@ async function copy(password: string) {
     :close-on-click-modal="false"
     :close-on-press-escape="false"
     @update:model-value="created = undefined"
+    @closed="$emit('closed')"
   >
     <div v-if="created" class="content">
       <p>账号：{{ created.user.username }}</p>

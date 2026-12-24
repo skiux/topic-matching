@@ -212,6 +212,18 @@ describe('批次页面', () => {
     expect(page.text()).not.toContain('启动批次')
   })
 
+  it('早于原定时间启动时，说明出题与审核期提前开始（FR-01）', async () => {
+    vi.setSystemTime('2026-12-20T00:00:00Z')
+    const { page } = await openBatch(draft)
+
+    await button(page, '启动批次').trigger('click')
+    await flushPromises()
+
+    expect(page.get('[role="dialog"]').text()).toContain(
+      '原定 2026-12-25 09:00 开始，现在提前开始，2027-01-01 09:00 截止',
+    )
+  })
+
   it('取消确认时不启动', async () => {
     const { page, writes } = await openBatch(draft)
 
@@ -340,6 +352,20 @@ describe('推进到第一轮填报', () => {
     await confirmAdvance(page)
 
     expect(JSON.parse(writes()[0]!.body!).confirmationReason).toBe('人工兜底')
+  })
+
+  it('原因只有空格而被拒绝时，在原因旁说明', async () => {
+    const reason = '须填写原因'
+    const { page, dialog } = await openPreview(
+      { majors: [{ majorId: 1, majorName: '网络', freePlaces: 0, unmatched: 1 }] },
+      () =>
+        problem(400, 'VALIDATION_FAILED', { errors: [{ field: 'confirmationReason', reason }] }),
+    )
+
+    await dialog.get('textarea').setValue('  ')
+    await confirmAdvance(page)
+
+    await vi.waitFor(() => expect(dialog.text()).toContain(reason))
   })
 
   it('总量不足时不能推进，并说明原因', async () => {
@@ -504,6 +530,8 @@ describe('延长当前阶段', () => {
     expect(page.text()).toContain('已于 2027-01-04 09:00（北京时间）截止，等待管理员推进')
     await click(button(page, '延长当前阶段'))
     const dialog = page.get('[role="dialog"]')
+    // The present time is filled in and would change nothing
+    expect(button(dialog, '提交').element.disabled).toBe(true)
     await field(dialog, '新的截止时间（北京时间）').setValue('2027-01-06T09:00')
     await field(dialog, '原因').setValue('系统故障')
     await dialog.get('form').trigger('submit')

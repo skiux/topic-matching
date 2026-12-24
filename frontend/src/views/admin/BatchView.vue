@@ -120,9 +120,13 @@ function reloadAfterConflict() {
 }
 
 async function start() {
-  const review = findWindow('TOPIC_REVIEW', null)
-  const period = review && `（${formatTime(review.startAt)} 至 ${formatTime(review.endAt)}）`
-  const text = `启动后批次进入出题与审核期${period ?? ''}，这个阶段的时间窗不能再修改。确定启动吗？`
+  const review = findWindow('TOPIC_REVIEW', null)!
+  const [startAt, endAt] = [formatTime(review.startAt), formatTime(review.endAt)]
+  const early = Date.now() < Date.parse(review.startAt)
+  const period = early
+    ? `原定 ${startAt} 开始，现在提前开始，${endAt} 截止`
+    : `${startAt} 至 ${endAt}`
+  const text = `启动后批次进入出题与审核期（${period}），这个阶段的时间窗不能再修改。确定启动吗？`
   if (await confirm(text)) await submit(async () => show(await startBatch(id, load)))
 }
 </script>
@@ -167,10 +171,7 @@ async function start() {
       </div>
     </PageSection>
 
-    <PageSection
-      title="轮次设置"
-      :hint="stagesChanged ? '时间窗有未保存的修改，请先保存或放弃' : undefined"
-    >
+    <PageSection title="轮次设置">
       <el-form label-position="top" :disabled="stagesChanged" @submit.prevent="save(settings)">
         <RoundFields v-model="settings" :batch="batch" :errors="errors" />
         <div v-if="!fixed" class="buttons">
@@ -185,6 +186,7 @@ async function start() {
           <el-button :disabled="!settingsChanged || submitting" @click="show(batch)">
             放弃修改
           </el-button>
+          <span v-if="stagesChanged" class="hint">时间窗有未保存的修改，请先保存或放弃</span>
         </div>
       </el-form>
     </PageSection>

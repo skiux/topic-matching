@@ -20,14 +20,21 @@ const active = computed(() => {
 
 <template>
   <div class="admin">
-    <el-menu class="menu" router :default-active="active">
-      <el-menu-item v-for="{ path, meta } in items" :key="path" :index="path" :title="meta?.menu">
-        <el-icon aria-hidden="true"><component :is="ICONS[path]" /></el-icon>
+    <nav aria-label="主导航">
+      <RouterLink
+        v-for="{ path, meta } in items"
+        :key="path"
+        :to="path"
+        :title="meta?.menu"
+        :aria-current="path === active || undefined"
+      >
+        <el-icon :size="18" aria-hidden="true"><component :is="ICONS[path]" /></el-icon>
         <span>{{ meta?.menu }}</span>
-      </el-menu-item>
-    </el-menu>
+      </RouterLink>
+    </nav>
     <main>
-      <RouterView />
+      <!-- Another batch or topic is another page, also after a leap in the history of the browser -->
+      <RouterView :key="route.path" />
     </main>
   </div>
 </template>
@@ -38,40 +45,54 @@ const active = computed(() => {
   min-height: calc(100vh - 57px);
 }
 
-.menu {
+/* Stays below the head of the page, which is 57 px high */
+nav {
+  position: sticky;
+  top: 57px;
   box-sizing: border-box;
+  display: flex;
   flex: 0 0 188px;
+  flex-direction: column;
+  gap: 4px;
+  height: calc(100vh - 57px);
   padding: 12px 8px;
+  background: var(--el-bg-color);
+  border-right: 1px solid var(--el-border-color-light);
 }
 
-.menu .el-menu-item {
+nav a {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   height: 40px;
-  margin-bottom: 4px;
+  padding: 0 20px;
+  color: var(--el-text-color-primary);
+  text-decoration: none;
   border-radius: 6px;
 }
 
-.menu .is-active {
+nav a:hover {
+  background: var(--el-bg-color-page);
+}
+
+nav a[aria-current] {
   font-weight: 600;
+  color: var(--el-color-primary);
   background: var(--el-color-primary-light-9);
 }
 
 /* Only the icons, for narrow windows */
 @media (width < 1000px) {
-  .menu {
-    --el-menu-base-level-padding: 0px;
-
+  nav {
     flex-basis: 64px;
   }
 
-  .menu .el-menu-item {
+  nav a {
     justify-content: center;
+    padding: 0;
   }
 
-  .menu .el-icon {
-    margin: 0;
-  }
-
-  .menu span {
+  nav span {
     display: none;
   }
 }

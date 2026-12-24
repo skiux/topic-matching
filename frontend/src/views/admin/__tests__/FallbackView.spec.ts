@@ -344,6 +344,24 @@ describe('指派题目', () => {
   })
 })
 
+it('处理完一名学生后，焦点不会落在下一名学生的按钮上', async () => {
+  const present = data({ students: [student(), student({ studentId: 2, studentNo: '2023002' })] })
+  const { page } = await openFallback(present, {
+    [`POST ${PATH}/participants/1/exclude`]: () => {
+      present.students.shift()
+      return { status: 200, body: student({ matchStatus: 'EXCLUDED' }) }
+    },
+  })
+  const exclude = button(page, '标记排除')
+
+  exclude.element.focus()
+  await click(exclude)
+  await submit(page, '休学', '确认排除')
+
+  expect(page.get('main tbody tr').text()).toContain('2023002')
+  expect(document.activeElement?.closest('tbody')).toBeFalsy()
+})
+
 it('待指派的学生不再参加时标记排除（AC-71）', async () => {
   const present = data()
   const { page, writes } = await openFallback(present, {

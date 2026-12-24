@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import {
   fetchStudentApplications,
   updateApplicationOrder,
@@ -80,10 +80,16 @@ function hasRank({ status, reasonCode }: StudentApplication) {
   )
 }
 
-function move({ id: applicationId }: StudentApplication, step: -1 | 1) {
+async function move({ id: applicationId }: StudentApplication, step: -1 | 1) {
+  const button = document.activeElement as HTMLButtonElement
   const ids = order.value.filter((other) => other !== applicationId)
   ids.splice(order.value.indexOf(applicationId) + step, 0, applicationId)
   order.value = ids
+  await nextTick()
+  // The row loses the focus when it is moved in the page; at either end only the other arrow can be used
+  const other = step < 0 ? button.nextElementSibling : button.previousElementSibling
+  const target = button.disabled ? (other as HTMLElement) : button
+  target.focus()
 }
 
 function saveOrder() {

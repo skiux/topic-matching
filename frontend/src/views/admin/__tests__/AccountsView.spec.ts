@@ -36,6 +36,8 @@ const rows = (page: Page) => page.findAll('tbody tr')
 
 const rowButton = (page: Page, row: number, text: string) => button(rows(page)[row]!, text)
 
+const leave = (page: Page) => click(page.findAll('nav a').find((link) => link.text() === '批次')!)
+
 async function click(found: Pick<Page, 'trigger'>) {
   await found.trigger('click')
   await flushPromises()
@@ -45,7 +47,7 @@ describe('账号列表', () => {
   it('显示角色、状态和创建时间，菜单中有账号页', async () => {
     const { page } = await openAccounts({}, () => [user(4, 't02', 'TEACHER', false)])
 
-    expect(page.get('[role="menuitem"].is-active').text()).toBe('账号')
+    expect(page.get('nav[aria-label="主导航"] [aria-current]').text()).toBe('账号')
     expect(
       rows(page)[0]!
         .findAll('td')
@@ -137,20 +139,63 @@ describe('新建管理员', () => {
 })
 
 describe('重置密码', () => {
-  it('确认后重置并显示新密码（AC-52）', async () => {
+  it('确认后重置并显示新密码（AC-52），关闭后焦点回到原来的按钮', async () => {
     const { page, writes } = await openAccounts({
-      'POST /api/admin/users/2/reset-password': () => ({
-        status: 200,
-        body: { user: USERS[1], password: PASSWORD },
-      }),
+      'POST /api/admin/users/2/reset-password': () => {
+        // As in a browser, where the question has not given the focus back yet
+        ;(document.activeElement as HTMLElement).blur()
+        return { status: 200, body: { user: USERS[1], password: PASSWORD } }
+      },
     })
 
-    await click(rowButton(page, 1, '重置密码'))
+    const reset = rowButton(page, 1, '重置密码')
+    reset.element.focus()
+    await click(reset)
     expect(page.text()).toContain('确定重置账号 20230001 的密码吗？')
     expect(writes()).toHaveLength(0)
     await click(button(page, '确定'))
 
     expect(writes().map(({ url }) => url)).toEqual(['/api/admin/users/2/reset-password'])
+    expect(page.get('code').text()).toBe(PASSWORD)
+    await click(button(page, '已保存，关闭'))
+    await vi.waitFor(() => expect(document.activeElement).toBe(reset.element))
+  })
+
+  it('还没有回答的确认框不会被第二下点击关掉；离开页面时随之关闭，不执行', async () => {
+    const { page, writes } = await openAccounts()
+    // Left behind by a dialog of the test before
+    document.body.className = ''
+    await click(rowButton(page, 1, '重置密码'))
+    // It would leave the page narrower than the window if the dialog with the password follows at once
+    expect(document.body.className).not.toContain('hidden')
+    const mask = page.get('.el-overlay-message-box')
+    for (const event of ['mousedown', 'mouseup', 'click']) await mask.trigger(event)
+    // Long enough for a box that closes to be gone
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    expect(page.text()).toContain('确定重置账号 20230001 的密码吗？')
+
+    await leave(page)
+
+    expect(location.pathname).toBe('/admin/batches')
+    await vi.waitFor(() => expect(page.find('.el-message-box').exists()).toBe(false))
+    expect(writes()).toHaveLength(0)
+  })
+
+  it('新密码还显示着时，离开页面先询问', async () => {
+    const { page } = await openAccounts({
+      'POST /api/admin/users/2/reset-password': () => ({
+        status: 200,
+        body: { user: USERS[1], password: PASSWORD },
+      }),
+    })
+    await click(rowButton(page, 1, '重置密码'))
+    await click(button(page, '确定'))
+
+    await leave(page)
+    expect(page.text()).toContain('新密码只显示这一次，离开后不能再查看。确定离开吗？')
+    await click(button(page, '取消'))
+
+    expect(location.pathname).toBe('/admin/users')
     expect(page.get('code').text()).toBe(PASSWORD)
   })
 

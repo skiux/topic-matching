@@ -96,6 +96,8 @@ class TeacherTopicApiTests {
         assertRejected(result, HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
         assertThat(result).bodyJson().extractingPath("$.errors[*].field").asArray().containsExactlyInAnyOrder(
                 "title", "requirements", "topicType", "topicSource", "content", "capacity", "eligibleMajorIds");
+        assertThat(result).bodyJson().extractingPath("$.errors[*].reason").asArray()
+                .contains("不能为空", "至少选择一个专业");
     }
 
     @Test

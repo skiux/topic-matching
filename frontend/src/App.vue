@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { mayLeave } from '@/utils/leave'
 import { ROLE_NAMES } from '@/utils/role'
 
 const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
-const loggingOut = ref(false)
 
 /** For teachers and students; administrators have a menu at the side */
 const profile = computed(() => {
@@ -16,12 +16,13 @@ const profile = computed(() => {
 })
 
 async function logout() {
-  loggingOut.value = true
+  if (!(await mayLeave())) return
+  auth.loggingOut = true
   try {
     await auth.logout()
     await router.push({ name: 'login' })
   } finally {
-    loggingOut.value = false
+    auth.loggingOut = false
   }
 }
 </script>
@@ -35,7 +36,7 @@ async function logout() {
     </nav>
     <div v-if="auth.user" class="user">
       <span>{{ auth.user.name ?? auth.user.username }}（{{ ROLE_NAMES[auth.user.role] }}）</span>
-      <el-button :loading="loggingOut" @click="logout">退出</el-button>
+      <el-button :loading="auth.loggingOut" @click="logout">退出</el-button>
     </div>
   </header>
   <RouterView />

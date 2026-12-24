@@ -150,6 +150,17 @@ record BatchSchedule(List<Round> rounds, List<StageWindow> stages) {
         return index < 0 || index + 1 == withWindow.size() ? null : withWindow.get(index + 1);
     }
 
+    /** The time windows when the batch is started: the review of the topics begins with it, also before the plan. */
+    BatchSchedule start(Instant now) {
+        StageWindow review = stages.get(0);
+        if (!now.isBefore(review.startAt())) {
+            return this;
+        }
+        List<StageWindow> windows = new ArrayList<>(stages);
+        windows.set(0, new StageWindow(review.roundNo(), review.stage(), now, review.endAt()));
+        return new BatchSchedule(rounds, List.copyOf(windows));
+    }
+
     /**
      * The time windows when the stage begins at the given moment (decision 0019, item 12). Before its planned
      * start only this stage and the one before it change: one ends and the other begins at that moment. After

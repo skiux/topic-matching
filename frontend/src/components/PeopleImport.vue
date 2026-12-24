@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { onBeforeRouteLeave } from 'vue-router'
+import { ref } from 'vue'
 import { importPeople, type NewAccount, type PeopleImported } from '@/api/imports'
 import { downloadCsv } from '@/utils/csv'
-import { confirm } from '@/utils/submit'
+import { useRisk } from '@/utils/leave'
 import FileImport from './FileImport.vue'
 import PageSection from './PageSection.vue'
 
@@ -41,19 +40,10 @@ function download() {
   downloaded.value = true
 }
 
-/** What is lost when the page is left now */
-const risk = computed(() => {
-  if (importing.value) return `${title}的导入还没有完成，离开后得不到新账号的初始密码。`
-  return downloaded.value ? undefined : `${title}的初始密码清单还没有下载，离开后不能再取得。`
+useRisk(() => {
+  if (!downloaded.value) return `${title}的初始密码清单还没有下载，离开后不能再取得。`
+  return importing.value ? `${title}的导入还没有完成，离开后得不到新账号的初始密码。` : undefined
 })
-
-onBeforeRouteLeave(() => !risk.value || confirm(`${risk.value}确定离开吗？`))
-
-function warn(event: BeforeUnloadEvent) {
-  if (risk.value) event.preventDefault()
-}
-onMounted(() => window.addEventListener('beforeunload', warn))
-onUnmounted(() => window.removeEventListener('beforeunload', warn))
 </script>
 
 <template>
