@@ -59,6 +59,9 @@ done
 script=$(curl -fsS --max-time 10 "$base/" | sed -n 's|.*src="\(/assets/[^"]*\.js\)".*|\1|p')
 check "the script of the frontend" "$(status "$base${script:-/assets/}")" 200
 
+check "the pages have a content security policy" \
+  "$(curl -fsS --head --max-time 10 "$base/login" | grep -ic "^Content-Security-Policy: default-src 'self';")" 1
+
 check "/actuator/health is not public" "$(status "$base/actuator/health")" 404
 # Tomcat would read "..;" as "..", which Nginx does not
 check "/actuator/health is not reachable through /api" \
