@@ -97,6 +97,10 @@ class OpenApiConfig {
         if (write) {
             errors.add(409);
         }
+        // Submitting, withdrawing and ordering applications (decision 0019, item 10)
+        if (write && path.matches("/api/student/(applications.*|rounds/.*/application-order)")) {
+            errors.add(429);
+        }
         return errors;
     }
 
