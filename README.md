@@ -4,12 +4,15 @@
 
 ## 文档
 
-- 需求规格：[docs/requirements/srs.md](docs/requirements/srs.md)（v2.0 需求基线；v1.2 见 tag `req-v1.2`）
+- 需求规格：[docs/requirements/srs.md](docs/requirements/srs.md)（v2.1.1；基线 v2.0 见 tag `req-v2.0`，v1.2 见 tag `req-v1.2`）
 - 规则参数表：[docs/requirements/rule-parameters.md](docs/requirements/rule-parameters.md)
 - 决策记录：[docs/decisions/](docs/decisions/README.md)
 - 设计文档：[docs/design/](docs/design/)
 - 接口文档：[docs/api/openapi.json](docs/api/openapi.json)，由代码生成
 - 部署与运维：[docs/ops/deployment.md](docs/ops/deployment.md)，包括备份、恢复和升级
+- 演示脚本：[docs/demo.md](docs/demo.md)，三个角色从导入人员走到批次结束
+- 测试与验收：[测试计划](docs/test/test-plan.md)、[验收报告](docs/test/acceptance-report.md)、[并发](docs/test/concurrency-report.md)、[调剂算法](docs/test/allocation-report.md)、[安全](docs/test/security-report.md)、[压测](docs/test/performance-report.md)
+- 项目复盘：[docs/retrospective.md](docs/retrospective.md)
 - 验收用例追踪表：[docs/requirements/traceability.md](docs/requirements/traceability.md)，由 `scripts/traceability.py` 生成
 - 需求评审意见：[docs/requirements/review-v1.2.md](docs/requirements/review-v1.2.md)
 - 开发流程与计划：[docs/development-plan.md](docs/development-plan.md)
@@ -17,7 +20,11 @@
 
 ## 当前状态
 
-M0（需求基线）、M1（最小端到端链路）、M2（核心风险验证）、M3（批次、人员、名额与题目）、M4（双选与轮次流转）和 M5（调剂、人工兜底与最终结果）已完成，见 tag `req-v2.0`、`v0.1.0` 至 `v0.5.0` 和 [CHANGELOG.md](CHANGELOG.md)。接下来是 M6（系统测试、部署与收尾），任务见 GitHub 的 [M6 里程碑](https://github.com/skiux/topic-matching/milestone/7)。
+M0 至 M5 已完成，全部功能可用，见 tag `req-v2.0`、`v0.1.0` 至 `v0.5.0` 和 [CHANGELOG.md](CHANGELOG.md)。M6（系统测试、部署与收尾）已发布候选版 `v1.0.0-rc.1`：84 条验收标准中 81 条通过。发布 `v1.0.0` 之前还有三项，前两项需要一台 4 核 8 GB 的 Linux 服务器：
+
+1. 按 [部署文档](docs/ops/deployment.md) 从零部署，并做一次备份与恢复（AC-26）；
+2. 在这台服务器上执行正式压测，方法见 [perf/README.md](perf/README.md)（AC-25）；
+3. 在 Chrome 和 Edge 中按 [演示脚本](docs/demo.md) 走一遍（AC-76）。
 
 ## 本地开发
 

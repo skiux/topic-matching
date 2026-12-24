@@ -1,6 +1,6 @@
 # 架构设计
 
-> 状态：初版（2026-12-20）。由需求文档 v1.2 §8.2 迁出，按 ADR 0001–0005 和 `docs/project-setup.md` 更新，M1 中细化。
+> 状态：与 v1.0.0-rc.1 的代码一致（2026-12-23）。由需求文档 v1.2 §8.2 迁出，按 ADR 0001–0005 和 `docs/project-setup.md` 更新。
 > 依据：需求规格 §8；ADR 0001–0005；决策记录 0006–0019。
 
 ## 1. 总体结构
@@ -28,15 +28,16 @@ flowchart LR
 | `common/error` | 错误码 enum、业务异常、全局异常处理（ProblemDetail） | M1 |
 | `common/web` | 请求追踪号（traceId）、分页的请求与响应对象 | M1 |
 | `common/table` | 读取上传的 .xlsx 或 CSV 表格，收集逐行的错误；不涉及具体业务 | M3 |
+| `common/text` | 按数据库排序规则比较文字（忽略大小写、重音和全角半角） | M6 |
 | `common/config` | Clock、Jackson 与时间设置、接口文档（springdoc） | M1 |
 | `common/transaction` | 写事务的注解 `@WriteTransaction`：事务与死锁、锁等待超时后的整体重试 | M2 |
-| `auth` | 安全配置、登录与退出、当前用户、401/403 处理、结束某个账号的全部会话 | M1 |
+| `auth` | 安全配置、登录与退出、登录失败锁定、当前用户、401/403 处理、结束某个账号的全部会话 | M1 |
 | `user` | 账号与角色、随机密码的生成 | M1 |
 | `batch` | 批次、轮次、阶段与推进 | M1 起 |
 | `person` | 学生、教师、专业、导入与参与名单 | M3 |
 | `topic` | 题目、审核、面向专业 | M3 |
 | `quota` | 教师名额、专业配额、选报限额 | M2–M3 |
-| `application` | 志愿填报、撤回、排序、分段处理 | M2 |
+| `application` | 志愿填报、撤回、排序及其限流，分段处理 | M2 |
 | `admission` | 统一录取服务、确认、拒绝、解除 | M2 |
 | `allocation` | 调剂冻结、提交、作废；其中 `algorithm` 子包不依赖 Spring 和 MyBatis | M2–M5 |
 | `publication` | 公示与导出 | M4–M5 |
@@ -55,6 +56,13 @@ flowchart LR
 - `SessionRegistry` 在内存中登记全部会话（单实例，NFR-06），不限制同一用户的会话数。事务提交后，`SessionService.endAll` 把该账号的会话标记为过期，每个会话的下一次请求返回 401。
 - 登录在校验密码之后才登记会话，其间提交的重置或停用找不到这个会话。因此登录成功后再读一次账号，`updated_at` 有变化时按登录失败处理。
 
+登录失败锁定与提交限流（决策 0019 第 10、16 条）：
+
+- 计数都在内存中（单实例，NFR-06），时间取自注入的 Clock。
+- 锁定在 `LockingAuthenticationProvider` 中判断：校验密码之前先把这次尝试计为失败，成功后清零，所以同时到达的请求也不能多试；计数使用查询账号的同一个用户名，与请求地址的写法无关。
+- 数据库的排序规则比计数忽略更多的差异，例如零宽字符。账号因此只接受与计数口径一致的写法，其余按用户名不存在处理（#198）。
+- 提交限流由 Spring MVC 的拦截器在读取请求体之前判断，按用户 ID 记录最近 30 次请求的时间。
+
 导入人员：
 
 - 读取文件 → 整份校验 → 为新账号生成密码并计算 BCrypt 哈希 → 在一个事务内重新校验并写入。每个哈希约 0.1 秒，所以放在事务之外，用全部处理器并行计算；1000 个新账号在 2 核上约 40 秒，10 核上约 11 秒（2026-12-22 测得）。
@@ -70,7 +78,7 @@ flowchart LR
 
 ## 4. 部署
 
-- Nginx 终止 TLS，设置 `X-Forwarded-Proto`、`X-Forwarded-For`；只转发 `/api`，不暴露 `/actuator`（ADR 0002）。
+- Nginx 终止 TLS，设置 `X-Forwarded-Proto`、`X-Forwarded-For`；只转发 `/api`，不暴露 `/actuator`（ADR 0002）。页面的安全响应头也由它设置，包括只允许本站脚本和请求的内容安全策略。
 - 前端构建产物和 `deploy/nginx.conf` 打包在 Nginx 镜像里（`frontend/Dockerfile`）；证书放在服务器的 `deploy/certs/`，只读挂载。
 - 后端镜像基于 Temurin 17 JRE，以非 root 用户运行；JVM 参数含 `-Duser.timezone=UTC -Dfile.encoding=UTF-8`（ADR 0003）。
 - MySQL 8.4 挂载 `deploy/mysql/conf.d/`（ADR 0005）。

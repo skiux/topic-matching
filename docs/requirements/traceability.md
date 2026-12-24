@@ -55,7 +55,7 @@
 | AC-44 | `EndpointPermissionTests`、`RolePermissionTests`、`SessionAuthenticationTests` | #22、#24 |
 | AC-45 | `FinalResultsTests` | #161 |
 | AC-46 | `AdminImportApiTests`、`ImportsView.spec.ts`、`ParticipantServiceTests`、`ParticipantsView.spec.ts`、`TableFileTests` | #79、#87 |
-| AC-47 | `LoginLockTests`、`LoginView.spec.ts`、`ProductionSessionSettingsTests` | #184 |
+| AC-47 | `LoginLockTests`、`LoginView.spec.ts`、`ProductionSessionSettingsTests` | #184、#198 |
 | AC-48 | `AdvanceServiceTests` | #85 |
 | AC-49 | `TopicReviewTests`、`TopicServiceTests` | #83、#84 |
 | AC-50 | `AdminImportApiTests`、`AdminParticipantApiTests`、`ImportsView.spec.ts`、`ParticipantsView.spec.ts` | #79、#81、#87 |
