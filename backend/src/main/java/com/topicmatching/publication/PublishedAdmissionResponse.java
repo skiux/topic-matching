@@ -2,6 +2,8 @@ package com.topicmatching.publication;
 
 import org.jspecify.annotations.Nullable;
 
+import com.topicmatching.admission.PublishedSource;
+
 /**
  * The only data of an admission that others may see (decision 0015, item 3).
  *

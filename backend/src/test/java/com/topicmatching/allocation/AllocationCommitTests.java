@@ -163,9 +163,10 @@ class AllocationCommitTests extends AllocationScenario {
             UPDATE batch_student SET match_status = 'UNMATCHED' \
                 WHERE student_id = (SELECT id FROM student WHERE student_no = 'S1') | "students": {"removed": [{
             UPDATE selection_batch SET random_seed = random_seed ^ 1         | "batchSeed": 
-            UPDATE allocation_run SET snapshot_json = CONCAT(snapshot_json, ' ') | "snapshotSha256": 
+            UPDATE allocation_run SET snapshot_json = LEFT(snapshot_json, 200) | "snapshotSha256": 
             """)
-    @DisplayName("AC-67 数据与快照不一致：由 SYSTEM 作废并保存，返回 ALLOCATION_SNAPSHOT_MISMATCH；没有录取，回到 PREF_CLOSED")
+    @DisplayName("AC-67 数据与快照不一致：由 SYSTEM 作废并保存，返回 ALLOCATION_SNAPSHOT_MISMATCH；没有录取，回到 PREF_CLOSED，"
+            + "可以再次冻结")
     void voidsAPlanThatDoesNotFitAnyMore(String situation, String difference) {
         AllocationRun run = freeze();
         jdbcTemplate.update(situation);
@@ -184,6 +185,7 @@ class AllocationCommitTests extends AllocationScenario {
         assertThat(testData.operationLogs()).filteredOn(log -> log.startsWith("VOID_ALLOCATION ALLOCATION_RUN "
                 + run.getId() + " by SYSTEM ")).singleElement().asString().contains("\"mismatch\": {", difference)
                 .endsWith(" ALLOCATION_SNAPSHOT_MISMATCH");
+        assertThat(freeze().getRunNo()).isEqualTo(2);
         reconciliation.verify();
     }
 

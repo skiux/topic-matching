@@ -94,7 +94,8 @@ class OpenApiConfig {
         if (write || path.contains("{") || path.equals("/api/student/allocation-result")) {
             errors.add(404);
         }
-        if (write) {
+        // The export and the preview depend on the stage
+        if (write || path.endsWith("/results/export") || path.endsWith("/advance-preview")) {
             errors.add(409);
         }
         return errors;

@@ -56,7 +56,7 @@
 
     <select id="selectForTeacher" resultType="com.topicmatching.admission.TeacherAdmissionResponse">
         SELECT a.id, a.topic_id, t.title, s.student_no, s.name AS student_name, m.name AS major_name, s.class_name,
-               a.source, r.round_no, a.status, a.created_at
+               IF(r.round_type = 'ALLOCATION', 'ALLOCATION', a.source) AS source, r.round_no, a.status, a.created_at
         FROM topic t
         JOIN admission a ON a.topic_id = t.id AND a.active_flag = 1
         JOIN student s ON s.id = a.student_id

@@ -67,6 +67,8 @@ class AllocationFrozenTests extends AllocationScenario {
         long run = freeze().getId();
 
         changes.forEach(change -> assertRejected(ErrorCode.ALLOCATION_FROZEN, change));
+        // Reported before the state of the student, who is on the list already
+        assertRejected(ErrorCode.ALLOCATION_FROZEN, () -> participantService.save(batchId, "S1", "原因", admin));
         assertRejected(ErrorCode.ALLOCATION_FROZEN,
                 () -> admissionService.assign(admin, batchId, students.get("S4"), topics.get("D"), "原因", false));
 

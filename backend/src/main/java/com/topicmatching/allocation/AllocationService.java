@@ -90,6 +90,8 @@ public class AllocationService {
         reconciliationService.requireConsistent(batchId);
         Map<String, Object> confirmed = quotaOverviewService.getSupply(batchId).requireConfirmed(confirmationReason);
 
+        // A topic that was withdrawn after the filling stage has left gaps in the preferences
+        int renumbered = applicationService.updateRanks(roundId);
         AllocationInput input = allocationInputLoader.load(round, MatchStatus.UNMATCHED);
         AllocationSnapshot snapshot = new AllocationSnapshot(AllocRsd1.VERSION, input, getSeed(batch));
         List<AllocationDetail> details = AllocRsd1.allocate(snapshot);
@@ -108,8 +110,9 @@ public class AllocationService {
         Map<String, Object> after = new HashMap<>(confirmed);
         after.putAll(Map.of("stage", Stage.FROZEN, "status", AllocationRunStatus.PLANNED, "runNo", run.getRunNo(),
                 "poolSize", run.getPoolSize(), "inputSha256", run.getInputSha256(),
-                "snapshotSha256", run.getSnapshotSha256()));
-        if (last != null) {
+                "snapshotSha256", run.getSnapshotSha256(), "renumberedApplications", renumbered));
+        // The text can have been damaged, which is then why the system has voided that plan
+        if (last != null && CanonicalJson.sha256(last.getSnapshotJson()).equals(last.getSnapshotSha256())) {
             after.put("inputDifference", InputDifference.between(parseInput(last), input));
         }
         operationLogService.save(log(run).actorId(actorId).action(OperationType.FREEZE_ALLOCATION)

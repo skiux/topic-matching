@@ -12,6 +12,6 @@ import org.jspecify.annotations.Nullable;
  * @param status    PENDING until the student confirms, then EFFECTIVE
  */
 record TeacherAdmissionResponse(long id, long topicId, String topicTitle, String studentNo, String studentName,
-        String majorName, String className, AdmissionSource source, @Nullable Integer roundNo, AdmissionStatus status,
+        String majorName, String className, PublishedSource source, @Nullable Integer roundNo, AdmissionStatus status,
         Instant createdAt) {
 }

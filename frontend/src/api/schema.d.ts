@@ -1020,6 +1020,7 @@ export interface paths {
                 401: components["responses"]["401"];
                 403: components["responses"]["403"];
                 404: components["responses"]["404"];
+                409: components["responses"]["409"];
                 500: components["responses"]["500"];
             };
         };
@@ -1484,6 +1485,7 @@ export interface paths {
                 401: components["responses"]["401"];
                 403: components["responses"]["403"];
                 404: components["responses"]["404"];
+                409: components["responses"]["409"];
                 500: components["responses"]["500"];
             };
         };
@@ -4208,7 +4210,7 @@ export interface components {
             /** Format: int32 */
             roundNo: number | null;
             /** @enum {string} */
-            source: "DUAL_SELECTION" | "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "MANUAL" | "PRE_ASSIGNED";
+            source: "DUAL_SELECTION" | "ALLOCATION" | "MANUAL" | "PRE_ASSIGNED";
             /** @enum {string} */
             status: "PENDING" | "EFFECTIVE" | "CANCELLED" | "REVOKED";
             studentName: string;
