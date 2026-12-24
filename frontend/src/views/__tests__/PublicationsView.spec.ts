@@ -162,7 +162,7 @@ describe('学生和教师查看公示', () => {
 
     await search(page, ' s002 ')
     expect(column(page, 2)).toEqual(['李四'])
-    expect(main(page)).toContain('共 1 人')
+    expect(page.get('main form').text()).toContain('共 1 人')
     await search(page, '张三')
     expect(column(page, 2)).toEqual(['张三'])
     await search(page, 'java')

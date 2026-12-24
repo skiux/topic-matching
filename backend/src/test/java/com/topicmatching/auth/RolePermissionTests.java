@@ -24,6 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ProblemDetailWriter;
+import com.topicmatching.person.PersonService;
 import com.topicmatching.user.Role;
 import com.topicmatching.user.UserService;
 
@@ -39,9 +40,12 @@ class RolePermissionTests {
     @Autowired
     private MockMvcTester mvc;
 
-    /** Needed by the login only. */
+    /** This and the next one are needed by the login only. */
     @MockitoBean
     private UserService userService;
+
+    @MockitoBean
+    private PersonService personService;
 
     @ParameterizedTest(name = "{0} -> {1}")
     @MethodSource("rolesAndAreas")

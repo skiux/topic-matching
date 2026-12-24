@@ -1,47 +1,33 @@
 <script setup lang="ts">
 import { enough, type Supply } from '@/utils/supply'
+import StatList from './StatList.vue'
 
 /** The numbers that count when a round begins or is frozen (BR-08) */
 defineProps<{ supply: Supply }>()
+
+const missing = (places: { freePlaces: number; unmatched: number }) =>
+  places.unmatched - places.freePlaces
 </script>
 
 <template>
-  <p>
-    可录名额 {{ supply.freePlaces }} / 未匹配人数 {{ supply.unmatched }}
-    <span v-if="!enough(supply)" class="error">不足</span>
-  </p>
-  <table>
-    <thead>
-      <tr>
-        <th>专业</th>
-        <th>可录名额</th>
-        <th>未匹配人数</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="major in supply.majors" :key="major.majorId">
-        <td>{{ major.majorName }}</td>
-        <td>{{ major.freePlaces }}</td>
-        <td>{{ major.unmatched }}</td>
-        <td class="error">{{ enough(major) ? '' : '不足' }}</td>
-      </tr>
-    </tbody>
-  </table>
+  <StatList
+    :items="[
+      { label: '可录名额', value: supply.freePlaces },
+      { label: '未匹配人数', value: supply.unmatched },
+      ...(enough(supply) ? [] : [{ label: '不足', value: missing(supply), danger: true }]),
+    ]"
+  />
+  <el-table v-if="supply.majors.length" :data="supply.majors">
+    <el-table-column prop="majorName" label="专业" min-width="160" />
+    <el-table-column prop="freePlaces" label="可录名额" width="110" />
+    <el-table-column prop="unmatched" label="未匹配人数" width="110" />
+    <el-table-column label="是否足够" width="130">
+      <template #default="{ row }">
+        <span v-if="enough(row as Supply)">足够</span>
+        <el-tag v-else type="danger" disable-transitions>
+          不足 {{ missing(row as Supply) }}
+        </el-tag>
+      </template>
+    </el-table-column>
+  </el-table>
 </template>
-
-<style scoped>
-table {
-  margin-bottom: 16px;
-}
-
-th,
-td {
-  padding: 4px 24px 4px 0;
-  text-align: left;
-}
-
-.error {
-  color: var(--el-color-danger);
-}
-</style>

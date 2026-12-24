@@ -1,11 +1,16 @@
 <script setup lang="ts">
-/** The links between the pages of a batch */
+/** The links between the pages of a batch; a page below one of them names it in its route (meta.tab) */
 defineProps<{ id: number; pages: { name: string; title: string }[] }>()
 </script>
 
 <template>
   <nav aria-label="批次的页面">
-    <RouterLink v-for="{ name, title } in pages" :key="name" :to="{ name, params: { id } }">
+    <RouterLink
+      v-for="{ name, title } in pages"
+      :key="name"
+      :to="{ name, params: { id } }"
+      v-bind="name === $route.meta.tab ? { 'aria-current': 'true' } : {}"
+    >
       {{ title }}
     </RouterLink>
   </nav>
@@ -14,20 +19,25 @@ defineProps<{ id: number; pages: { name: string; title: string }[] }>()
 <style scoped>
 nav {
   display: flex;
-  gap: 24px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid var(--el-border-color-light);
+  flex-wrap: wrap;
+  gap: 0 20px;
+  margin-top: 8px;
 }
 
 a {
-  padding: 8px 0;
-  font-size: 14px;
+  padding: 10px 0;
   color: var(--el-text-color-regular);
   text-decoration: none;
+  border-bottom: 2px solid transparent;
 }
 
-a[aria-current='page'] {
+a:hover {
   color: var(--el-color-primary);
-  border-bottom: 2px solid;
+}
+
+a[aria-current] {
+  font-weight: 600;
+  color: var(--el-color-primary);
+  border-color: currentcolor;
 }
 </style>

@@ -7,10 +7,14 @@ import {
   type StudentApplication,
   type StudentApplications,
 } from '@/api/studentApplications'
+import PageSection from '@/components/PageSection.vue'
+import RoundSummary from '@/components/RoundSummary.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { useRefresh } from '@/utils/refresh'
-import { applicationStatus } from '@/utils/selection'
-import { choosesPreferences, countText, isAllocation, roundReason } from '@/utils/studentTopic'
+import { REASONS } from '@/utils/selection'
+import { APPLICATION_STATUSES } from '@/utils/status'
+import { choosesPreferences, isAllocation } from '@/utils/studentTopic'
 import { confirm, useSubmit } from '@/utils/submit'
 
 const { id } = defineProps<{ id: number }>()
@@ -64,6 +68,11 @@ function title(roundNo: number): string {
   return round?.roundNo === roundNo && isAllocation(round) ? '调剂志愿' : `第 ${roundNo} 轮`
 }
 
+/** Whether the order of the round can be changed and its applications can be withdrawn */
+function canChange(roundNo: number): boolean {
+  return !!order.value.length && roundNo === data.value?.round?.roundNo
+}
+
 /** The others of the round are numbered again without those that end in the filling stage */
 function hasRank({ status, reasonCode }: StudentApplication) {
   return (
@@ -86,7 +95,7 @@ function saveOrder() {
 
 async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
   const consequence = '本轮填报截止前可以重新填报，但选报名额可能已被他人占用。'
-  if (!(await confirm(`确定撤回志愿“${topicTitle}”吗？${consequence}`))) return
+  if (!(await confirm(`确定撤回志愿“${topicTitle}”吗？${consequence}`, true))) return
   await submit(async () => {
     await withdrawApplication(applicationId, load)
     await load()
@@ -96,34 +105,47 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
 
 <template>
   <UserBatchHeader :id="id" :stage="data?.round?.stage" />
-  <h1>我的志愿</h1>
   <template v-if="data">
-    <template v-if="data.round">
-      <p>{{ countText(data.round) }}</p>
-      <p v-if="data.round.unavailableReason">{{ roundReason(data.round) }}</p>
-      <p v-if="data.round.stage === 'FILLING'">
-        教师分段处理志愿：第 1
-        分段只处理每个人的第一志愿，之后依次处理后面的志愿。第一志愿落空后，后面的志愿可能已被他人的第一志愿占满。
-      </p>
-      <p v-if="choosesPreferences(data.round)">
-        调剂按随机的顺序逐人处理。轮到您时，按您的志愿顺序取第一道还能分配的题目；都不能分配时，从其他可分配的题目中随机抽取一道。
-      </p>
-    </template>
-    <p v-if="!rounds.length && data.round?.unavailableReason">没有填报志愿。</p>
-    <p v-else-if="!rounds.length">
-      还没有填报志愿。
-      <RouterLink :to="{ name: 'student-topics', params: { id } }">浏览可选题目</RouterLink>
-    </p>
-    <p v-if="order.length">
-      <el-button type="primary" :disabled="!unsaved || submitting" @click="saveOrder">
-        保存顺序
-      </el-button>
-      <el-button :disabled="!unsaved || submitting" @click="order = savedOrder">放弃修改</el-button>
-      <span v-if="unsaved" class="hint">顺序有未保存的修改，请先保存或放弃，再撤回志愿</span>
-    </p>
+    <RoundSummary v-if="data.round" :round="data.round">
+      <el-alert
+        v-if="data.round.stage === 'FILLING'"
+        type="info"
+        show-icon
+        :closable="false"
+        title="教师分段处理志愿：第 1 分段只处理每个人的第一志愿，之后依次处理后面的志愿。第一志愿落空后，后面的志愿可能已被他人的第一志愿占满。"
+      />
+      <el-alert
+        v-if="choosesPreferences(data.round)"
+        type="info"
+        show-icon
+        :closable="false"
+        title="调剂按随机的顺序逐人处理。轮到您时，按您的志愿顺序取第一道还能分配的题目；都不能分配时，从其他可分配的题目中随机抽取一道。"
+      />
+    </RoundSummary>
 
-    <section v-for="{ roundNo, applications } in rounds" :key="roundNo">
-      <h2>{{ title(roundNo) }}</h2>
+    <PageSection v-if="!rounds.length" title="我的志愿">
+      <el-alert
+        v-if="!data.round"
+        type="info"
+        show-icon
+        :closable="false"
+        title="题目尚未发布，第一轮填报开始后可以填报志愿。"
+      />
+      <p v-else-if="data.round.unavailableReason">没有填报志愿。</p>
+      <p v-else>
+        还没有填报志愿。
+        <RouterLink :to="{ name: 'student-topics', params: { id } }">浏览可选题目</RouterLink>
+      </p>
+    </PageSection>
+    <PageSection v-for="{ roundNo, applications } in rounds" :key="roundNo" :title="title(roundNo)">
+      <template v-if="canChange(roundNo)" #actions>
+        <el-button :disabled="!unsaved || submitting" @click="order = savedOrder">
+          放弃修改
+        </el-button>
+        <el-button type="primary" :disabled="!unsaved || submitting" @click="saveOrder">
+          保存顺序
+        </el-button>
+      </template>
       <el-table :data="applications" row-key="id">
         <el-table-column
           label="志愿序号"
@@ -133,7 +155,7 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
               hasRank(application) ? String(application.preferenceRank) : '—'
           "
         />
-        <el-table-column label="题目">
+        <el-table-column label="题目" min-width="190">
           <template #default="{ row }">
             <template v-if="row.reasonCode === 'TOPIC_WITHDRAWN'">{{ row.topicTitle }}</template>
             <RouterLink
@@ -142,28 +164,25 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
             >
               {{ row.topicTitle }}
             </RouterLink>
+            <div v-if="row.applyReason" class="hint text">申请理由：{{ row.applyReason }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="teacherName" label="指导教师" width="120" />
-        <el-table-column label="状态">
+        <el-table-column prop="teacherName" label="指导教师" width="84" />
+        <el-table-column label="状态" min-width="150">
           <template #default="{ row }">
-            {{ applicationStatus(row as StudentApplication) }}
+            <StatusTag :status="APPLICATION_STATUSES[(row as StudentApplication).status]" />
+            <div v-if="row.reasonCode" class="hint">
+              {{ REASONS[(row as StudentApplication).reasonCode!] }}
+            </div>
             <div v-if="row.reasonText" class="text">退回理由：{{ row.reasonText }}</div>
           </template>
         </el-table-column>
-        <el-table-column label="申请理由">
-          <template #default="{ row }">
-            <span class="text">{{ row.applyReason ?? '—' }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column
-          v-if="order.length && roundNo === data.round?.roundNo"
-          label="操作"
-          width="220"
-        >
+        <el-table-column v-if="canChange(roundNo)" label="操作" width="160" fixed="right">
           <template #default="{ row }">
             <template v-if="row.status === 'SUBMITTED'">
               <el-button
+                link
+                type="primary"
                 size="small"
                 :disabled="submitting || row.preferenceRank === 1"
                 @click="move(row as StudentApplication, -1)"
@@ -171,6 +190,8 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
                 上移
               </el-button>
               <el-button
+                link
+                type="primary"
                 size="small"
                 :disabled="submitting || row.preferenceRank === order.length"
                 @click="move(row as StudentApplication, 1)"
@@ -178,8 +199,9 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
                 下移
               </el-button>
               <el-button
-                size="small"
+                link
                 type="danger"
+                size="small"
                 :disabled="submitting || unsaved"
                 @click="withdraw(row as StudentApplication)"
               >
@@ -189,23 +211,14 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
           </template>
         </el-table-column>
       </el-table>
-    </section>
+      <!-- Below the table, so that the buttons in its rows do not move away from the pointer -->
+      <el-alert
+        v-if="canChange(roundNo) && unsaved"
+        type="warning"
+        show-icon
+        :closable="false"
+        title="顺序有未保存的修改，请先保存或放弃，再撤回志愿"
+      />
+    </PageSection>
   </template>
 </template>
-
-<style scoped>
-h2 {
-  margin: 32px 0 16px;
-  font-size: 16px;
-}
-
-.text {
-  white-space: pre-wrap;
-}
-
-.hint {
-  margin-left: 12px;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-</style>

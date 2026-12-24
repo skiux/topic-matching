@@ -20,6 +20,7 @@
     "check:format": "prettier --check --experimental-cli src/"
   },
   "dependencies": {
+    "@element-plus/icons-vue": "^2.3.2",
     "axios": "^1.22.0",
     "dayjs": "^1.11.23",
     "element-plus": "^2.14.9",

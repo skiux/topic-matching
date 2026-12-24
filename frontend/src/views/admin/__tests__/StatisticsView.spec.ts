@@ -69,6 +69,12 @@ async function openStatistics(batch: BatchDetails) {
   }
 }
 
+/** The heading of each group and its figures */
+const groups = (page: DOMWrapper<Element>) =>
+  page
+    .findAll('main .groups > div')
+    .map((group) => group.findAll('h3, dt, dd, p').map((part) => part.text()))
+
 const table = (page: DOMWrapper<Element>) =>
   page
     .findAll('main tr')
@@ -80,11 +86,19 @@ describe('轮次统计', () => {
     const { page } = await openStatistics(inSecondRound())
 
     const text = page.get('main').text()
-    expect(text).toContain('阶段：第 2 轮填报（FILLING）')
-    expect(text).toContain('参与学生（现在）：未匹配（UNMATCHED） 2，已匹配（MATCHED） 1')
-    expect(text).toContain('本轮志愿：已提交（SUBMITTED） 3，已撤回（WITHDRAWN） 1')
-    expect(text).toContain('本轮录取：无')
-    expect(text).not.toContain('结算（')
+    expect(text).toContain('第 2 轮（双选）')
+    expect(text).toContain('阶段：填报')
+    expect(groups(page)).toEqual([
+      ['参与学生（现在）', '未匹配', '2', '已匹配', '1'],
+      ['本轮志愿', '已提交', '3', '已撤回', '1'],
+      ['本轮录取', '无'],
+    ])
+    expect(page.findAll('main dl > div').map((figure) => figure.attributes('title'))).toEqual([
+      'UNMATCHED',
+      'MATCHED',
+      'SUBMITTED',
+      'WITHDRAWN',
+    ])
     expect(table(page)).toEqual([
       ['题目', '指导教师', '已占用 / 容量', '有效志愿 / 上限', '第一志愿', '第二志愿', '第三志愿'],
       ['选题系统', '李老师', '1 / 2', '3 / 6', '2', '1', '0'],
@@ -98,7 +112,13 @@ describe('轮次统计', () => {
     await page.get<HTMLInputElement>('main input[type="radio"][value="1"]').setValue()
 
     await expect.poll(() => urls().at(-1)).toContain('/rounds/1/statistics?page=1')
-    expect(page.get('main').text()).toContain('结算（2027-01-08 09:00）时未匹配 4 人，可录余量 6')
+    expect(groups(page).at(-1)).toEqual([
+      '结算时（2027-01-08 09:00）',
+      '未匹配',
+      '4',
+      '可录余量',
+      '6',
+    ])
     expect(table(page)[0]).toHaveLength(6)
   })
 

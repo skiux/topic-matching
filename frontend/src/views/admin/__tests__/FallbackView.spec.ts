@@ -132,9 +132,9 @@ const cells = (table: Pick<Page, 'findAll'>) =>
 const admissionRows = (page: Page) => cells(page.findAll('main .el-table').at(-1)!)
 
 /** Fills in the reason of the dialog on top and sends it */
-async function submit(page: Page, reason: string) {
+async function submit(page: Page, reason: string, text = '提交') {
   await field(dialog(page), '原因').setValue(reason)
-  await click(button(dialog(page), '提交'))
+  await click(button(dialog(page), text))
 }
 
 describe('指派题目', () => {
@@ -238,8 +238,8 @@ describe('指派题目', () => {
 
     expect(cells(dialog(page)).map((row) => row.slice(2, 6))).toEqual([
       ['2', '1', '3', ''],
-      ['0', '1', '3', '题目已录满'],
-      ['2', '0', '0', '本专业配额已满，教师名额已满'],
+      ['0', '1', '3', '题目已满'],
+      ['2', '0', '0', '本专业、教师已满'],
     ])
     const buttons = dialog(page).findAll<HTMLButtonElement>('tbody button')
     expect(buttons.map(({ element }) => element.disabled)).toEqual([false, true, true])
@@ -282,9 +282,9 @@ describe('指派题目', () => {
     await chooseTopic(page)
     await submit(page, '本人同意')
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
     expect(dialogs(page)).toHaveLength(1)
-    expect(cells(dialog(page))[0]![5]).toBe('题目已录满')
+    expect(cells(dialog(page))[0]![5]).toBe('题目已满')
     expect(lists('participants')).toHaveLength(2)
   })
 
@@ -301,7 +301,7 @@ describe('指派题目', () => {
     await chooseTopic(page)
     await submit(page, '竞赛预选')
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
     expect(dialogs(page)).toHaveLength(0)
     expect(main(page)).toContain('双选和调剂进行中不能指派')
   })
@@ -354,7 +354,7 @@ it('待指派的学生不再参加时标记排除（AC-71）', async () => {
   })
 
   await click(button(page, '标记排除'))
-  await submit(page, '休学')
+  await submit(page, '休学', '确认排除')
 
   expect(writes()).toEqual([{ url: `${PATH}/participants/1/exclude`, body: { reason: '休学' } }])
   expect(main(page)).toContain('没有符合条件的学生')
@@ -375,8 +375,12 @@ describe('本批次的录取', () => {
     )
     const person = ['2023002', '李四', '软件工程', '软工 1 班', '选题系统', '李老师']
     expect(admissionRows(page)).toEqual([
-      [...person, '第 1 轮双选', '待确认（PENDING）', '解除'],
-      [...person, '人工（预分配）', '已生效（EFFECTIVE）', '解除'],
+      [...person, '第 1 轮双选', '待确认', '解除'],
+      [...person, '人工（预分配）', '已生效', '解除'],
+    ])
+    expect(page.findAll('tbody .el-tag').map((tag) => tag.attributes('title'))).toEqual([
+      'PENDING',
+      'EFFECTIVE',
     ])
 
     await field(page, '学号、姓名、题目或教师包含').setValue(' 选题 ')
@@ -404,9 +408,9 @@ describe('本批次的录取', () => {
     await click(button(page, '解除'))
     expect(dialog(page).text()).toContain('2023002 李四')
     expect(dialog(page).text()).toContain('解除后释放名额，学生转为待指派')
-    await click(button(dialog(page), '提交'))
+    await click(button(dialog(page), '确认解除'))
     expect(writes()).toEqual([])
-    await submit(page, '师生协商解除')
+    await submit(page, '师生协商解除', '确认解除')
 
     expect(writes()).toEqual([
       { url: '/api/admin/admissions/9/revoke', body: { reason: '师生协商解除' } },
@@ -438,9 +442,9 @@ describe('本批次的录取', () => {
     expect(main(page)).not.toContain('调剂冻结期间不能修改')
 
     await click(button(page, '解除'))
-    await submit(page, '师生协商解除')
+    await submit(page, '师生协商解除', '确认解除')
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
     expect(dialogs(page)).toHaveLength(0)
     expect(main(page)).toContain('调剂冻结期间不能修改')
     expect(button(page, '解除').element.disabled).toBe(true)

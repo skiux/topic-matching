@@ -10,20 +10,16 @@ import {
   type Topic,
   type TopicRequest,
 } from '@/api/teacherTopics'
+import PageSection from '@/components/PageSection.vue'
+import StatList from '@/components/StatList.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import TopicDialog from '@/components/TopicDialog.vue'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
+import { TOPIC_STATUSES } from '@/utils/status'
 import { confirm, useSubmit } from '@/utils/submit'
 import { formatTime } from '@/utils/time'
 
 const { id } = defineProps<{ id: number }>()
-
-const REVIEW_STATUS_NAMES: Record<Topic['reviewStatus'], string> = {
-  DRAFT: '草稿',
-  PENDING_REVIEW: '待审核',
-  APPROVED: '已通过',
-  RETURNED: '已退回',
-  WITHDRAWN: '已撤下',
-}
 
 const { submitting, errors, submit } = useSubmit()
 const data = ref<TeacherTopics>()
@@ -44,6 +40,16 @@ const period = computed(() => {
   return editable
     ? `现在可以新增、修改和提交题目，${end}（北京时间）截止。`
     : `只能在出题与审核期内新增、修改和提交题目：${formatTime(topicReview.startAt)} 至 ${end}（北京时间）。题目发布前仍可以撤下。`
+})
+
+const figures = computed(() => {
+  if (!data.value) return []
+  const { quota, quotaOccupied, validCapacitySum } = data.value
+  return [
+    { label: '名额', value: quota },
+    { label: '已占用', value: quotaOccupied },
+    { label: '待审核和已通过的容量', value: validCapacitySum },
+  ]
 })
 
 const canEdit = (topic?: Topic) => !!data.value?.editable && !topic?.occupied
@@ -78,7 +84,7 @@ async function submitForReview(topic: Topic) {
 }
 
 async function withdraw(topic: Topic) {
-  if (!(await confirm(`确定撤下题目“${topic.title}”吗？撤下后不能恢复，也不再显示。`))) return
+  if (!(await confirm(`确定撤下题目“${topic.title}”吗？撤下后不能恢复，也不再显示。`, true))) return
   await submit(async () => {
     await withdrawTopic(topic.id, load)
     await load()
@@ -88,58 +94,70 @@ async function withdraw(topic: Topic) {
 
 <template>
   <UserBatchHeader :id="id" />
-  <template v-if="data">
-    <h1>我的题目</h1>
-    <p>名额 {{ data.quota }}，已占用 {{ data.quotaOccupied }}</p>
-    <p>待审核和已通过的题目容量之和 {{ data.validCapacitySum }}，不能超过名额</p>
-    <p>{{ period }}</p>
-    <el-button type="primary" :disabled="!data.editable" @click="open()">新增题目</el-button>
+  <PageSection v-if="data" title="我的题目">
+    <template #actions>
+      <el-button type="primary" :disabled="!data.editable" @click="open()">新增题目</el-button>
+    </template>
+    <el-alert type="info" show-icon :closable="false" :title="period" />
+    <StatList :items="figures" />
+    <p v-if="data.topicReview" class="hint">待审核和已通过的题目容量之和不能超过名额。</p>
 
     <el-table :data="data.topics" row-key="id" empty-text="暂无题目">
-      <el-table-column prop="title" label="名称" />
-      <el-table-column
-        label="状态"
-        width="90"
-        :formatter="(topic: Topic) => REVIEW_STATUS_NAMES[topic.reviewStatus]"
-      />
-      <el-table-column label="审核意见">
+      <el-table-column label="名称" min-width="190">
         <template #default="{ row }">
-          <span class="comment">{{ row.reviewComment ?? '—' }}</span>
+          {{ row.title }}
+          <p v-if="data.topicReview && row.occupied" class="hint">
+            题目上有录取，须先由管理员解除，才能修改或撤下
+          </p>
         </template>
       </el-table-column>
-      <el-table-column prop="capacity" label="容量" width="70" />
-      <el-table-column prop="occupied" label="已占用" width="80" />
-      <el-table-column label="操作" width="260">
+      <el-table-column label="状态" width="84">
         <template #default="{ row }">
-          <el-button size="small" :disabled="submitting" @click="open(row as Topic)">
+          <StatusTag :status="TOPIC_STATUSES[(row as Topic).reviewStatus]" />
+        </template>
+      </el-table-column>
+      <el-table-column label="审核意见" min-width="130">
+        <template #default="{ row }">
+          <span class="text">{{ row.reviewComment ?? '—' }}</span>
+        </template>
+      </el-table-column>
+      <el-table-column prop="capacity" label="容量" width="56" />
+      <el-table-column prop="occupied" label="已占用" width="68" />
+      <el-table-column label="操作" :width="data.topicReview ? 158 : 70" fixed="right">
+        <template #default="{ row }">
+          <el-button
+            link
+            type="primary"
+            size="small"
+            :disabled="submitting"
+            @click="open(row as Topic)"
+          >
             {{ canEdit(row as Topic) ? '修改' : '查看' }}
           </el-button>
           <el-button
             v-if="['DRAFT', 'RETURNED'].includes(row.reviewStatus)"
-            size="small"
+            link
             type="primary"
+            size="small"
             :disabled="submitting || !data.editable"
             @click="submitForReview(row as Topic)"
           >
             提交审核
           </el-button>
-          <template v-if="data.topicReview">
-            <el-button
-              size="small"
-              type="danger"
-              :disabled="submitting || row.occupied > 0"
-              @click="withdraw(row as Topic)"
-            >
-              撤下
-            </el-button>
-            <div v-if="row.occupied" class="reason">
-              题目上有录取，须先由管理员解除，才能修改或撤下
-            </div>
-          </template>
+          <el-button
+            v-if="data.topicReview"
+            link
+            type="danger"
+            size="small"
+            :disabled="submitting || row.occupied > 0"
+            @click="withdraw(row as Topic)"
+          >
+            撤下
+          </el-button>
         </template>
       </el-table-column>
     </el-table>
-  </template>
+  </PageSection>
 
   <TopicDialog
     v-if="data && opened"
@@ -152,14 +170,3 @@ async function withdraw(topic: Topic) {
     @close="opened = undefined"
   />
 </template>
-
-<style scoped>
-.comment {
-  white-space: pre-wrap;
-}
-
-.reason {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-</style>

@@ -1,4 +1,7 @@
 import type { CurrentRound, StudentTopic } from '@/api/studentTopics'
+import type { Status } from '@/utils/status'
+
+export const APPLIED: Status = { text: '本人已报', tone: 'primary' }
 
 /** Whether the round is in the stage for applications; the time of the stage can already be over */
 export function isFilling(round?: CurrentRound | null): boolean {
@@ -18,10 +21,16 @@ export function choosesPreferences({ stage, unavailableReason }: CurrentRound): 
   )
 }
 
-/** For example 本轮已报 1 / 3 个志愿 */
-export function countText(round: CurrentRound): string {
-  const count = `${round.activeApplications} / ${round.preferenceLimit} 个`
-  return isAllocation(round) ? `已报 ${count}调剂志愿` : `本轮已报 ${count}志愿`
+/** For StatList */
+export function roundFigures(round: CurrentRound): { label: string; value: string }[] {
+  const allocation = isAllocation(round)
+  return [
+    { label: '轮次', value: allocation ? '调剂' : `第 ${round.roundNo} 轮` },
+    {
+      label: allocation ? '已报调剂志愿' : '本轮已报志愿',
+      value: `${round.activeApplications} / ${round.preferenceLimit}`,
+    },
+  ]
 }
 
 // The reasons of the server are error codes; the texts follow decision 0017
@@ -59,7 +68,7 @@ export function roundReason(round: CurrentRound): string | undefined {
     case 'STUDENT_EXCLUDED_FROM_BATCH':
       return '您已退出本批次，只能浏览'
     case 'PREFERENCE_LIMIT_REACHED':
-      return `已报满 ${round.preferenceLimit} 个志愿`
+      return `您已报满 ${round.preferenceLimit} 个志愿`
     default:
       return '现在不能提交志愿，只能浏览'
   }

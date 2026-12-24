@@ -10,6 +10,12 @@
         SELECT id FROM teacher WHERE user_id = #{userId}
     </select>
 
+    <select id="selectName" resultType="string">
+        SELECT name FROM student WHERE user_id = #{userId}
+        UNION ALL
+        SELECT name FROM teacher WHERE user_id = #{userId}
+    </select>
+
     <select id="selectParticipantMajors" resultType="com.topicmatching.person.Major">
         SELECT id, name
         FROM major

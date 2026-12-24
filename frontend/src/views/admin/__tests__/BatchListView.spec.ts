@@ -14,6 +14,7 @@ describe('批次列表', () => {
         body: [
           { ...draft(), id: 8, name: '2028 届', stageEndAt: null },
           { ...started(), stageEndAt: '2099-01-01T01:00:00Z' },
+          { ...started(), id: 6, name: '2026 届', stageEndAt: '2026-01-01T01:00:00Z' },
         ],
       }),
       'GET /api/admin/batches/7': () => ({ status: 200, body: started() }),
@@ -26,15 +27,23 @@ describe('批次列表', () => {
     expect(
       page.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text())),
     ).toEqual([
-      ['2028 届', '草稿（DRAFT）', '—', '—', '2026-12-21 00:30'],
+      ['2028 届', '草稿', '—', '—', '2026-12-21 00:30'],
+      ['2027 届', '进行中', '出题与审核期', '2099-01-01 09:00', '2026-12-21 00:30'],
       [
-        '2027 届',
-        '进行中（IN_PROGRESS）',
-        '出题与审核期（TOPIC_REVIEW）',
-        '2099-01-01 09:00（北京时间）截止',
+        '2026 届',
+        '进行中',
+        '出题与审核期',
+        expect.stringMatching(/^2026-01-01 09:00\s*已截止，等待推进$/),
         '2026-12-21 00:30',
       ],
     ])
+
+    expect(page.findAll('tbody .el-tag').map((tag) => tag.attributes('title'))).toEqual([
+      'DRAFT',
+      'IN_PROGRESS',
+      'IN_PROGRESS',
+    ])
+    expect(page.get('main').text()).toContain('时间均为北京时间')
 
     await page.findAll('tbody a')[1]!.trigger('click')
     await flushPromises()

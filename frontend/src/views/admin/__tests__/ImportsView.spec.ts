@@ -78,6 +78,22 @@ describe('人员导入', () => {
     expect(await textOf(downloads[1]!.blob)).toBe('\uFEFF工号,姓名,职称,研究方向\r\n')
   })
 
+  it('选择文件后显示它的名称，导入后须重新选择', async () => {
+    const { page } = await openImports({ [STUDENTS]: () => imported() })
+    const form = page.findAll('form').find((found) => found.find('input[type="file"]').exists())!
+    expect(form.text()).toContain('未选择文件')
+
+    const input = form.get('input[type="file"]')
+    const files = [new File(['content'], 'students.csv')]
+    Object.defineProperty(input.element, 'files', { value: files, configurable: true })
+    await input.trigger('change')
+    expect(form.text()).toContain('students.csv')
+
+    await form.trigger('submit')
+    await flushPromises()
+    expect(form.text()).toContain('未选择文件')
+  })
+
   it('文件被拒绝时列出全部错误的行号、列和原因，文件级错误在最前（AC-46）', async () => {
     const { page } = await openImports({ [STUDENTS]: invalidFile })
 

@@ -104,10 +104,14 @@ async function openPage(
 }
 
 const main = (page: Page) => page.get('main').text()
+const figures = (page: Page) => page.findAll('main dl > div').map((figure) => figure.text())
 const rows = (page: Page) => page.findAll('.el-table:not(.el-table--small) tbody tr')
 const cells = (part: Pick<Page, 'findAll'>) => part.findAll('td').map((cell) => cell.text())
-/** The text of the last column, which has the buttons */
-const actions = (row: Page) => cells(row).at(-1)
+/** The text of the column with the buttons, which is only there while something can be done */
+function actions(row: Page) {
+  const cell = row.find('.el-table-fixed-column--right')
+  return cell.exists() ? cell.text() : ''
+}
 const onlyDecidable = (page: Page) => page.get<HTMLInputElement>('main input[type="checkbox"]')
 
 async function focus() {
@@ -130,7 +134,7 @@ describe('申请列表', () => {
       ]),
     )
 
-    expect(main(page)).toContain('名额 3，已占用 1')
+    expect(figures(page)).toEqual(['名额3', '已占用1', '余量2'])
     expect(cells(page.get('.el-table--small tbody tr'))).toEqual(['选题系统', '2', '1', '1'])
     expect(cells(rows(page)[0]!).slice(1, 9)).toEqual([
       '2023001',
@@ -142,7 +146,7 @@ describe('申请列表', () => {
       '1',
       '已提交',
     ])
-    expect(cells(rows(page)[1]!)[8]).toMatch(/^已退回（教师退回）\s*理由：<i>方向<\/i>不符$/)
+    expect(cells(rows(page)[1]!)[8]).toMatch(/^已退回\s*教师退回：<i>方向<\/i>不符$/)
   })
 
   it('展开后原样显示个人简介和申请理由，刷新后仍然展开', async () => {
@@ -228,7 +232,7 @@ describe('录取', () => {
         return { status: 200, body: ADMISSION }
       },
     })
-    expect(main(page)).toContain('本段处理志愿序号为 1 的申请')
+    expect(main(page)).toContain('本段处理志愿序号为 1 的申请，结束时仍未处理的由系统退回')
 
     await click(button(rows(page)[0]!, '录取'))
     const text = page.get('.el-message-box').text()
@@ -241,7 +245,7 @@ describe('录取', () => {
     expect(writes()).toEqual([{ url: `${PATH}/1/admit`, body: null }])
     expect(cells(rows(page)[0]!)[8]).toBe('已录取，待确认')
     expect(actions(rows(page)[0]!)).toBe('')
-    expect(main(page)).toContain('名额 3，已占用 2')
+    expect(figures(page)).toEqual(['名额3', '已占用2', '余量1'])
   })
 
   it('取消确认时不录取', async () => {
@@ -288,7 +292,7 @@ describe('录取', () => {
     })
     await click(button(page, '确定'))
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
     expect(main(page)).toContain('本段处理志愿序号为 2 的申请')
     expect(actions(rows(page)[0]!)).toBe('')
   })
@@ -352,7 +356,7 @@ describe('退回', () => {
 
     expect(writes()).toEqual([{ url: `${PATH}/1/return`, body: { reason } }])
     expect(dialog(page).exists()).toBe(false)
-    expect(cells(rows(page)[0]!)[8]).toContain('已退回（教师退回）')
+    expect(cells(rows(page)[0]!)[8]).toMatch(/^已退回\s*教师退回/)
   })
 
   it('填写理由时本段截止（409），显示原因，关闭对话框并重新加载（AC-14）', async () => {
@@ -365,7 +369,7 @@ describe('退回', () => {
     present = list(undefined, { round: round({ open: false }) })
     await click(button(dialog(page), '确认退回'))
 
-    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+    expect(page.get('.el-message').text()).toContain('当前阶段不允许此操作')
     expect(dialog(page).exists()).toBe(false)
     expect(actions(rows(page)[0]!)).toBe('')
   })

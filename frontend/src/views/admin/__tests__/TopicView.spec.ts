@@ -99,6 +99,9 @@ async function openTopic(
 const override = (page: Page, major: string) =>
   page.get<HTMLInputElement>(`input[aria-label="${major}的覆盖值"]`)
 
+/** The code of the status is only shown when the administrator points at it */
+const statusCode = (page: Page) => page.get('.el-descriptions .el-tag').attributes('title')
+
 const row = (page: Page, text: string) =>
   page.findAll('.el-table tbody tr').find((found) => found.text().includes(text))!
 
@@ -106,12 +109,13 @@ const row = (page: Page, text: string) =>
 const round = (page: Page, no: number) =>
   page.findAll('form').find((form) => form.text().startsWith(`第 ${no} 轮`))!
 
-it('显示题目的全部字段，教师填写的内容只作为文字显示', async () => {
+it('显示题目的全部字段，教师填写的内容只作为文字显示；导航标出“题目”', async () => {
   const { page } = await openTopic()
+  expect(page.findAll('nav [aria-current]').map((link) => link.text())).toEqual(['题目'])
 
   for (const text of [
     '王老师（t01）',
-    '已通过（APPROVED）',
+    '已通过',
     '应用研究',
     '科研项目',
     '软件工程、网络工程',
@@ -121,6 +125,7 @@ it('显示题目的全部字段，教师填写的内容只作为文字显示', a
   ]) {
     expect(page.get('.el-descriptions').text()).toContain(text)
   }
+  expect(statusCode(page)).toBe('APPROVED')
   expect(page.get('[role="menuitem"].is-active').text()).toBe('批次')
   const history = page.findAll('main a').find((link) => link.text() === '本题的流水')!
   expect(history.attributes('href')).toBe('/admin/batches/7/logs?topicId=5')
@@ -143,7 +148,7 @@ describe('审核', () => {
     await click(button(page, text))
 
     expect(writes()).toEqual([{ url: '/api/admin/topics/5/review', body }])
-    expect(page.get('.el-descriptions').text()).toContain(after)
+    expect(statusCode(page)).toBe(after)
     expect(page.findAll('h2').map((found) => found.text())).not.toContain('审核')
   })
 
@@ -155,7 +160,7 @@ describe('审核', () => {
 
     await click(button(page, '通过'))
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
   })
 })
 
@@ -175,7 +180,8 @@ describe('撤下', () => {
     await click(button(page, '确定'))
 
     expect(writes().map(({ url }) => url)).toEqual(['/api/admin/topics/5/withdraw'])
-    expect(page.text()).toContain('已撤下（WITHDRAWN）')
+    expect(page.get('.el-descriptions').text()).toContain('已撤下')
+    expect(statusCode(page)).toBe('WITHDRAWN')
     expect(page.get('main').text()).not.toContain('撤下题目')
   })
 
@@ -185,6 +191,15 @@ describe('撤下', () => {
     expect(button(page, '撤下题目').element.disabled).toBe(true)
     expect(page.text()).toContain('题目上有录取，须先解除录取')
   })
+})
+
+it('批次结束后不能修改，在页面顶部说明一次原因', async () => {
+  const { page } = await openTopic(undefined, {}, () => ({ ...started(), status: 'CLOSED' }))
+
+  expect(page.get('main > .el-alert').text()).toBe('批次已结束，不能再修改')
+  expect(field(page, '容量').element.disabled).toBe(true)
+  expect(override(page, '软件工程').element.disabled).toBe(true)
+  expect(page.get('main').text()).not.toContain('撤下题目')
 })
 
 describe('容量', () => {
@@ -212,7 +227,7 @@ describe('容量', () => {
     await field(page, '容量').setValue('2')
     await click(button(page, '保存容量'))
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
   })
 
   it('草稿不能调整容量，也还没有专业配额，并说明原因', async () => {
@@ -240,6 +255,7 @@ describe('专业配额', () => {
       'PUT /api/admin/topics/5/major-quotas': () => ({ status: 200, body: quotas() }),
     })
 
+    expect(page.get('main').text()).not.toContain('保存配额')
     await override(page, '网络工程').setValue('')
     await click(button(page, '保存配额'))
     expect(writes()).toHaveLength(0)

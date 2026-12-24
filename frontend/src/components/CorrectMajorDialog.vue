@@ -50,7 +50,7 @@ async function save(reason: string) {
         <el-radio value="batch" :disabled="!!frozen">本批次名单中的专业</el-radio>
         <el-radio value="person">人员的专业</el-radio>
       </el-radio-group>
-      <div v-if="frozen" class="reason">{{ frozen }}</div>
+      <div v-if="frozen" class="hint reason">{{ frozen }}</div>
     </el-form-item>
     <el-form-item :label="`改为（现为 ${present.name}）`" :error="errors.majorId">
       <el-select v-model="majorId" filterable placeholder="请选择专业">
@@ -67,13 +67,7 @@ async function save(reason: string) {
 </template>
 
 <style scoped>
-p {
-  margin-top: 0;
-}
-
 .reason {
   width: 100%;
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
 }
 </style>

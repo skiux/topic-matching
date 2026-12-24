@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import type { BatchDetails } from '@/api/batches'
+import BatchTitle from '@/components/BatchTitle.vue'
 import PageNav from '@/components/PageNav.vue'
+import { presentWindow } from '@/utils/batch'
 
-/** For administrators: the name of a batch and the links between its pages */
+/** For administrators: a batch, its present stage and the links between its pages */
 defineProps<{ batch: BatchDetails }>()
 
 const PAGES = [
@@ -19,6 +21,7 @@ const PAGES = [
 </script>
 
 <template>
-  <h1>{{ batch.name }}</h1>
-  <PageNav :id="batch.id" :pages="PAGES" />
+  <BatchTitle :batch="batch" :code="batch.status" :end-at="presentWindow(batch)?.endAt">
+    <PageNav :id="batch.id" :pages="PAGES" />
+  </BatchTitle>
 </template>

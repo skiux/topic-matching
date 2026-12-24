@@ -28,14 +28,14 @@ function freeze() {
   <el-dialog
     :model-value="true"
     title="冻结并生成方案"
-    width="480px"
+    width="520px"
     :close-on-click-modal="false"
     @update:model-value="emit('close')"
   >
-    <p>
-      冻结后系统保存数据快照，用种子算出方案。种子在第一次冻结时生成，之后不变。提交或作废方案之前，名额、题目、录取和参与名单都不能修改。
-    </p>
-    <el-form label-position="top" @submit.prevent="freeze">
+    <el-form id="freeze-form" label-position="top" @submit.prevent="freeze">
+      <p>
+        冻结后系统保存数据快照，用种子算出方案。种子在第一次冻结时生成，之后不变。提交或作废方案之前，名额、题目、录取和参与名单都不能修改。
+      </p>
       <el-form-item
         v-if="isShort(supply)"
         label="名额不足，仍要冻结的原因"
@@ -43,14 +43,12 @@ function freeze() {
       >
         <el-input v-model="reason" type="textarea" maxlength="500" show-word-limit required />
       </el-form-item>
-      <el-button type="primary" native-type="submit" :loading="submitting">确认冻结</el-button>
-      <el-button @click="emit('close')">取消</el-button>
     </el-form>
+    <template #footer>
+      <el-button :disabled="submitting" @click="emit('close')">取消</el-button>
+      <el-button type="primary" native-type="submit" form="freeze-form" :loading="submitting"
+        >确认冻结</el-button
+      >
+    </template>
   </el-dialog>
 </template>
-
-<style scoped>
-p {
-  margin-top: 0;
-}
-</style>

@@ -90,6 +90,8 @@ const FINAL_1 = '最终结果，第 1 版，2027-05-11 09:00'
 const FINAL_2 = '最终结果，第 2 版，2027-05-12 09:00'
 const PUBLISH = '发布第 1 轮公示'
 const PUBLISH_FINAL = '发布最终公示'
+/** Once the results have been published */
+const PUBLISH_AGAIN = '发布新版本'
 const EXPORT = '导出结果'
 const CLOSE = '结束批次'
 
@@ -134,8 +136,8 @@ async function openPublications(
 }
 
 /** Presses a button and confirms */
-async function confirm(page: Page, text: string) {
-  await click(button(page, text))
+async function confirm(page: Page, text: string, part = page) {
+  await click(button(part, text))
   await click(button(page, '确定'))
   // Otherwise the next confirmation would find the buttons of this one
   await vi.waitFor(() => expect(page.find('.el-message-box').exists()).toBe(false))
@@ -145,7 +147,16 @@ const publish = (page: Page) => confirm(page, PUBLISH)
 
 const main = (page: Page) => page.get('main').text()
 const chosen = (page: Page) => page.get('.el-select').text()
-const message = (page: Page) => page.get('[role="alert"]').text()
+/** The texts of the cells of a table */
+const cellsOf = (table: Pick<Page, 'findAll'>) =>
+  table.findAll('tbody td').map((cell) => cell.text())
+/** What has been published and what can be done, a row for each kind of results */
+const overview = (page: Page) =>
+  page
+    .get('main .el-table')
+    .findAll('tbody tr')
+    .map((row) => row.findAll('td').map((cell) => cell.text()))
+const message = (page: Page) => page.get('.el-message').text()
 /** The buttons that can be used */
 const enabled = (page: Page) =>
   page.findAll('main button:not(:disabled)').map((found) => found.text())
@@ -154,7 +165,11 @@ describe('管理员发布公示', () => {
   it('双选轮结算后才能发布，之前说明原因；调剂轮没有发布按钮（AC-63 ①）', async () => {
     const { page } = await openPublications([])
 
-    expect(main(page)).toMatch(/发布第 1 轮公示\s*发布第 2 轮公示\s*结算后可以发布\s*最终结果/)
+    expect(overview(page).slice(0, 2)).toEqual([
+      ['第 1 轮双选', '待发布', '—', '—', PUBLISH],
+      ['第 2 轮双选', '未发布', '—', '—', '结算后可以发布'],
+    ])
+    expect(overview(page)).toHaveLength(3)
     expect(main(page)).toContain('暂无公示')
     expect(enabled(page)).toEqual([PUBLISH])
   })
@@ -166,7 +181,7 @@ describe('管理员发布公示', () => {
       return { status: 200, body: version(2) }
     })
 
-    await click(button(page, PUBLISH))
+    await click(button(page, PUBLISH_AGAIN))
     expect(page.get('.el-message-box').text()).toContain(
       '公示对本批次的全部学生和教师可见，发布后不能撤回，之后的修改只能发布新版本',
     )
@@ -175,7 +190,14 @@ describe('管理员发布公示', () => {
 
     expect(writes()).toHaveLength(1)
     expect(chosen(page)).toBe(VERSION_2)
-    expect(page.findAll('tbody td').map((cell) => cell.text())).toEqual([
+    expect(overview(page)[0]).toEqual([
+      '第 1 轮双选',
+      '已发布',
+      '第 2 版',
+      '2027-03-12 09:00',
+      PUBLISH_AGAIN,
+    ])
+    expect(cellsOf(page.findAll('main .el-table')[1]!)).toEqual([
       '2023002',
       '张三',
       '软件工程',
@@ -184,7 +206,7 @@ describe('管理员发布公示', () => {
       '李老师',
       '第 1 轮双选',
     ])
-    expect(page.find('[role="alert"]').exists()).toBe(false)
+    expect(page.find('.el-message').exists()).toBe(false)
   })
 
   it('取消确认时不发布', async () => {
@@ -203,7 +225,7 @@ describe('管理员发布公示', () => {
     }))
     await choose(page, '公示', VERSION_1)
 
-    await publish(page)
+    await confirm(page, PUBLISH_AGAIN)
 
     expect(message(page)).toBe('第 1 轮公示的结果没有变化，没有产生新版本')
     expect(chosen(page)).toBe(VERSION_2)
@@ -236,10 +258,10 @@ describe('管理员发布公示', () => {
       () => batch,
     )
 
-    await publish(page)
+    await confirm(page, PUBLISH_AGAIN)
 
     expect(message(page)).toContain('当前阶段不允许此操作')
-    expect(button(page, PUBLISH).element.disabled).toBe(true)
+    expect(enabled(page)).not.toContain(PUBLISH_AGAIN)
     expect(main(page)).toContain('批次已结束，不能再发布')
     expect(chosen(page)).toBe(VERSION_1)
   })
@@ -266,9 +288,14 @@ describe('最终结果', () => {
   it('调剂结束前不能发布、导出和结束，并说明原因（AC-72 ①、AC-73 ①）', async () => {
     const { page } = await openPublications([])
 
-    expect(main(page)).toMatch(
-      /发布最终公示\s*调剂结束后可以发布\s*导出结果\s*调剂结束后可以导出\s*结束批次\s*发布最终公示后可以结束/,
-    )
+    expect(overview(page).at(-1)).toEqual([
+      '最终结果',
+      '未发布',
+      '—',
+      '—',
+      '调剂结束后可以发布和导出',
+    ])
+    expect(main(page)).toContain('发布最终公示后可以结束批次')
     expect(enabled(page)).toEqual([PUBLISH])
   })
 
@@ -279,7 +306,8 @@ describe('最终结果', () => {
 
     expect(urls()).toContain('/api/admin/batches/7/participants?matchStatus=MANUAL&page=1&size=1')
     expect(main(page)).toContain('还有 2 名学生待指派，在人工兜底页面处理后可以发布')
-    expect(page.get('main p a').attributes('href')).toBe('/admin/batches/7/fallback')
+    expect(main(page)).toContain('处理待指派的学生并发布新的最终公示后可以结束批次')
+    expect(page.get('main tbody a').attributes('href')).toBe('/admin/batches/7/fallback')
     expect(enabled(page)).toEqual([PUBLISH, '发布第 2 轮公示', EXPORT])
   })
 
@@ -323,7 +351,12 @@ describe('最终结果', () => {
     expect(enabled(page)).toContain(CLOSE)
 
     await vi.waitFor(() => expect(page.find('.el-message-box').exists()).toBe(false))
-    await confirm(page, PUBLISH_FINAL)
+    // The first round has been published as well
+    await confirm(
+      page,
+      PUBLISH_AGAIN,
+      page.findAll('main .el-table')[0]!.findAll('tbody tr').at(-1),
+    )
     expect(chosen(page)).toBe(FINAL_2)
     await choose(page, '公示', FINAL_1)
     expect(main(page)).toContain('已有更新的版本')
@@ -334,7 +367,7 @@ describe('最终结果', () => {
       [PUBLICATIONS]: () => ({ status: 200, body: finalVersion(1) }),
     })
 
-    await confirm(page, PUBLISH_FINAL)
+    await confirm(page, PUBLISH_AGAIN)
 
     expect(message(page)).toBe('最终公示的结果没有变化，没有产生新版本')
     expect(chosen(page)).toBe(FINAL_1)
@@ -382,7 +415,7 @@ describe('最终结果', () => {
       '/api/publications?batchId=7',
     ])
 
-    await confirm(page, PUBLISH_FINAL)
+    await confirm(page, PUBLISH_AGAIN)
     await confirm(page, CLOSE)
     expect(main(page)).toContain('批次已结束')
   })

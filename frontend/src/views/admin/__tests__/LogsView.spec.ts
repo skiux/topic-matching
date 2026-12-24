@@ -51,6 +51,7 @@ async function openLogs(respond: () => FakeResponse | Promise<FakeResponse>, con
   const requests = fakeServer({
     'GET /api/auth/me': () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } }),
     'GET /api/admin/batches/7': () => ({ status: 200, body: started() }),
+    'GET /api/admin/majors': () => ({ status: 200, body: [{ id: 1, name: '软件工程' }] }),
     'GET /api/admin/operation-logs': respond,
   })
   const page = await openApp(PATH + conditions)
@@ -109,9 +110,9 @@ describe('业务流水', () => {
     expect(column(page, '学生')).toEqual(Array(3).fill('2023001 张三'))
     expect(column(page, '题目')).toEqual(Array(3).fill('图像检索'))
     expect(column(page, '变更')).toEqual([
-      'APPLICATION 11\nstatus: SUBMITTED',
-      'ADMISSION 12\nstatus: PENDING\nstudent: UNMATCHED → MATCHED\napplication: SUBMITTED → ADMITTED',
-      'ADMISSION 12\nstatus: PENDING → EFFECTIVE\napplication: ADMITTED → CONFIRMED',
+      '志愿（编号 11）\n状态：已提交',
+      '录取（编号 12）\n状态：待确认\n学生：未匹配 → 已匹配\n志愿：已提交 → 已录取，待确认',
+      '录取（编号 12）\n状态：待确认 → 已生效\n志愿：已录取，待确认 → 已确认',
     ])
   })
 
@@ -120,40 +121,158 @@ describe('业务流水', () => {
       answer([
         admissionLog(1, { actor: null, action: 'CANCEL_ADMISSION', reasonCode: 'CONFIRM_TIMEOUT' }),
         log(2, { actor: null, reasonCode: 'ALLOCATION_SNAPSHOT_MISMATCH' }),
+        log(5, { reasonCode: 'SOMETHING_NEW' }),
         admissionLog(3, { reasonCode: 'ADMIN_REVOKED', reason: '<b>录错了学生</b>' }),
         log(4, { reason: '扩招' }),
       ]),
     )
 
-    expect(column(page, '操作者')).toEqual(['系统', '系统', 'admin', 'admin'])
+    expect(column(page, '操作者')).toEqual(['系统', '系统', 'admin', 'admin', 'admin'])
     expect(column(page, '原因')).toEqual([
       '逾期未确认',
-      'ALLOCATION_SNAPSHOT_MISMATCH',
+      '数据与快照不一致',
+      'SOMETHING_NEW',
       '管理员解除录取：<b>录错了学生</b>',
       '扩招',
     ])
   })
 
-  it('没有变化的值只显示一次，去掉的显示为“—”；时间窗等较长的内容折叠，其中的时间也是北京时间', async () => {
-    const stage = { roundNo: 1, stage: 'FILLING' }
-    const stages = (endAt: string) => [{ ...stage, startAt: '2027-01-01T01:00:00Z', endAt }]
+  it('没有变化的值只显示一次，去掉的显示为“—”；专业和教师显示名称，没有名称的字段和代码原样显示', async () => {
     const { page } = await openLogs(() =>
       answer([
         log(1, {
-          before: { stage, stages: stages('2027-01-04T01:00:00Z') },
-          after: { stage, stages: stages('2027-01-05T01:00:00Z') },
+          entityType: 'MAJOR_QUOTA',
+          entityName: '软件工程',
+          before: { override: 3, calculated: 2 },
+          after: { calculated: 2 },
         }),
-        log(2, { before: { override: 3, calculated: 2 }, after: { calculated: 2 } }),
+        log(2, {
+          entityType: 'TEACHER_QUOTA',
+          entityName: '陈明',
+          before: null,
+          after: { capacity: 5 },
+        }),
+        log(3, {
+          entityType: 'PARTICIPANT',
+          before: { majorId: 1, status: 'UNMATCHED' },
+          after: { majorId: 2, status: 'NEW_STATUS', newField: true },
+        }),
       ]),
     )
 
-    const window = '{ roundNo: 1, stage: FILLING, startAt: 2027-01-01 09:00:00, endAt:'
     expect(column(page, '变更')).toEqual([
-      'TOPIC 5\nstage: { roundNo: 1, stage: FILLING }\n' +
-        `stages[ ${window} 2027-01-04 09:00:00 } ] → [ ${window} 2027-01-05 09:00:00 } ]`,
-      'TOPIC 5\ncalculated: 2\noverride: 3 → —',
+      '专业配额：软件工程（编号 5）\n计算配额：2\n覆盖值：3 → —',
+      '教师名额：陈明（编号 5）\n名额：5',
+      '参与学生（编号 5）\n专业：软件工程 → 2\n状态：未匹配 → NEW_STATUS\nnewField：是',
     ])
-    expect(page.findAll('summary').map((found) => found.text())).toEqual(['stages'])
+  })
+
+  it('推进阶段时只列出有变化的时间窗，时间是北京时间，多项变化折叠', async () => {
+    const stages = (endAt: string, startAt: string) => [
+      { roundNo: null, stage: 'TOPIC_REVIEW', startAt: '2026-12-25T01:00:00Z', endAt },
+      { roundNo: 1, stage: 'FILLING', startAt, endAt: '2027-01-05T01:00:00Z' },
+    ]
+    const planned = '2027-01-01T01:00:00Z'
+    const advanced = '2026-12-31T01:00:00.123Z'
+    const { page } = await openLogs(() =>
+      answer([
+        log(1, {
+          action: 'ADVANCE_STAGE',
+          entityType: 'ROUND',
+          before: {
+            stage: { roundNo: null, stage: 'TOPIC_REVIEW' },
+            stages: stages(planned, planned),
+          },
+          after: { stage: { roundNo: 1, stage: 'FILLING' }, stages: stages(advanced, advanced) },
+        }),
+      ]),
+    )
+
+    const change = '2027-01-01 09:00:00 → 2026-12-31 09:00:00'
+    expect(column(page, '变更')).toEqual([
+      '轮次（编号 5）\n阶段：出题与审核期 → 第 1 轮填报\n' +
+        `时间窗出题与审核期结束：${change} 第 1 轮填报开始：${change}`,
+    ])
+    expect(page.findAll('summary').map((found) => found.text())).toEqual(['时间窗'])
+  })
+
+  it('修改轮次设置时只列出有变化的设置；增加一轮时调剂轮没有变化', async () => {
+    const dual = (preferenceLimit: number) => ({ preferenceLimit, defaultApplicationLimit: 6 })
+    const allocation = { preferenceLimit: 3, defaultApplicationLimit: null }
+    const { page } = await openLogs(() =>
+      answer([
+        log(1, {
+          entityType: 'BATCH',
+          before: { rounds: [dual(3), allocation] },
+          after: { rounds: [dual(2), allocation] },
+        }),
+        log(2, {
+          entityType: 'BATCH',
+          before: { rounds: [dual(2), allocation] },
+          after: { rounds: [dual(2), dual(1), { ...allocation, defaultApplicationLimit: 9 }] },
+        }),
+      ]),
+    )
+
+    expect(column(page, '变更')).toEqual([
+      '批次（编号 5）\n轮次设置：第 1 轮志愿个数上限：3 → 2',
+      '批次（编号 5）\n轮次设置第 2 轮志愿个数上限：1 第 2 轮每题默认选报上限：6 ' +
+        '调剂轮每题默认选报上限：— → 9',
+    ])
+  })
+
+  it('页面不认识的操作、对象和阶段显示为代码，空的列表显示为“无”', async () => {
+    const { page } = await openLogs(() =>
+      answer([
+        {
+          ...log(1, {
+            before: null,
+            after: { stage: { roundNo: 1, stage: 'NEW_STAGE' }, shortMajors: [] },
+          }),
+          action: 'NEW_ACTION' as OperationLog['action'],
+          entityType: 'NEW_ENTITY' as OperationLog['entityType'],
+        },
+      ]),
+    )
+
+    expect(column(page, '操作')).toEqual(['NEW_ACTION'])
+    expect(column(page, '变更')).toEqual([
+      'NEW_ENTITY（编号 5）\n阶段：第 1 轮NEW_STAGE\n名额不足的专业：无',
+    ])
+  })
+
+  it('冻结调剂时显示运行摘要和与上次冻结的差异', async () => {
+    const { page } = await openLogs(() =>
+      answer([
+        log(1, {
+          action: 'FREEZE_ALLOCATION',
+          entityType: 'ALLOCATION_RUN',
+          before: { stage: 'PREF_CLOSED' },
+          after: {
+            stage: 'FROZEN',
+            status: 'PLANNED',
+            inputSha256: 'a'.repeat(64),
+            inputDifference: {
+              students: { added: [{ studentId: 3, majorId: 1 }] },
+              preferences: { removed: [{ applicationId: 7, rank: 2 }] },
+            },
+          },
+        }),
+        log(2, {
+          action: 'COMMIT_ALLOCATION',
+          entityType: 'ALLOCATION_RUN',
+          before: null,
+          after: { preferences: 9, inputDifference: {} },
+        }),
+      ]),
+    )
+
+    expect(column(page, '变更')).toEqual([
+      '调剂方案（编号 5）\n阶段：待冻结 → 已冻结\n状态：待提交\n' +
+        `输入数据的摘要${'a'.repeat(64)}\n` +
+        '与上次冻结的差异学生：增加 学生编号 3，专业 软件工程 志愿：减少 志愿编号 7，志愿序号 2',
+      '调剂方案（编号 5）\n志愿命中：9\n与上次冻结的差异：没有变化',
+    ])
   })
 
   it('学号、题目和页码保存在地址中，改变条件后回到第一页；题目来自链接，可以去掉', async () => {

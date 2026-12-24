@@ -30,10 +30,11 @@ it('题目列表显示教师、状态和占用，并链接到题目', async () =
   expect(page.findAll('tbody td').map((cell) => cell.text())).toEqual([
     '<b>图像检索</b>',
     '王老师（t01）',
-    '待审核（PENDING_REVIEW）',
+    '待审核',
     '2',
     '1',
   ])
+  expect(page.get('tbody .el-tag').attributes('title')).toBe('PENDING_REVIEW')
   expect(page.get('tbody a').attributes('href')).toBe('/admin/topics/5')
   expect(page.get('nav [aria-current="page"]').text()).toBe('题目')
 })
@@ -41,7 +42,7 @@ it('题目列表显示教师、状态和占用，并链接到题目', async () =
 it('题目列表按状态和关键字筛选，在服务端分页', async () => {
   const { page, lists } = await openTopics()
 
-  await choose(page, '状态', '已撤下（WITHDRAWN）')
+  await choose(page, '状态', '已撤下')
   await field(page, '名称、工号或姓名包含').setValue(' t01 ')
   await click(button(page, '查询'))
   await click(page.get('.el-pagination .btn-next'))

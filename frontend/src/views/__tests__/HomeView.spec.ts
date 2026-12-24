@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { flushPromises } from '@vue/test-utils'
 import type { StudentAdmission } from '@/api/studentAdmissions'
 import type { StudentApplication } from '@/api/studentApplications'
 import type { TeacherApplications } from '@/api/teacherApplications'
@@ -49,9 +50,9 @@ describe('首页', () => {
     expect(
       page.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text())),
     ).toEqual([
-      ['2028 届', '第 1 轮填报 2099-01-04 00:30（北京时间）截止', ''],
-      ['2027 届', '出题与审核期', ''],
-      ['2026 届', '已结束', ''],
+      ['2028 届', '第 1 轮填报', '2099-01-04 00:30（北京时间）截止'],
+      ['2027 届', '出题与审核期', '—'],
+      ['2026 届', '已结束', '—'],
     ])
   })
 
@@ -78,7 +79,24 @@ describe('首页', () => {
     const page = await openHome('TEACHER', problem(500, 'INTERNAL_ERROR'))
 
     expect(page.text()).toContain('操作失败，请稍后重试（追踪号：trace-1）')
-    expect(page.text()).not.toContain('暂无批次')
+    expect(page.get('main').text()).toBe('批次')
+  })
+
+  it('批次和待办一起出现，已显示的批次不会被待办挤开；待办加载失败时仍列出批次', async () => {
+    let respond!: (response: FakeResponse) => void
+    fakeServer({
+      'GET /api/auth/me': () => ({ status: 200, body: { username: 'user', role: 'TEACHER' } }),
+      'GET /api/batches': () => ({ status: 200, body: BATCHES.slice(0, 1) }),
+      'GET /api/teacher/applications': () => new Promise((resolve) => (respond = resolve)),
+    })
+    const page = await openApp('/teacher')
+    expect(page.find('tbody tr').exists()).toBe(false)
+
+    respond(problem(500, 'INTERNAL_ERROR'))
+    await flushPromises()
+
+    expect(page.text()).toContain('操作失败，请稍后重试')
+    expect(page.get('tbody tr').text()).toContain('2028 届')
   })
 })
 
@@ -114,13 +132,16 @@ const returned = (fields: Partial<StudentApplication> = {}): StudentApplication 
   ...fields,
 })
 
-/** The to-dos on the page with their links */
+/** The to-dos on the page with their links, and which of them stand out */
 async function openToDos(role: 'STUDENT' | 'TEACHER', bodies: Record<string, unknown>) {
   const requests = fakeServer({
     'GET /api/auth/me': () => ({ status: 200, body: { username: '2023', role } }),
     'GET /api/batches': () => ({
       status: 200,
-      body: [batch(7, '2027 届', { roundNo: 1, stage: 'CONFIRMING' }, null)],
+      body: [
+        batch(8, '2028 届', null, null),
+        batch(7, '2027 届', { roundNo: 1, stage: 'CONFIRMING' }, null),
+      ],
     }),
     ...Object.fromEntries(
       Object.entries(bodies).map(([request, body]) => [request, () => ({ status: 200, body })]),
@@ -128,8 +149,12 @@ async function openToDos(role: 'STUDENT' | 'TEACHER', bodies: Record<string, unk
   })
   const page = await openApp('/')
   const toDos = page
-    .findAll('tbody tr td:last-child a')
-    .map((link) => [link.text(), link.attributes('href')])
+    .findAll('main li a')
+    .map((link) => [
+      link.text(),
+      link.attributes('href'),
+      link.classes('open') ? '现在可以处理' : '',
+    ])
   return { toDos, requests }
 }
 
@@ -148,8 +173,9 @@ describe('待办', () => {
 
     expect(toDos).toEqual([
       [
-        '题目“选题系统”的录取待确认。请在 2027-03-10 12:00（北京时间）前确认，逾期未确认的录取会被取消',
+        '2027 届 题目“选题系统”的录取待确认。请在 2027-03-10 12:00（北京时间）前确认，逾期未确认的录取会被取消',
         '/student/batches/7/admissions',
+        '现在可以处理',
       ],
     ])
   })
@@ -165,8 +191,8 @@ describe('待办', () => {
     )
 
     expect(toDos).toEqual([
-      ['题目“编译器”被教师退回：<i>人数</i>已满', '/student/batches/7/applications'],
-      ['题目“数据库”被教师退回', '/student/batches/7/applications'],
+      ['2027 届 题目“编译器”被教师退回：<i>人数</i>已满', '/student/batches/7/applications', ''],
+      ['2027 届 题目“数据库”被教师退回', '/student/batches/7/applications', ''],
     ])
   })
 
@@ -178,10 +204,14 @@ describe('待办', () => {
 
   it('教师看到本段待处理的申请数，时间已过时说明已截止（AC-78 ②）', async () => {
     const { toDos, requests } = await teacher(3, true)
-    expect(toDos).toEqual([['本段有 3 份申请待处理', '/teacher/batches/7/applications']])
+    expect(toDos).toEqual([
+      ['2027 届 本段有 3 份申请待处理', '/teacher/batches/7/applications', '现在可以处理'],
+    ])
     expect(requests.at(-1)!.url).toContain('batchId=7&decidableOnly=true')
 
-    expect((await teacher(2, false)).toDos[0]![0]).toBe('本段已截止，有 2 份申请没有处理')
+    expect((await teacher(2, false)).toDos).toEqual([
+      ['2027 届 本段已截止，有 2 份申请没有处理', '/teacher/batches/7/applications', ''],
+    ])
     expect((await teacher(0, true)).toDos).toEqual([])
   })
 })

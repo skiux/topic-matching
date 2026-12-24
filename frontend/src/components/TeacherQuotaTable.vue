@@ -49,24 +49,21 @@ function saveAll() {
 </script>
 
 <template>
-  <p class="hint">
-    未设置名额的教师不参加本批次。名额不能低于已占用的数量和有效题目（待审核、已通过）的容量之和；轮次进行中只能调增。
-  </p>
+  <el-alert v-if="frozen" type="info" show-icon :closable="false" :title="frozen" />
   <el-form inline @submit.prevent="search">
     <el-form-item label="工号或姓名包含">
       <el-input v-model="keyword" :disabled="unsaved" autocomplete="off" />
     </el-form-item>
     <el-form-item>
       <el-button native-type="submit" :disabled="unsaved" :loading="loading">查询</el-button>
-      <span v-if="unsaved" class="hint">有未保存的修改，请先保存或放弃，再查询或换页</span>
     </el-form-item>
   </el-form>
 
-  <el-form v-if="list" @submit.prevent="saveAll">
+  <el-form v-if="list" class="quotas" @submit.prevent="saveAll">
     <el-table :data="list.items" row-key="teacherId" empty-text="没有符合条件的教师">
-      <el-table-column prop="teacherNo" label="工号" />
-      <el-table-column prop="name" label="姓名" />
-      <el-table-column label="名额" width="260">
+      <el-table-column prop="teacherNo" label="工号" min-width="90" />
+      <el-table-column prop="name" label="姓名" min-width="100" />
+      <el-table-column label="名额" width="180">
         <template #default="{ row }">
           <el-input-number
             :model-value="valueOf(row as TeacherQuota)"
@@ -80,44 +77,42 @@ function saveAll() {
           <div class="error">{{ errorOf(row as TeacherQuota) }}</div>
         </template>
       </el-table-column>
-      <el-table-column prop="occupied" label="已占用" />
-      <el-table-column prop="topicCapacity" label="有效题目的容量之和" />
+      <el-table-column prop="occupied" label="已占用" min-width="80" />
+      <el-table-column prop="topicCapacity" label="有效题目的容量之和" min-width="166" />
     </el-table>
     <el-pagination
       v-model:current-page="page"
-      class="pages"
       layout="total, prev, pager, next"
       :page-size="PAGE_SIZE"
       :total="list.total"
       :disabled="loading || unsaved"
       @current-change="load"
     />
-    <p v-if="frozen" class="hint">{{ frozen }}</p>
-    <template v-else>
-      <el-button type="primary" native-type="submit" :disabled="!unsaved" :loading="submitting">
+    <div v-if="!frozen || unsaved">
+      <el-button
+        type="primary"
+        native-type="submit"
+        :disabled="!!frozen || !unsaved"
+        :loading="submitting"
+      >
         保存名额
       </el-button>
       <el-button :disabled="!unsaved || submitting" @click="discard">放弃修改</el-button>
-    </template>
+      <span v-if="unsaved" class="hint">
+        有未保存的修改，请先{{ frozen ? '' : '保存或' }}放弃，再查询或换页
+      </span>
+    </div>
   </el-form>
 </template>
 
 <style scoped>
-.pages {
-  margin: 16px 0;
+.quotas {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.hint {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
-}
-
-span.hint {
+.quotas .hint {
   margin-left: 12px;
-}
-
-.error {
-  font-size: 12px;
-  color: var(--el-color-danger);
 }
 </style>

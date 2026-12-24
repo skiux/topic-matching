@@ -66,7 +66,7 @@ watch([shown, keyword], () => (page.value = 1))
 </script>
 
 <template>
-  <p v-if="publications?.length === 0">暂无公示</p>
+  <p v-if="publications?.length === 0" class="hint">暂无公示</p>
   <template v-if="shown">
     <el-form inline @submit.prevent>
       <el-form-item label="公示">
@@ -84,24 +84,27 @@ watch([shown, keyword], () => (page.value = 1))
       </el-form-item>
       <el-form-item>共 {{ rows.length }} 人</el-form-item>
     </el-form>
-    <p>{{ formatTime(shown.publication.publishedAt) }}（北京时间）发布</p>
-    <p v-if="shown.allocationRuns">调剂共运行 {{ shown.allocationRuns }} 次</p>
-    <p v-if="outdated">已有更新的版本</p>
+    <el-alert v-if="outdated" type="warning" show-icon :closable="false" title="已有更新的版本" />
+    <p class="hint">
+      {{ formatTime(shown.publication.publishedAt) }}（北京时间）发布<template
+        v-if="shown.allocationRuns"
+        >，调剂共运行 {{ shown.allocationRuns }} 次</template
+      >
+    </p>
     <el-table
       :data="rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)"
       empty-text="没有符合条件的学生"
     >
-      <el-table-column prop="studentNo" label="学号" />
-      <el-table-column prop="studentName" label="姓名" />
-      <el-table-column prop="majorName" label="专业" />
-      <el-table-column prop="className" label="班级" />
-      <el-table-column prop="topicTitle" label="题目" min-width="240" />
-      <el-table-column prop="teacherName" label="指导教师" />
-      <el-table-column label="来源" :formatter="sourceName" />
+      <el-table-column prop="studentNo" label="学号" width="110" />
+      <el-table-column prop="studentName" label="姓名" width="80" />
+      <el-table-column prop="majorName" label="专业" min-width="120" />
+      <el-table-column prop="className" label="班级" min-width="100" />
+      <el-table-column prop="topicTitle" label="题目" min-width="200" />
+      <el-table-column prop="teacherName" label="指导教师" width="84" />
+      <el-table-column label="来源" width="125" :formatter="sourceName" />
     </el-table>
     <el-pagination
       v-model:current-page="page"
-      class="pages"
       layout="prev, pager, next"
       :page-size="PAGE_SIZE"
       :total="rows.length"
@@ -113,9 +116,5 @@ watch([shown, keyword], () => (page.value = 1))
 <style scoped>
 .select {
   width: 340px;
-}
-
-.pages {
-  margin-top: 16px;
 }
 </style>

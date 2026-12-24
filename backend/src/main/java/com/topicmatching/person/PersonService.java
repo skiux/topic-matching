@@ -41,6 +41,12 @@ public class PersonService {
         return present(personMapper.selectTeacherId(userId));
     }
 
+    /** The name of the student or teacher behind an account; null for administrators. */
+    @Transactional(readOnly = true)
+    public String getName(long userId) {
+        return personMapper.selectName(userId);
+    }
+
     /** The majors of the participants of the batch. */
     @Transactional(readOnly = true)
     public List<Major> listMajors(long batchId) {

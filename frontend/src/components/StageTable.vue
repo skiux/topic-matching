@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { BatchDetails, StageWindow } from '@/api/batches'
-import { stageText, windowFrozen } from '@/utils/batch'
+import { stageName, windowFrozen } from '@/utils/batch'
+import { formatTime } from '@/utils/time'
 import TimeInput from './TimeInput.vue'
 
 /** The time windows of a batch (FR-01), to be used inside a form */
@@ -14,50 +15,29 @@ const TIMES = [
 </script>
 
 <template>
-  <table>
-    <thead>
-      <tr>
-        <th>阶段</th>
-        <th v-for="{ key, label } in TIMES" :key="key">{{ label }}</th>
-        <th></th>
-      </tr>
-    </thead>
-    <tbody>
-      <tr v-for="(window, i) in stages" :key="stageText(window)">
-        <td>{{ stageText(window) }}</td>
-        <td v-for="{ key, label } in TIMES" :key="key">
+  <el-table :data="stages" :row-key="stageName">
+    <el-table-column label="阶段" min-width="180" :formatter="stageName" />
+    <el-table-column v-for="{ key, label } in TIMES" :key="key" :label="label" min-width="216">
+      <!-- One element in either case: of several ones the table renders a second set, invisible and
+           empty, and a required field in it would keep the form from being submitted -->
+      <template #default="{ row, $index }">
+        <span v-if="windowFrozen(batch, row as StageWindow)">
+          {{ formatTime((row as StageWindow)[key]) }}
+        </span>
+        <div v-else>
           <TimeInput
-            v-model="window[key]"
-            :aria-label="`${stageText(window)}的${label}`"
-            :disabled="!!windowFrozen(batch, window) || undefined"
+            v-model="(row as StageWindow)[key]"
+            :aria-label="`${stageName(row as StageWindow)}的${label}`"
           />
-          <div class="error">{{ errors[`stages[${i}].${key}`] }}</div>
-        </td>
-        <td class="reason">{{ windowFrozen(batch, window) }}</td>
-      </tr>
-    </tbody>
-  </table>
+          <div class="error">{{ errors[`stages[${$index}].${key}`] }}</div>
+        </div>
+      </template>
+    </el-table-column>
+  </el-table>
 </template>
 
 <style scoped>
-table {
-  margin-bottom: 16px;
-  font-size: 14px;
-}
-
-th,
-td {
-  padding: 4px 16px 4px 0;
-  text-align: left;
-}
-
-.error {
-  font-size: 12px;
-  color: var(--el-color-danger);
-}
-
-.reason {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+.el-input {
+  max-width: 220px;
 }
 </style>

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { listBatches, type Batch } from '@/api/batches'
+import BatchTitle from '@/components/BatchTitle.vue'
 import PageNav from '@/components/PageNav.vue'
 import { useAuthStore } from '@/stores/auth'
-import { deadline, presentStage } from '@/utils/batch'
 import { useRefresh } from '@/utils/refresh'
 
 /** For teachers and students: the present stage of a batch and the links between its pages */
@@ -39,17 +39,10 @@ watch(
   () => stage,
   (_, before) => before && load(),
 )
-
-const present = computed(() => {
-  if (!batch.value) return undefined
-  const { name, stageEndAt } = batch.value
-  const end = stageEndAt ? `，${deadline(stageEndAt)}` : ''
-  return `${name}，当前阶段：${presentStage(batch.value)}${end}`
-})
 </script>
 
 <template>
-  <p><RouterLink to="/">返回批次</RouterLink></p>
-  <p v-if="present">{{ present }}</p>
-  <PageNav :id="id" :pages="pages" />
+  <BatchTitle :batch="batch" :end-at="batch?.stageEndAt">
+    <PageNav :id="id" :pages="pages" />
+  </BatchTitle>
 </template>

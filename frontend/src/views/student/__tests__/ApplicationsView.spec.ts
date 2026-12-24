@@ -125,30 +125,33 @@ describe('我的志愿', () => {
       ],
     }))
 
-    expect(main(page)).toContain('本轮已报 1 / 3 个志愿')
+    expect(main(page)).toContain('本轮已报志愿1 / 3')
     expect(
-      page.findAll('section').map((section) => ({
-        title: section.get('h2').text(),
-        rows: section.findAll('tbody tr').map((found) =>
-          found
-            .findAll('td')
-            .slice(0, 5)
-            .map((cell) => cell.text()),
-        ),
-      })),
+      page
+        .findAll('section')
+        .slice(1)
+        .map((section) => ({
+          title: section.get('h2').text(),
+          rows: section.findAll('tbody tr').map((found) =>
+            found
+              .findAll('td')
+              .slice(0, 4)
+              .map((cell) => cell.text()),
+          ),
+        })),
     ).toEqual([
       {
         title: '第 2 轮',
         rows: [
-          ['1', '题目 5', '李老师', '已提交', '第一行\n<b>第二行</b>'],
-          ['—', '题目 4', '李老师', '已撤回', '—'],
+          ['1', '题目 5申请理由：第一行\n<b>第二行</b>', '李老师', '已提交'],
+          ['—', '题目 4', '李老师', '已撤回'],
         ],
       },
       {
         title: '第 1 轮',
         rows: [
-          ['1', '题目 1', '李老师', '已退回（教师退回） 退回理由：<i>人数</i>已满', '—'],
-          ['2', '题目 2', '李老师', '已退回（教师未在本段处理）', '—'],
+          ['1', '题目 1', '李老师', '已退回教师退回退回理由：<i>人数</i>已满'],
+          ['2', '题目 2', '李老师', '已退回教师未在本段处理'],
         ],
       },
     ])
@@ -156,10 +159,18 @@ describe('我的志愿', () => {
   })
 
   it('没有志愿时说明，并链接到可选题目', async () => {
-    const { page } = await openApplications(() => ({ round: null, applications: [] }))
+    const { page } = await openApplications(() => submitted())
 
     expect(main(page)).toContain('还没有填报志愿')
     expect(page.get('main p a[href="/student/batches/7/topics"]').text()).toBe('浏览可选题目')
+    expect(page.find('table').exists()).toBe(false)
+  })
+
+  it('第一轮填报开始前说明题目尚未发布', async () => {
+    const { page } = await openApplications(() => ({ round: null, applications: [] }))
+
+    expect(main(page)).toContain('题目尚未发布，第一轮填报开始后可以填报志愿')
+    expect(main(page)).not.toContain('浏览可选题目')
     expect(page.find('table').exists()).toBe(false)
   })
 
@@ -194,7 +205,7 @@ describe('我的志愿', () => {
       round: round({ activeApplications: 3, unavailableReason: 'PREFERENCE_LIMIT_REACHED' }),
     }))
 
-    expect(main(page)).toContain('本轮已报 3 / 3 个志愿')
+    expect(main(page)).toContain('本轮已报志愿3 / 3')
     expect(main(page)).toContain('已报满 3 个志愿')
     expect(isDisabled(page, '撤回')).toBe(false)
     expect(isDisabled(page, '下移')).toBe(false)
@@ -218,7 +229,7 @@ describe('撤回', () => {
     await click(button(page, '确定'))
 
     expect(writes()).toEqual([{ url: '/api/student/applications/1/withdraw', body: null }])
-    expect(main(page)).toContain('本轮已报 1 / 3 个志愿')
+    expect(main(page)).toContain('本轮已报志愿1 / 3')
     expect(choices(page)).toEqual(['1 题目 2', '— 题目 1'])
     expect(row(page, '题目 1').text()).toContain('已撤回')
     expect(row(page, '题目 1').find('button').exists()).toBe(false)
@@ -236,7 +247,7 @@ describe('撤回', () => {
     await click(button(page, '撤回'))
     await click(button(page, '确定'))
 
-    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+    expect(page.get('.el-message').text()).toContain('当前阶段不允许此操作')
     expect(main(page)).toContain('本轮填报已截止，只能浏览')
     expect(buttons(page)).toEqual([])
   })
@@ -320,7 +331,7 @@ describe('志愿顺序', () => {
     await click(button(page, '下移'))
     await click(button(page, '保存顺序'))
 
-    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.get('.el-message').text()).toContain(detail)
     expect(choices(page)).toEqual(['1 题目 1', '2 题目 3'])
     expect(isDisabled(page, '保存顺序')).toBe(true)
   })
@@ -371,7 +382,7 @@ describe('调剂志愿', () => {
       { url: order, body: { applicationIds: [3, 1, 2] } },
       { url: '/api/student/applications/1/withdraw', body: null },
     ])
-    expect(main(page)).toContain('已报 2 / 3 个调剂志愿')
+    expect(main(page)).toContain('已报调剂志愿2 / 3')
     expect(choices(page)).toEqual(['1 题目 3', '2 题目 2', '— 题目 1'])
 
     present.round = allocationRound({
@@ -383,7 +394,7 @@ describe('调剂志愿', () => {
     await click(button(row(page, '题目 2'), '上移'))
     await click(button(page, '保存顺序'))
 
-    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+    expect(page.get('.el-message').text()).toContain('当前阶段不允许此操作')
     expect(main(page)).toContain('调剂志愿填报已结束，等待调剂结果')
     expect(choices(page)).toEqual(['1 题目 3', '2 题目 2', '— 题目 1'])
     expect(buttons(page)).toEqual([])
@@ -401,7 +412,7 @@ describe('调剂志愿', () => {
         '都不能分配时，从其他可分配的题目中随机抽取一道。',
     )
     expect(main(page)).not.toContain('教师分段处理志愿')
-    expect(headings(page)).toEqual(['调剂志愿', '第 2 轮'])
+    expect(headings(page)).toEqual(['填报情况', '调剂志愿', '第 2 轮'])
   })
 
   it('调剂提交后显示命中和未命中的志愿（AC-17）', async () => {
@@ -418,8 +429,8 @@ describe('调剂志愿', () => {
     }))
 
     expect(main(page)).toContain('调剂已结束')
-    expect(headings(page)).toEqual(['调剂志愿'])
-    expect(row(page, '题目 1').text()).toContain('已撤销（调剂中未命中）')
+    expect(headings(page)).toEqual(['填报情况', '调剂志愿'])
+    expect(row(page, '题目 1').text()).toContain('已撤销调剂中未命中')
     expect(row(page, '题目 2').text()).toContain('已确认')
   })
 

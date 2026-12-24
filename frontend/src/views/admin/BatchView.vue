@@ -10,10 +10,12 @@ import {
 } from '@/api/batches'
 import BatchHeader from '@/components/BatchHeader.vue'
 import AdvanceDialog from '@/components/AdvanceDialog.vue'
+import BatchProgress from '@/components/BatchProgress.vue'
 import ExtendStageDialog from '@/components/ExtendStageDialog.vue'
+import PageSection from '@/components/PageSection.vue'
 import RoundFields from '@/components/RoundFields.vue'
 import StageTable from '@/components/StageTable.vue'
-import { deadline, settingsOf, stageText, statusText } from '@/utils/batch'
+import { roundFrozen, settingsOf } from '@/utils/batch'
 import { confirm, useSubmit } from '@/utils/submit'
 import { formatTime } from '@/utils/time'
 
@@ -46,6 +48,9 @@ const settingsChanged = computed(
   () => !!batch.value && !same(settings.value, settingsOf(batch.value)),
 )
 const stagesChanged = computed(() => !!batch.value && !same(stages.value, batch.value.stages))
+
+/** Once the last round has begun, no round and no time window can be changed any more */
+const fixed = computed(() => !!batch.value && !!roundFrozen(batch.value, batch.value.rounds.at(-1)))
 
 function same(a: unknown, b: unknown) {
   return JSON.stringify(a) === JSON.stringify(b)
@@ -87,6 +92,20 @@ function findWindow(stage: string, roundNo?: number | null) {
   return batch.value?.stages.find((window) => window.stage === stage && window.roundNo === roundNo)
 }
 
+/** Next to the buttons */
+const hint = computed(() => {
+  if (settingsChanged.value || stagesChanged.value) return '有未保存的修改，请先保存或放弃'
+  if (batch.value?.status === 'DRAFT') return '启动前请检查下面的轮次设置和时间窗'
+  return present.value ? '确认前会显示推进的影响' : '当前阶段没有截止时间，确认前会显示推进的影响'
+})
+
+const windowsHint = computed(() => {
+  if (settingsChanged.value) {
+    return '轮次设置有未保存的修改，保存后时间窗可能重新生成；请先保存或放弃'
+  }
+  return batch.value?.status === 'IN_PROGRESS' ? '阶段开始后不能再修改它的时间窗。' : undefined
+})
+
 const dialog = ref<'advance' | 'extend'>()
 
 function changed(data: BatchDetails) {
@@ -111,45 +130,83 @@ async function start() {
 <template>
   <template v-if="batch && settings">
     <BatchHeader :batch="batch" />
-    <p>状态：{{ statusText(batch.status) }}</p>
-    <p v-if="batch.currentStage">
-      当前阶段：{{ stageText(batch.currentStage) }}，{{
-        present ? deadline(present.endAt) : '没有截止时间'
-      }}
-    </p>
-    <p v-if="otherPage">
-      <RouterLink :to="{ name: otherPage.name, params: { id } }">{{ otherPage.text }}</RouterLink>
-    </p>
-    <p v-if="batch.status === 'DRAFT' || nextRound">
-      <el-button
-        v-if="batch.status === 'DRAFT'"
-        type="primary"
-        :disabled="settingsChanged || stagesChanged"
-        :loading="submitting"
-        @click="start"
-      >
-        启动批次
-      </el-button>
-      <template v-else>
+
+    <PageSection title="进度与下一步">
+      <BatchProgress :batch="batch" />
+      <p v-if="otherPage">
+        <RouterLink :to="{ name: otherPage.name, params: { id } }">{{ otherPage.text }}</RouterLink>
+      </p>
+      <p v-else-if="batch.status === 'CLOSED'" class="hint">批次已结束，不能再修改</p>
+      <div v-else class="buttons">
         <el-button
+          v-if="batch.status === 'DRAFT'"
           type="primary"
           :disabled="settingsChanged || stagesChanged"
-          @click="dialog = 'advance'"
+          :loading="submitting"
+          @click="start"
         >
-          推进到下一阶段
+          启动批次
         </el-button>
-        <el-button
-          v-if="present"
-          :disabled="settingsChanged || stagesChanged"
-          @click="dialog = 'extend'"
-        >
-          延长当前阶段
-        </el-button>
-      </template>
-      <span v-if="settingsChanged || stagesChanged" class="reason">
-        有未保存的修改，请先保存或放弃
-      </span>
-    </p>
+        <template v-else-if="nextRound">
+          <el-button
+            type="primary"
+            :disabled="settingsChanged || stagesChanged"
+            @click="dialog = 'advance'"
+          >
+            推进到下一阶段
+          </el-button>
+          <el-button
+            v-if="present"
+            :disabled="settingsChanged || stagesChanged"
+            @click="dialog = 'extend'"
+          >
+            延长当前阶段
+          </el-button>
+        </template>
+        <span class="hint">{{ hint }}</span>
+      </div>
+    </PageSection>
+
+    <PageSection
+      title="轮次设置"
+      :hint="stagesChanged ? '时间窗有未保存的修改，请先保存或放弃' : undefined"
+    >
+      <el-form label-position="top" :disabled="stagesChanged" @submit.prevent="save(settings)">
+        <RoundFields v-model="settings" :batch="batch" :errors="errors" />
+        <div v-if="!fixed" class="buttons">
+          <el-button
+            type="primary"
+            native-type="submit"
+            :disabled="!settingsChanged"
+            :loading="submitting"
+          >
+            保存轮次设置
+          </el-button>
+          <el-button :disabled="!settingsChanged || submitting" @click="show(batch)">
+            放弃修改
+          </el-button>
+        </div>
+      </el-form>
+    </PageSection>
+
+    <PageSection title="时间窗（北京时间）" :hint="windowsHint">
+      <el-form :disabled="settingsChanged" @submit.prevent="save({ ...settingsOf(batch), stages })">
+        <StageTable v-model="stages" :batch="batch" :errors="errors" />
+        <div v-if="!fixed" class="buttons">
+          <el-button
+            type="primary"
+            native-type="submit"
+            :disabled="!stagesChanged"
+            :loading="submitting"
+          >
+            保存时间窗
+          </el-button>
+          <el-button :disabled="!stagesChanged || submitting" @click="show(batch)">
+            放弃修改
+          </el-button>
+        </div>
+      </el-form>
+    </PageSection>
 
     <AdvanceDialog
       v-if="dialog === 'advance' && nextRound"
@@ -167,56 +224,22 @@ async function start() {
       @extended="changed"
       @conflict="reloadAfterConflict"
     />
-
-    <h2>轮次设置</h2>
-    <p v-if="stagesChanged" class="reason">时间窗有未保存的修改，请先保存或放弃</p>
-    <el-form label-width="240px" :disabled="stagesChanged" @submit.prevent="save(settings)">
-      <RoundFields v-model="settings" :batch="batch" :errors="errors" />
-      <template v-if="batch.status !== 'CLOSED'">
-        <el-button
-          type="primary"
-          native-type="submit"
-          :disabled="!settingsChanged"
-          :loading="submitting"
-        >
-          保存轮次设置
-        </el-button>
-        <el-button :disabled="!settingsChanged || submitting" @click="show(batch)">
-          放弃修改
-        </el-button>
-      </template>
-    </el-form>
-
-    <h2>时间窗（北京时间）</h2>
-    <p v-if="settingsChanged" class="reason">
-      轮次设置有未保存的修改，保存后时间窗可能重新生成；请先保存或放弃
-    </p>
-    <el-form :disabled="settingsChanged" @submit.prevent="save({ ...settingsOf(batch), stages })">
-      <StageTable v-model="stages" :batch="batch" :errors="errors" />
-      <template v-if="batch.status !== 'CLOSED'">
-        <el-button
-          type="primary"
-          native-type="submit"
-          :disabled="!stagesChanged"
-          :loading="submitting"
-        >
-          保存时间窗
-        </el-button>
-        <el-button :disabled="!stagesChanged || submitting" @click="show(batch)">
-          放弃修改
-        </el-button>
-      </template>
-    </el-form>
   </template>
 </template>
 
 <style scoped>
-.reason {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
 }
 
-span.reason {
-  margin-left: 12px;
+.buttons .el-button {
+  margin: 0;
+}
+
+form .buttons {
+  margin-top: 16px;
 }
 </style>

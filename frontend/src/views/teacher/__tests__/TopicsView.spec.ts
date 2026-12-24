@@ -75,6 +75,13 @@ async function save(page: Page) {
   await flushPromises()
 }
 
+/** Waits long enough for a dialog that closes by it to be gone */
+async function pressEscape(page: Page) {
+  const event = new KeyboardEvent('keydown', { code: 'Escape', bubbles: true })
+  dialog(page).element.dispatchEvent(event)
+  await new Promise((resolve) => setTimeout(resolve, 100))
+}
+
 const ok = () => ({ status: 200, body: topic() })
 
 describe('我的题目', () => {
@@ -84,8 +91,12 @@ describe('我的题目', () => {
     )
 
     const text = page.get('main').text()
-    expect(text).toContain('名额 3，已占用 1')
-    expect(text).toContain('待审核和已通过的题目容量之和 2')
+    expect(page.findAll('main dl > div').map((figure) => figure.text())).toEqual([
+      '名额3',
+      '已占用1',
+      '待审核和已通过的容量2',
+    ])
+    expect(text).toContain('待审核和已通过的题目容量之和不能超过名额')
     expect(text).toContain('2027-01-01 09:00（北京时间）截止')
     expect(
       row(page)
@@ -211,7 +222,7 @@ describe('我的题目', () => {
 
     await click(row(page), '提交审核')
 
-    expect(page.get('[role="alert"]').text()).toContain('有效题目的容量之和将超过教师名额 3')
+    expect(page.get('.el-message').text()).toContain('有效题目的容量之和将超过教师名额 3')
     expect(row(page).text()).toContain('草稿')
   })
 
@@ -276,6 +287,8 @@ describe('我的题目', () => {
     await click(row(page), '查看')
     expect(field(dialog(page), '名称').element.disabled).toBe(true)
     expect(dialog(page).text()).not.toContain('保存')
+    await pressEscape(page)
+    expect(dialog(page).exists()).toBe(false)
   })
 
   it('填写时题目已经发布（409），提示原因，表单变为只读，输入保留', async () => {
@@ -289,8 +302,10 @@ describe('我的题目', () => {
     present = published(topic({ reviewStatus: 'APPROVED' }))
     await save(page)
 
-    expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+    expect(page.get('.el-message').text()).toContain('当前阶段不允许此操作')
     expect(field(dialog(page), '名称').element.value).toBe('新名称')
     expect(field(dialog(page), '名称').element.disabled).toBe(true)
+    await pressEscape(page)
+    expect(field(dialog(page), '名称').element.value).toBe('新名称')
   })
 })

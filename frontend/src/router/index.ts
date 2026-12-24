@@ -41,6 +41,8 @@ declare module 'vue-router' {
     menu?: string
     /** The path of the entry that a page belongs to if its own path does not extend it */
     menuPath?: string
+    /** The name of the page of a batch that a page belongs to, see PageNav */
+    tab?: string
   }
 }
 
@@ -124,7 +126,7 @@ const router = createRouter({
           name: 'topic',
           component: AdminTopicView,
           props: numericId,
-          meta: { menuPath: '/admin/batches' },
+          meta: { menuPath: '/admin/batches', tab: 'batch-topics' },
         },
         { path: '/admin/imports', component: ImportsView, meta: { menu: '人员导入' } },
         { path: '/admin/users', component: AccountsView, meta: { menu: '账号' } },

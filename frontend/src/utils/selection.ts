@@ -2,21 +2,11 @@ import type { components } from '@/api/schema'
 import { formatTime } from '@/utils/time'
 
 type Schemas = components['schemas']
-type Application = Pick<Schemas['StudentApplicationResponse'], 'status' | 'reasonCode'>
+type ReasonCode = NonNullable<Schemas['StudentApplicationResponse']['reasonCode']>
 type Admission = Pick<Schemas['StudentAdmissionResponse'], 'source' | 'roundNo'>
 
-// The names of SRS 6.1, 6.3 and 6.4, for teachers and students
-
-const APPLICATION_STATUS_NAMES: Record<Application['status'], string> = {
-  SUBMITTED: '已提交',
-  WITHDRAWN: '已撤回',
-  RETURNED: '已退回',
-  ADMITTED: '已录取，待确认',
-  CONFIRMED: '已确认',
-  CANCELLED: '已撤销',
-}
-
-export const REASONS: Record<NonNullable<Application['reasonCode']>, string> = {
+/** The names of the reason codes (SRS 6.3) */
+export const REASONS: Record<ReasonCode, string> = {
   TEACHER: '教师退回',
   PHASE_TIMEOUT: '教师未在本段处理',
   STUDENT_DECLINED: '学生拒绝录取',
@@ -27,28 +17,6 @@ export const REASONS: Record<NonNullable<Application['reasonCode']>, string> = {
   ALLOCATION_CLOSED: '调剂中未命中',
   STUDENT_EXCLUDED: '学生已退出本批次',
 }
-
-/** With the code, for administrators */
-export function applicationStatusText(status: Application['status']): string {
-  return `${APPLICATION_STATUS_NAMES[status]}（${status}）`
-}
-
-export function admissionStatusText(status: Schemas['StudentAdmissionResponse']['status']): string {
-  return `${ADMISSION_STATUS_NAMES[status]}（${status}）`
-}
-
-/** For example 已退回（教师未在本段处理） */
-export function applicationStatus({ status, reasonCode }: Application): string {
-  return `${APPLICATION_STATUS_NAMES[status]}${reasonCode ? `（${REASONS[reasonCode]}）` : ''}`
-}
-
-export const ADMISSION_STATUS_NAMES: Record<Schemas['StudentAdmissionResponse']['status'], string> =
-  {
-    PENDING: '待确认',
-    EFFECTIVE: '已生效',
-    CANCELLED: '已取消',
-    REVOKED: '已解除',
-  }
 
 /** Where an admission comes from, as it is published */
 export function sourceName({ source, roundNo }: Admission): string {

@@ -30,11 +30,14 @@ describe('学生和教师的批次页头', () => {
   ] as const)('%s 看到批次的当前阶段、截止时间和本角色的页面', async (role, titles) => {
     const page = await openPage(role, [batch({ id: 6, name: '2026 届' }), batch()])
 
-    expect(page.get('main').text()).toContain(
-      '2027 届，当前阶段：第 1 轮填报，2099-03-10 12:00（北京时间）截止',
-    )
-    expect(page.findAll('nav a').map((link) => link.text())).toEqual(titles)
-    expect(page.get('nav a[aria-current="page"]').text()).toBe('公示')
+    expect(page.get('h1').text()).toBe('2027 届')
+    expect(page.get('main header .el-tag').text()).toBe('进行中')
+    // The code is for administrators only (SRS 6.1)
+    expect(page.get('main header .el-tag').attributes('title')).toBeUndefined()
+    expect(page.get('main header').text()).toContain('当前阶段：第 1 轮填报')
+    expect(page.get('main header').text()).toContain('2099-03-10 12:00（北京时间）截止')
+    expect(page.findAll('main nav a').map((link) => link.text())).toEqual(titles)
+    expect(page.get('main nav a[aria-current="page"]').text()).toBe('公示')
   })
 
   it('截止时间已过、尚未推进时说明正在等待管理员', async () => {

@@ -45,6 +45,7 @@ function save() {
       <!-- SRS BR-10: at most 6 in the first round -->
       <el-input-number
         v-model="value"
+        class="limit"
         :min="1"
         :max="limit.roundNo === 1 ? 6 : undefined"
         :precision="0"
@@ -53,7 +54,7 @@ function save() {
       />
     </el-form-item>
     <el-form-item>
-      <span v-if="frozen" class="reason"> {{ frozen }}；有效志愿 {{ limit.activeCount }} 个 </span>
+      <span v-if="frozen" class="hint">{{ frozen }}；有效志愿 {{ limit.activeCount }} 个</span>
       <el-button
         v-else
         native-type="submit"
@@ -67,8 +68,8 @@ function save() {
 </template>
 
 <style scoped>
-.reason {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+/* For the placeholder */
+.limit {
+  width: 190px;
 }
 </style>

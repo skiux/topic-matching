@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { fetchTeacherProfile, updateTeacherProfile, type TeacherProfile } from '@/api/profiles'
+import PageSection from '@/components/PageSection.vue'
 import { useSubmit } from '@/utils/submit'
 
 const { submitting, errors, submit } = useSubmit()
@@ -32,11 +33,12 @@ function save() {
 </script>
 
 <template>
-  <p><RouterLink to="/teacher">返回批次</RouterLink></p>
   <h1>个人资料</h1>
-  <template v-if="saved">
-    <p>{{ saved.teacherNo }}，{{ saved.name }}</p>
-    <p>学生在题目详情中可以看到以下内容。</p>
+  <PageSection
+    v-if="saved"
+    :title="`${saved.name}（${saved.teacherNo}）`"
+    hint="学生在题目详情中可以看到以下内容。"
+  >
     <el-form label-position="top" class="form" @submit.prevent="save">
       <el-form-item label="职称" :error="errors.title">
         <el-input v-model="entered.title" maxlength="50" />
@@ -49,7 +51,7 @@ function save() {
       </el-form-item>
       <el-button type="primary" native-type="submit" :loading="submitting">保存</el-button>
     </el-form>
-  </template>
+  </PageSection>
 </template>
 
 <style scoped>

@@ -4,6 +4,7 @@ import static com.topicmatching.support.BrowserClient.json;
 import static com.topicmatching.support.BrowserClient.loginForm;
 import static com.topicmatching.support.BrowserClient.setCookieHeaders;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.entry;
 
 import java.net.http.HttpResponse;
 import java.util.ArrayList;
@@ -32,6 +33,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.support.BrowserClient;
 import com.topicmatching.support.DatabaseCleaner;
+import com.topicmatching.support.TestData;
 import com.topicmatching.user.Role;
 import com.topicmatching.user.UserService;
 
@@ -54,6 +56,9 @@ class SessionAuthenticationTests {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Autowired
+    private TestData testData;
 
     private BrowserClient browser;
 
@@ -83,12 +88,31 @@ class SessionAuthenticationTests {
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(BrowserClient.<Map<String, Object>>json(response, "$"))
-                .isEqualTo(Map.of("username", "T001", "role", "TEACHER"));
+                .containsOnly(entry("username", "T001"), entry("role", "TEACHER"), entry("name", null));
         assertThat(setCookieHeaders(response, "JSESSIONID")).singleElement().asString()
                 .contains("; HttpOnly").contains("; SameSite=Lax").doesNotContain("; Secure");
         HttpResponse<String> me = browser.get("/api/auth/me");
         assertThat(me.statusCode()).isEqualTo(200);
         assertThat(me.body()).isEqualTo(response.body());
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @CsvSource({"TEACHER, 教师 u1", "STUDENT, 学生 u1", "ADMIN,"})
+    @DisplayName("登录和 /me 返回教师或学生的姓名；管理员没有姓名")
+    void nameOfThePerson(Role role, String name) {
+        long userId = switch (role) {
+            case TEACHER -> testData.teacherUser(testData.teacher("u1"));
+            case STUDENT -> testData.studentUser(testData.student("u1", testData.major("软件工程")));
+            case ADMIN -> testData.admin("u1");
+        };
+        userService.updatePassword(userId, "right-password", testData.admin("root-admin"));
+
+        HttpResponse<String> login = browser.login("u1", "right-password");
+        HttpResponse<String> me = browser.get("/api/auth/me");
+
+        assertThat(login.statusCode()).isEqualTo(200);
+        assertThat(BrowserClient.<String>json(login, "$.name")).isEqualTo(name);
+        assertThat(me.body()).isEqualTo(login.body());
     }
 
     @Test

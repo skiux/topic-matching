@@ -64,15 +64,13 @@ describe('参与名单', () => {
     })
 
     const texts = rows(page).map((row) => row.findAll('td').map((cell) => cell.text()))
-    expect(texts[0]!.slice(0, 5)).toEqual([
-      '2023001',
-      '学生1',
-      '软工 1 班',
-      '软件工程',
-      '未匹配（UNMATCHED）',
-    ])
+    expect(texts[0]!.slice(0, 5)).toEqual(['2023001', '学生1', '软工 1 班', '软件工程', '未匹配'])
     expect(texts[1]![3]).toMatch(/^软件工程\s*人员现为 网络工程$/)
-    expect(texts[1]![4]).toBe('已匹配（MATCHED）')
+    expect(texts[1]![4]).toBe('已匹配')
+    expect(page.findAll('tbody .el-tag').map((tag) => tag.attributes('title'))).toEqual([
+      'UNMATCHED',
+      'MATCHED',
+    ])
     const log = rows(page)[1]!.get('a')
     expect(log.text()).toBe('流水')
     expect(log.attributes('href')).toBe('/admin/batches/7/logs?studentNo=2023002')
@@ -83,7 +81,7 @@ describe('参与名单', () => {
 
     await field(page, '学号或姓名包含').setValue(' 张 ')
     await choose(page, '名单中的专业', '网络工程')
-    await choose(page, '匹配状态', '已匹配（MATCHED）')
+    await choose(page, '匹配状态', '已匹配')
     await click(button(page, '查询'))
     await click(page.get('.el-pagination .btn-next'))
 
@@ -194,10 +192,9 @@ describe('补充和删除', () => {
   it('第一轮填报开始后不能导入和删除，并说明原因（AC-51）', async () => {
     const { page } = await openParticipants({ batch: () => inFirstRound('FILLING') })
 
-    expect(button(page, '导入').element.disabled).toBe(true)
+    expect(page.find('input[type="file"]').exists()).toBe(false)
     expect(rows(page)[0]!.text()).not.toContain('删除')
-    const reason = '第一轮填报已经开始，不能再导入或删除参与学生'
-    expect(page.findAll('form')[0]!.text()).toContain(reason)
+    const reason = '第一轮填报已经开始，不能再导入或删除参与学生。'
     expect(page.findAll('p').map((found) => found.text())).toContain(reason)
     expect(button(page, '补充学生').element.disabled).toBe(false)
   })
@@ -244,14 +241,14 @@ describe('标记和取消排除', () => {
       const dialog = page.get('[role="dialog"]')
       expect(dialog.text()).toContain('标记排除：2023001 学生1')
       expect(dialog.text()).toContain('该生已提交的志愿会被取消，之后不参加本批次')
-      await click(button(dialog, '提交'))
+      await click(button(dialog, '确认排除'))
       expect(writes()).toHaveLength(0)
       await field(dialog, '原因').setValue('休学')
-      await click(button(dialog, '提交'))
+      await click(button(dialog, '确认排除'))
 
       expect(writes().map(({ body }) => JSON.parse(body!))).toEqual([{ reason: '休学' }])
       expect(page.find('[role="dialog"]').exists()).toBe(false)
-      expect(status(page)).toBe('已排除（EXCLUDED）')
+      expect(status(page)).toBe('已排除')
     },
   )
 
@@ -275,7 +272,7 @@ describe('标记和取消排除', () => {
     await click(button(dialog, '提交'))
 
     expect(writes().map(({ body }) => JSON.parse(body!))).toEqual([{ reason: '复学' }])
-    expect(status(page)).toBe('未匹配（UNMATCHED）')
+    expect(status(page)).toBe('未匹配')
   })
 
   it('已匹配的学生不能标记排除或删除，说明须先解除录取（AC-71 ③）', async () => {
@@ -301,11 +298,11 @@ describe('标记和取消排除', () => {
 
     await click(button(rows(page)[0]!, '标记排除'))
     await field(page, '原因').setValue('休学')
-    await click(button(page, '提交'))
+    await click(button(page, '确认排除'))
 
     expect(page.get('[role="alert"]').text()).toContain(detail)
     expect(page.find('[role="dialog"]').exists()).toBe(false)
-    expect(status(page)).toBe('已匹配（MATCHED）')
+    expect(status(page)).toBe('已匹配')
   })
 
   it('调剂冻结期间不能取消排除，并说明原因（AC-66）', async () => {
