@@ -118,10 +118,12 @@ class StudentTopicApiTests {
     @DisplayName("AC-57 “本专业配额已满”按本人的专业计算；教师名额用完时题目也已录满，不单列这一原因")
     void countsThePlacesOfTheOwnMajor() {
         long shared = topic("跨专业", 2, computing, software);
-        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota WHERE major_id = ?", software);
+        jdbcTemplate.update("UPDATE topic_major_quota SET override_quota = 1 WHERE topic_id = ?", shared);
+        String oneMajor = "UPDATE topic_major_quota SET occupied = (major_id = ?) WHERE topic_id = ?";
+        jdbcTemplate.update(oneMajor, software, shared);
         assertThatTheReasonsAre(null, null);
 
-        jdbcTemplate.update("UPDATE topic_major_quota SET occupied = effective_quota WHERE topic_id = ?", shared);
+        jdbcTemplate.update(oneMajor, computing, shared);
         assertThatTheReasonsAre(null, "MAJOR_QUOTA_EXHAUSTED");
 
         jdbcTemplate.update("UPDATE topic SET occupied = capacity");

@@ -11,7 +11,7 @@
 | 服务与接口测试 | 业务规则、状态迁移、错误码、权限、流水 | Spring Boot Test、MockMvc | 真实 MySQL 8.4，与生产同版本、同配置 |
 | 并发测试 | 名额和唯一录取的竞争、阶段推进与在途请求、调剂与人工操作 | 自编的 `Race`（多个线程同时起跑），每轮后执行核对 SQL | 同上；本机每个用例连续 50 轮，CI 可手动触发 100 轮 |
 | 随机操作序列 | 任意顺序的合法与非法操作不破坏不变量 | `RandomOperationsTests` | 同上 |
-| 端到端测试 | 只通过接口走完整个批次 | `TwoRoundsEndToEndTests`、`WholeBatchEndToEndTests` | 启动完整应用 |
+| 端到端测试 | 只通过接口走完整个批次 | `WholeBatchEndToEndTests` | 启动完整应用 |
 | 页面测试 | 页面的显示、操作和错误提示 | Vitest、Vue Test Utils，模拟接口 | jsdom |
 | 压测 | NFR-01（AC-25） | k6，见 `perf/` | 决策 0016 规定的服务器 |
 | 部署检查 | 从空机器部署、冒烟检查、备份与恢复（AC-26） | `deploy/smoke-test.sh` | CI 的虚拟机；正式验收用真实服务器 |

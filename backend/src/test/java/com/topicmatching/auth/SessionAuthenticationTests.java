@@ -113,14 +113,17 @@ class SessionAuthenticationTests {
     }
 
     @Test
-    @DisplayName("登录时读不到账号表：500 INTERNAL_ERROR，不误报为密码错误")
+    @DisplayName("登录时读不到账号表：500 INTERNAL_ERROR，不误报为密码错误，也不计为登录失败")
     void loginWithoutDatabaseIsAServerError() {
         jdbcTemplate.execute("RENAME TABLE sys_user TO sys_user_away");
         try {
-            assertProblem(browser.login("T001", "right-password"), ErrorCode.INTERNAL_ERROR);
+            for (int i = 0; i < 6; i++) {
+                assertProblem(browser.login("T001", "right-password"), ErrorCode.INTERNAL_ERROR);
+            }
         } finally {
             jdbcTemplate.execute("RENAME TABLE sys_user_away TO sys_user");
         }
+        assertThat(browser.login("T001", "right-password").statusCode()).isEqualTo(200);
     }
 
     @Test
