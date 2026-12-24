@@ -21,6 +21,11 @@ runs:
         USERNAME: ${{ inputs.username }}
         PASSWORD: ${{ inputs.password }}
       run: |
+        # Docker Hub now and then refuses the requests of GitHub's runners
+        for attempt in 1 2 3 4; do
+          docker pull --quiet "$MYSQL_IMAGE" && break
+          sleep 30
+        done
         docker run --detach --name mysql --publish 127.0.0.1:3306:3306 \
           --env MYSQL_RANDOM_ROOT_PASSWORD=yes \
           --env MYSQL_DATABASE="$DATABASE" \
