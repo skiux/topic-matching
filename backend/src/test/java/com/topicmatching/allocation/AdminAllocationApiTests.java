@@ -129,6 +129,18 @@ class AdminAllocationApiTests extends AllocationScenario {
         assertThat(getResult("S7")).hasStatus(HttpStatus.FORBIDDEN);
     }
 
+    @Test
+    @DisplayName("AC-64 ④ 提交后，教师看到录取到本人题目的学生；来源只有“调剂”，看不出是否命中调剂志愿")
+    void hidesThePreferencesFromTeachers() {
+        freeze();
+        commit();
+
+        assertThat(mvc.get().uri("/api/teacher/admissions?batchId=" + batchId)
+                .with(user(accounts.loadUserByUsername("T001")))).hasStatusOk().bodyJson()
+                .extractingPath("$[*].source").asArray()
+                .containsExactlyInAnyOrder("ALLOCATION", "ALLOCATION", "ALLOCATION", "DUAL_SELECTION");
+    }
+
     private MvcTestResult getResult(String studentNo) {
         return mvc.get().uri("/api/student/allocation-result?batchId=" + batchId)
                 .with(user(accounts.loadUserByUsername(studentNo))).exchange();

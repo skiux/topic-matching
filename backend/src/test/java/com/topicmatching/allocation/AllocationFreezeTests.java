@@ -9,14 +9,19 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 
 import com.topicmatching.allocation.algorithm.AllocRsd1;
 import com.topicmatching.allocation.algorithm.CanonicalJson;
 import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
+import com.topicmatching.topic.TopicService;
 
 /** The administrator freezes the round: the input is saved and the plan is calculated from it (AS-3). */
 class AllocationFreezeTests extends AllocationScenario {
+
+    @Autowired
+    private TopicService topicService;
 
     @Test
     @DisplayName("AC-17、AC-18、AC-19、AC-41 方案：第一志愿已满时取第二志愿；没有志愿的随机分配，候选中没有被退回过的题目；没有题目的为未分配")
@@ -79,6 +84,25 @@ class AllocationFreezeTests extends AllocationScenario {
         jdbcTemplate.update("UPDATE selection_batch SET random_seed = 42");
 
         assertThat(freeze().getSeed()).isEqualTo(42);
+    }
+
+    @Test
+    @DisplayName("填报结束后撤题：冻结时重新规范化志愿序号，方案中的志愿序号与学生看到的一致")
+    void numbersThePreferencesAgain() {
+        topicService.withdrawAsAdmin(admin, topics.get("A"));
+
+        AllocationRun run = freeze();
+
+        assertThat(jdbcTemplate.queryForList("""
+                SELECT CONCAT_WS(' ', t.title, a.preference_rank, a.status)
+                FROM application a JOIN topic t ON t.id = a.topic_id
+                WHERE a.round_id = ? AND a.student_id = ? ORDER BY t.title
+                """, String.class, roundId, students.get("S1"))).containsExactly("A 1 CANCELLED", "B 1 SUBMITTED");
+        assertThat(details(run).stream().filter(detail -> detail.matches("S[12] .*"))
+                .map(detail -> detail.substring(3))).containsExactly("ALLOCATION_PREFERENCE B 1",
+                "UNASSIGNED 0 1:TOPIC_FULL NO_ASSIGNABLE_TOPIC");
+        assertThat(testData.operationLogs()).filteredOn(log -> log.startsWith("FREEZE_ALLOCATION ALLOCATION_RUN "))
+                .singleElement().asString().contains("\"renumberedApplications\": 2");
     }
 
     @Test

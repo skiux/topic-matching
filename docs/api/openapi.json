@@ -1249,6 +1249,9 @@
           "404" : {
             "$ref" : "#/components/responses/404"
           },
+          "409" : {
+            "$ref" : "#/components/responses/409"
+          },
           "500" : {
             "$ref" : "#/components/responses/500"
           }
@@ -1809,6 +1812,9 @@
           },
           "404" : {
             "$ref" : "#/components/responses/404"
+          },
+          "409" : {
+            "$ref" : "#/components/responses/409"
           },
           "500" : {
             "$ref" : "#/components/responses/500"
@@ -6010,7 +6016,7 @@
           },
           "source" : {
             "type" : "string",
-            "enum" : [ "DUAL_SELECTION", "ALLOCATION_PREFERENCE", "ALLOCATION_RANDOM", "MANUAL", "PRE_ASSIGNED" ]
+            "enum" : [ "DUAL_SELECTION", "ALLOCATION", "MANUAL", "PRE_ASSIGNED" ]
           },
           "status" : {
             "type" : "string",

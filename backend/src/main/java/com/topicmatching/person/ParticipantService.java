@@ -93,14 +93,17 @@ public class ParticipantService {
         batchGuard.lockExclusive(batchId);
         MatchStatus status = roundService.isAllocationClosed(batchId) ? MatchStatus.MANUAL : MatchStatus.UNMATCHED;
         Participant present = personService.getParticipant(batchId, student.getId()).orElse(null);
-        if (present == null) {
+        boolean repeated = present != null && present.getMatchStatus() == status
+                && Long.valueOf(actorId).equals(present.getAddedBy());
+        if (!repeated) {
             roundService.requireNotFrozen(batchId);
+            if (present != null) {
+                throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "学生已在本批次的参与名单中");
+            }
             insert(batchId, List.of(student), status, reason, actorId);
             if (!roundService.hasFirstRoundStarted(batchId)) {
                 quotaService.recalculateMajorQuotas(batchId);
             }
-        } else if (present.getMatchStatus() != status || !Long.valueOf(actorId).equals(present.getAddedBy())) {
-            throw new BusinessException(ErrorCode.INVALID_STATE_TRANSITION, "学生已在本批次的参与名单中");
         }
         return participantMapper.selectDetails(batchId, student.getId());
     }

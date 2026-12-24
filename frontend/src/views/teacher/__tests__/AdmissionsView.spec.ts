@@ -34,7 +34,7 @@ describe('教师的录取结果', () => {
     let status: TeacherAdmission['status'] = 'PENDING'
     const { requests, table } = await openPage(() => [
       admission(1, { status }),
-      admission(2, { source: 'ALLOCATION_RANDOM', roundNo: 3, status: 'EFFECTIVE' }),
+      admission(2, { source: 'ALLOCATION', roundNo: 3, status: 'EFFECTIVE' }),
       admission(3, { source: 'MANUAL', roundNo: null, status: 'EFFECTIVE' }),
     ])
 
