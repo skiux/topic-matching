@@ -5,7 +5,7 @@
 - 测试：标题（`@DisplayName` 或 `it`）中写有该用例编号的测试类。有测试不等于用例的全部条件都已覆盖，覆盖范围以 issue 的验收项为准。
 - Issue：正文写到该用例的 issue；还没有拆出 issue 的，列出所属 Epic。
 
-有测试的用例：81 / 84
+有测试的用例：82 / 84
 
 | 用例 | 测试 | Issue |
 | --- | --- | --- |
@@ -30,7 +30,7 @@
 | AC-19 | `AdmissionsView.spec.ts`、`AllocRsd1Tests`、`AllocationCommitTests`、`AllocationFreezeTests`、`AllocationView.spec.ts` | #46、#155、#156、#164 |
 | AC-20 | `AllocationVerificationTests`、`AllocationView.spec.ts` | #158 |
 | AC-21 | `AllocationCommitTests`、`AllocationView.spec.ts` | #156、#167 |
-| AC-22 | `AdminBatchApiTests`、`AdminImportApiTests`、`AdminParticipantApiTests`、`AdminQuotaApiTests`、`AdminTopicApiTests`、`AdminUserApiTests`、`RolePermissionTests`、`StudentApplicationApiTests`、`TeacherApplicationApiTests`、`TeacherDecisionTests`、`TeacherTopicApiTests` | #24、#119、#120 |
+| AC-22 | `AdminBatchApiTests`、`AdminImportApiTests`、`AdminParticipantApiTests`、`AdminQuotaApiTests`、`AdminTopicApiTests`、`AdminUserApiTests`、`EndpointPermissionTests`、`RolePermissionTests`、`StudentApplicationApiTests`、`TeacherApplicationApiTests`、`TeacherDecisionTests`、`TeacherTopicApiTests` | #24、#119、#120 |
 | AC-23 | `LogsView.spec.ts`、`OperationLogApiTests` | #162、#166 |
 | AC-24 | `FinalResultsTests`、`PublicationsView.spec.ts` | #160、#161 |
 | AC-25 | — | #187 |
@@ -39,7 +39,7 @@
 | AC-28 | `ApplicationServiceTests`、`ApplicationsView.spec.ts`、`StudentApplicationApiTests` | #39、#119、#129 |
 | AC-29 | `AdmissionDecisionTests`、`RoundProgressTests`、`RoundRaceTests`、`StudentAdmissionApiTests` | #122、#124、#134 |
 | AC-30 | `TeacherApplicationApiTests` | #92、#121 |
-| AC-31 | `StudentTopicApiTests` | #92、#186 |
+| AC-31 | `RoundProgressTests`、`StudentTopicApiTests` | #92、#186 |
 | AC-32 | `AdvanceServiceTests`、`AllocationCommitTests`、`AllocationTransitionTests`、`BatchServiceTests`、`ExclusionTests`、`ParticipantServiceTests`、`RoundProgressTests`、`TopicReviewTests`、`TopicTransitionTests`、`TransitionMatrixTests` | #42、#78、#81、#83、#84、#85、#123、#134、#167 |
 | AC-33 | `AdminQuotaApiTests`、`QuotaAdjustmentTests`、`QuotaStageTests` | #38、#82 |
 | AC-34 | `AdmissionServiceTests`、`AdvanceServiceTests`、`BatchView.spec.ts`、`MajorQuotasTests` | #32、#40、#85、#88 |
@@ -52,14 +52,14 @@
 | AC-41 | `AllocRsd1Tests`、`AllocationFreezeTests`、`StudentTopicApiTests` | #154 |
 | AC-42 | `AllocationGoldenTests` | #47 |
 | AC-43 | `AllocationCommitTests` | #156 |
-| AC-44 | `RolePermissionTests`、`SessionAuthenticationTests` | #22、#24 |
+| AC-44 | `EndpointPermissionTests`、`RolePermissionTests`、`SessionAuthenticationTests` | #22、#24 |
 | AC-45 | `FinalResultsTests` | #161 |
 | AC-46 | `AdminImportApiTests`、`ImportsView.spec.ts`、`ParticipantServiceTests`、`ParticipantsView.spec.ts`、`TableFileTests` | #79、#87 |
 | AC-47 | `LoginLockTests`、`LoginView.spec.ts`、`ProductionSessionSettingsTests` | #184 |
 | AC-48 | `AdvanceServiceTests` | #85 |
 | AC-49 | `TopicReviewTests`、`TopicServiceTests` | #83、#84 |
 | AC-50 | `AdminImportApiTests`、`AdminParticipantApiTests`、`ImportsView.spec.ts`、`ParticipantsView.spec.ts` | #79、#81、#87 |
-| AC-51 | `AdminParticipantApiTests`、`ParticipantServiceTests`、`ParticipantsView.spec.ts` | #81、#87 |
+| AC-51 | `AdminParticipantApiTests`、`AllocationFreezeTests`、`ParticipantServiceTests`、`ParticipantsView.spec.ts` | #81、#87 |
 | AC-52 | `AccountsView.spec.ts`、`AdminImportApiTests`、`AdminUserApiTests`、`ImportsView.spec.ts`、`PasswordGeneratorTests` | #79、#80、#87 |
 | AC-53 | `AdmissionServiceTests`、`MajorQuotasTests`、`QuotaAdjustmentTests`、`QuotaServiceTests` | #32、#38、#40 |
 | AC-54 | `AdminAllocationApiTests`、`AllocationFreezeTests`、`AllocationView.spec.ts`、`BatchView.spec.ts`、`RoundProgressTests` | #123、#132、#155 |
@@ -83,11 +83,11 @@
 | AC-72 | `AllocationRaceTests`、`FinalResultsTests`、`PublicationsView.spec.ts` | #160、#166 |
 | AC-73 | `FinalResultsTests`、`PublicationsView.spec.ts` | #161、#166 |
 | AC-74 | `AdmissionDecisionTests`、`AdmissionServiceTests` | #40、#41 |
-| AC-75 | `StudentTopicApiTests` | #86 |
+| AC-75 | `EndpointPermissionTests`、`StudentTopicApiTests` | #86 |
 | AC-76 | `LoginView.spec.ts` | — |
-| AC-77 | `AdmissionDecisionTests`、`FallbackView.spec.ts`、`TopicRaceTests` | #159 |
+| AC-77 | `AdmissionDecisionTests`、`FallbackView.spec.ts`、`FinalResultsTests`、`TopicRaceTests` | #159 |
 | AC-78 | `HomeView.spec.ts`、`RoundStatisticsApiTests`、`StatisticsView.spec.ts` | #126、#128、#130、#131、#132 |
-| AC-79 | — | #154、#185 |
+| AC-79 | `SubmissionLimitTests` | #154、#185 |
 | AC-80 | `ApplicationServiceTests` | #39 |
 | AC-81 | `ParticipantServiceTests` | #159 |
 | AC-82 | `SessionAuthenticationTests` | #22 |

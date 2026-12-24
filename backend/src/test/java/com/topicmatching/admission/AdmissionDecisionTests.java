@@ -102,22 +102,26 @@ class AdmissionDecisionTests extends SelectionScenario {
     }
 
     @Test
-    @DisplayName("AC-70 ② 调剂轮关闭后解除 EFFECTIVE 的录取：申请保持 CONFIRMED，学生为 MANUAL")
+    @DisplayName("AC-70 ② 调剂轮关闭后解除 EFFECTIVE 的录取：申请保持 CONFIRMED，其余志愿不恢复，学生为 MANUAL；可以再指派同一题")
     void revokesAnEffectiveAdmissionAfterTheAllocation() {
         long topicId = topic();
+        apply(topic());
         Admission admission = confirm(admit(apply(topicId)).getId());
         leaveToTheAdministrator();
 
         admissionService.revoke(admin, admission.getId(), "学生换题");
 
         assertThat(admissions()).containsExactly("REVOKED");
-        assertThat(applications()).containsExactly("CONFIRMED");
+        assertThat(applications()).containsExactly("CANCELLED STUDENT_ADMITTED", "CONFIRMED");
         assertThat(matchStatus()).isEqualTo("MANUAL");
         assertThat(countersOf(topicId)).containsExactly(0, 0, 0, 1);
         assertThat(testData.operationLogs()).last().isEqualTo("REVOKE_ADMISSION ADMISSION " + admission.getId()
                 + " by root-admin {\"status\": \"EFFECTIVE\", \"student\": \"MATCHED\"}"
                 + " -> {\"status\": \"REVOKED\", \"student\": \"MANUAL\"} ADMIN_REVOKED 学生换题");
         reconciliation.verify();
+
+        admissionService.assign(admin, batchId, studentId, topicId, "恢复", false);
+        assertThat(admissions()).containsExactly("REVOKED", "EFFECTIVE");
     }
 
     @Test

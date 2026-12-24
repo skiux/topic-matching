@@ -5,8 +5,10 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Supplier;
 
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
@@ -49,16 +51,16 @@ class FinalResultsTests extends AllocationScenario {
     @Test
     @DisplayName("AC-72 ① 调剂轮没有关闭，或还有 MANUAL 的学生：不能发布最终公示，也不能结束批次")
     void needsEveryStudentToBeSettled() {
-        assertRefused(publish());
-        assertRefused(close());
+        assertRefused(this::publish);
+        assertRefused(this::close);
 
         freeze();
         commit();
 
-        assertRefused(publish());
-        assertRefused(close());
+        assertRefused(this::publish);
+        assertRefused(this::close);
         jdbcTemplate.update("UPDATE selection_batch SET status = 'DRAFT'");
-        assertRefused(close());
+        assertRefused(this::close);
     }
 
     @Test
@@ -116,10 +118,10 @@ class FinalResultsTests extends AllocationScenario {
     @DisplayName("AC-72 ③④ 最终公示之后又有录取变更，即使改回原样，也须重新发布才能结束；结束后写请求都返回 STAGE_CLOSED，仍可以查询")
     void closesTheBatchAfterTheLastPublication() {
         settle();
-        assertRefused(close());
+        assertRefused(this::close);
         assertThat(publish()).hasStatusOk();
         reassign("S5", "G");
-        assertRefused(close());
+        assertRefused(this::close);
         assertThat(publish()).bodyJson().extractingPath("$.publication.versionNo").isEqualTo(2);
 
         assertThat(close()).hasStatusOk().bodyJson().isLenientlyEqualTo("""
@@ -128,12 +130,18 @@ class FinalResultsTests extends AllocationScenario {
 
         assertThat(testData.operationLogs()).last().isEqualTo("CLOSE_BATCH BATCH " + batchId
                 + " by root-admin {\"status\": \"IN_PROGRESS\"} -> {\"status\": \"CLOSED\"}");
+        String participants = "/batches/" + batchId + "/participants/";
+        long run = jdbcTemplate.queryForObject("SELECT MIN(id) FROM allocation_run", Long.class);
+        Object closed = testData.businessRows();
         for (MvcTestResult request : List.of(close(), publish(), post("/rounds/" + roundId + "/allocation/commit"),
-                post("/rounds/" + roundId + "/allocation/freeze"),
+                post("/rounds/" + roundId + "/allocation/freeze"), post("/allocation-runs/" + run + "/void"),
+                post(participants + students.get("S1") + "/exclude"),
+                post(participants + students.get("S6") + "/readmit"),
                 post("/rounds/" + dualSelectionRound + "/publications"))) {
             assertThat(request).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                     .isEqualTo("STAGE_CLOSED");
         }
+        assertThat(testData.businessRows()).isEqualTo(closed);
         assertThat(getAs("S1", "/api/publications?batchId=" + batchId)).bodyJson()
                 .extractingPath("$[*].versionNo").asArray().containsExactly(2, 1);
         reconciliation.verify();
@@ -155,8 +163,10 @@ class FinalResultsTests extends AllocationScenario {
     @Test
     @DisplayName("AC-24、AC-45、AC-73 导出：调剂轮关闭前 STAGE_CLOSED；之后两个工作表与当时的数据一致，单元格都是文本；写入流水")
     void exportsTheResults() throws Exception {
+        Object before = testData.businessRows();
         assertThat(export()).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("STAGE_CLOSED");
+        assertThat(testData.businessRows()).isEqualTo(before);
         jdbcTemplate.update("UPDATE topic SET title = '=1+1' WHERE title = 'G'");
         jdbcTemplate.update("UPDATE admission SET decided_at = '2027-06-01 16:30:00'");
         freeze();
@@ -166,8 +176,7 @@ class FinalResultsTests extends AllocationScenario {
 
         assertThat(result).hasStatusOk().hasHeader("Content-Disposition",
                 "attachment; filename=\"results-" + batchId + ".xlsx\"");
-        try (XSSFWorkbook workbook = new XSSFWorkbook(
-                new ByteArrayInputStream(result.getResponse().getContentAsByteArray()))) {
+        try (XSSFWorkbook workbook = open(result)) {
             List<List<String>> matched = rows(workbook.getSheet("已匹配"));
             assertThat(matched.get(0)).containsExactly("学号", "姓名", "专业", "班级", "题目", "教师工号", "指导教师", "来源", "确认方式",
                     "确认或生效时间");
@@ -183,6 +192,43 @@ class FinalResultsTests extends AllocationScenario {
                 + " by root-admin -> {\"matched\": 4, \"unresolved\": 2}");
         jdbcTemplate.update("UPDATE selection_batch SET status = 'CLOSED'");
         assertThat(export()).hasStatusOk();
+    }
+
+    @Test
+    @DisplayName("AC-24、AC-73、AC-77 有录取被解除后导出：“已匹配”与生效的录取一致，每种来源各有其确认方式；最终公示中预分配单列")
+    void showsEverySource() throws Exception {
+        settle();
+        // The order of S1 and S2 decides which of them has got A
+        reassign("S2", jdbcTemplate.queryForObject("""
+                SELECT t.title FROM admission a JOIN topic t ON t.id = a.topic_id WHERE a.student_id = ?
+                """, String.class, students.get("S2")));
+        jdbcTemplate.update("""
+                UPDATE admission SET source = 'PRE_ASSIGNED', round_id = NULL, application_id = NULL
+                WHERE source = 'DUAL_SELECTION'
+                """);
+
+        try (XSSFWorkbook workbook = open(export())) {
+            List<List<String>> matched = rows(workbook.getSheet("已匹配"));
+            assertThat(matched.subList(1, matched.size())).extracting(row -> row.get(0) + " " + row.get(4) + " "
+                    + row.get(5)).containsExactlyElementsOf(jdbcTemplate.queryForList("""
+                    SELECT CONCAT_WS(' ', s.student_no, t.title, p.teacher_no)
+                    FROM admission a
+                    JOIN student s ON s.id = a.student_id
+                    JOIN topic t ON t.id = a.topic_id
+                    JOIN teacher p ON p.id = a.teacher_id
+                    WHERE a.status = 'EFFECTIVE' ORDER BY s.student_no
+                    """, String.class));
+            // S3 has got the topic by drawing
+            assertThat(matched.subList(1, matched.size())).extracting(row -> String.join(" ", row.subList(7, 9)))
+                    .containsExactly("调剂 调剂提交生效", "人工 人工指派", "调剂 调剂提交生效", "人工 人工指派",
+                            "人工（预分配） 预分配");
+        }
+        assertThat(publish()).bodyJson().extractingPath("$.admissions[*].source").asArray()
+                .containsExactly("ALLOCATION", "MANUAL", "ALLOCATION", "MANUAL", "PRE_ASSIGNED");
+    }
+
+    private static XSSFWorkbook open(MvcTestResult result) throws IOException {
+        return new XSSFWorkbook(new ByteArrayInputStream(result.getResponse().getContentAsByteArray()));
     }
 
     private MvcTestResult export() {
@@ -239,15 +285,18 @@ class FinalResultsTests extends AllocationScenario {
 
     private MvcTestResult post(String path) {
         return mvc.post().uri("/api/admin" + path).with(user(accounts.loadUserByUsername("root-admin"))).with(csrf())
-                .contentType(MediaType.APPLICATION_JSON).content("{\"runId\": 1}").exchange();
+                .contentType(MediaType.APPLICATION_JSON).content("{\"runId\": 1, \"reason\": \"原因\"}")
+                .exchange();
     }
 
     private MvcTestResult getAs(String username, String uri) {
         return mvc.get().uri(uri).with(user(accounts.loadUserByUsername(username))).exchange();
     }
 
-    private static void assertRefused(MvcTestResult result) {
-        assertThat(result).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
+    private void assertRefused(Supplier<MvcTestResult> request) {
+        Object before = testData.businessRows();
+        assertThat(request.get()).hasStatus(HttpStatus.CONFLICT).bodyJson().extractingPath("$.code")
                 .isEqualTo("INVALID_STATE_TRANSITION");
+        assertThat(testData.businessRows()).isEqualTo(before);
     }
 }

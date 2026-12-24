@@ -32,13 +32,35 @@ class AllocationFreezeTests extends AllocationScenario {
         assertThat(details).hasSize(4);
         assertThat(details.stream().filter(detail -> detail.matches("S[12] .*")).map(detail -> detail.substring(3)))
                 .containsExactly("ALLOCATION_PREFERENCE A 1", "ALLOCATION_PREFERENCE B 2 1:TOPIC_FULL");
-        assertThat(details).filteredOn(detail -> detail.startsWith("S3")).singleElement()
-                .isIn("S3 ALLOCATION_RANDOM D 2 0", "S3 ALLOCATION_RANDOM E 2 1");
+        assertThatS3GetsDOrE(run);
         assertThat(details).contains("S4 UNASSIGNED 0 NO_ASSIGNABLE_TOPIC");
         assertThat(run.getPoolSize()).isEqualTo(4);
         assertThat(run.getPreferenceCount()).isEqualTo(2);
         assertThat(run.getRandomCount()).isEqualTo(1);
         assertThat(run.getUnassignedCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("AC-41 学生拒绝过录取的题目，与被教师退回过的一样，不在随机分配的候选中")
+    void leavesOutWhatAStudentHasDeclined() {
+        jdbcTemplate.update("""
+                UPDATE application SET status = 'CANCELLED', reason_code = 'STUDENT_DECLINED' WHERE status = 'RETURNED'
+                """);
+
+        assertThatS3GetsDOrE(freeze());
+    }
+
+    @Test
+    @DisplayName("AC-51 ① 只更正人员的专业时，调剂仍按参与名单中的专业快照")
+    void usesTheMajorsOfTheParticipants() {
+        jdbcTemplate.update("UPDATE student SET major_id = (SELECT id FROM major WHERE name = '数学')");
+
+        assertThatS3GetsDOrE(freeze());
+    }
+
+    private void assertThatS3GetsDOrE(AllocationRun run) {
+        assertThat(details(run)).filteredOn(detail -> detail.startsWith("S3")).singleElement()
+                .isIn("S3 ALLOCATION_RANDOM D 2 0", "S3 ALLOCATION_RANDOM E 2 1");
     }
 
     @Test

@@ -48,8 +48,17 @@ public class BrowserClient {
 
     /** Sends a JSON body with the CSRF token. */
     public HttpResponse<String> post(String path, String json) {
-        return send(request(path, "Content-Type", "application/json", CSRF_HEADER, csrfToken())
-                .POST(BodyPublishers.ofString(json)));
+        return post(path, json, csrfToken());
+    }
+
+    /** @param csrfToken value of the header; null to leave it out */
+    public HttpResponse<String> post(String path, String json, String csrfToken) {
+        HttpRequest.Builder request = request(path, "Content-Type", "application/json")
+                .POST(BodyPublishers.ofString(json));
+        if (csrfToken != null) {
+            request.header(CSRF_HEADER, csrfToken);
+        }
+        return send(request);
     }
 
     /** Like {@link #post}. */

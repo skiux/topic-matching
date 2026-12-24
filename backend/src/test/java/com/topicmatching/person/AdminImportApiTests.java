@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.net.http.HttpRequest.BodyPublishers;
 import java.net.http.HttpResponse;
+import java.nio.charset.Charset;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -129,6 +130,8 @@ class AdminImportApiTests {
                 .containsEntry("created", 1).containsEntry("updated", 1);
         assertThat(teachers()).containsExactly(
                 "T001 T001 TEACHER 王五 教授 数据库 电话", "T002 T002 TEACHER 赵六 - 编译 -");
+        assertThat(testData.operationLogs()).singleElement().asString().startsWith("CREATE_ACCOUNT ACCOUNT ")
+                .endsWith(" by admin -> {\"role\": \"TEACHER\", \"enabled\": true}");
         loggedIn("T002", json(response, "$.accounts[0].password"));
 
         // Without the optional columns
@@ -209,14 +212,23 @@ class AdminImportApiTests {
     }
 
     @Test
-    @DisplayName("AC-46 文件级错误：errors 中没有行号")
+    @DisplayName("AC-46 文件级错误（缺少表头、不是 UTF-8 编码）：errors 中没有行号，数据不变")
     void reportsErrorsOfTheFileWithoutARow() {
-        HttpResponse<String> response = admin.upload(STUDENTS, "students.csv", csv("学号,姓名,班级", "S001,张三,一班"));
+        List<Object> before = everything();
 
+        assertThat(errorOfTheFile(csv("学号,姓名,班级", "S001,张三,一班"))).isEqualTo("第 1 行缺少表头“专业”");
+        assertThat(errorOfTheFile((STUDENT_HEADER + "\nS001,张三,软件工程,一班").getBytes(Charset.forName("GBK"))))
+                .contains("不是 UTF-8");
+
+        assertThat(everything()).isEqualTo(before);
+    }
+
+    private String errorOfTheFile(byte[] content) {
+        HttpResponse<String> response = admin.upload(STUDENTS, "students.csv", content);
         assertRejected(response, ErrorCode.IMPORT_INVALID);
         assertThat(BrowserClient.<List<Map<String, Object>>>json(response, "$.errors")).singleElement()
-                .satisfies(error -> assertThat(error).doesNotContainKey("row")
-                        .containsEntry("reason", "第 1 行缺少表头“专业”"));
+                .satisfies(error -> assertThat(error).doesNotContainKey("row"));
+        return json(response, "$.errors[0].reason");
     }
 
     @ParameterizedTest

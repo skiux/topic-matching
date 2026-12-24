@@ -62,7 +62,10 @@ class AdminAdmissionApiTests extends SelectionScenario {
         assertThat(get("/batches/0/admissions")).hasStatus(HttpStatus.NOT_FOUND);
 
         String revoke = "/admissions/" + admissionId + "/revoke";
-        assertThat(post(revoke, "{}")).hasStatus(HttpStatus.BAD_REQUEST);
+        Object before = testData.businessRows();
+        assertThat(post(revoke, "{}")).hasStatus(HttpStatus.BAD_REQUEST).bodyJson().extractingPath("$.code")
+                .isEqualTo("VALIDATION_FAILED");
+        assertThat(testData.businessRows()).isEqualTo(before);
         assertThat(post(revoke, "{\"reason\": \"更换题目\"}")).hasStatusOk().bodyJson().extractingPath("$.status")
                 .isEqualTo("REVOKED");
         assertThat(get(list)).bodyJson().extractingPath("$.total").isEqualTo(0);

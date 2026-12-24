@@ -158,6 +158,11 @@ class WholeBatchEndToEndTests {
         // The student with the preferences comes first or finds one of the two topics free
         assertThat(this.<String>read("S4", "/api/student/allocation-result?batchId=" + batchId, "$.matchType"))
                 .isIn("ALLOCATION_PREFERENCE", "UNASSIGNED");
+        assertThatTheTeacherSeesNoPreferences();
+    }
+
+    /** T2 has got four applications in the two rounds, and none of the preferences for the allocation (AC-64 ④). */
+    private void assertThatTheTeacherSeesNoPreferences() {
         assertThat(this.<Integer>read("T2", "/api/teacher/applications?batchId=" + batchId, "$.applications.total"))
                 .isEqualTo(4);
     }
@@ -185,6 +190,7 @@ class WholeBatchEndToEndTests {
         assertThat(BrowserClient.<Integer>json(published, "$.allocationRuns")).isEqualTo(2);
         assertThat(BrowserClient.<List<String>>json(published, "$.admissions[*].source")).containsExactlyInAnyOrder(
                 "DUAL_SELECTION", "DUAL_SELECTION", "ALLOCATION", "ALLOCATION", "MANUAL");
+        assertThatTheTeacherSeesNoPreferences();
         ok(browser("root-admin").post(batch + "/close", ""));
         assertThat(codeOf(browser("root-admin").post(batch + "/close", ""))).isEqualTo("STAGE_CLOSED");
         ok(browser("root-admin").get(batch + "/results/export"));

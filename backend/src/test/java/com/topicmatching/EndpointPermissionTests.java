@@ -89,14 +89,16 @@ class EndpointPermissionTests {
     }
 
     @Test
-    @DisplayName("AC-22 全部接口：其他角色返回 403 ACCESS_DENIED；角色区域以外的接口须在本测试中登记")
+    @DisplayName("AC-22、AC-75 ③ 全部接口：其他角色返回 403 ACCESS_DENIED，数据不变；角色区域以外的接口须在本测试中登记")
     void belongToOneRole() {
+        Object before = testData.businessRows();
         assertThat(endpoints().stream().filter(endpoint -> endpoint.role() == null).map(Endpoint::toString))
                 .containsExactlyInAnyOrderElementsOf(SHARED);
         assertThat(endpoints()).filteredOn(endpoint -> endpoint.role() != null).allSatisfy(endpoint ->
                 assertThat(Role.values()).filteredOn(role -> role != endpoint.role()).allSatisfy(role ->
                         assertRejected(send(endpoint, user("someone").roles(role.name()), 1, "{}"),
                                 ErrorCode.ACCESS_DENIED)));
+        assertThat(testData.businessRows()).isEqualTo(before);
     }
 
     @Test
