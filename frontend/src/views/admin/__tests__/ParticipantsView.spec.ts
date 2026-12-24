@@ -58,7 +58,7 @@ async function openParticipants({
 const rows = (page: DOMWrapper<Element>) => page.findAll('.el-table:not(.el-table--small) tbody tr')
 
 describe('参与名单', () => {
-  it('显示名单和匹配状态；人员的专业与名单中的不同时一并显示', async () => {
+  it('显示名单、匹配状态和流水的链接；人员的专业与名单中的不同时一并显示', async () => {
     const { page } = await openParticipants({
       items: [participant(1), participant(2, { presentMajor: NETWORK, matchStatus: 'MATCHED' })],
     })
@@ -73,6 +73,9 @@ describe('参与名单', () => {
     ])
     expect(texts[1]![3]).toMatch(/^软件工程\s*人员现为 网络工程$/)
     expect(texts[1]![4]).toBe('已匹配（MATCHED）')
+    const log = rows(page)[1]!.get('a')
+    expect(log.text()).toBe('流水')
+    expect(log.attributes('href')).toBe('/admin/batches/7/logs?studentNo=2023002')
   })
 
   it('按学号或姓名、专业和匹配状态筛选，在服务端分页', async () => {
@@ -192,7 +195,7 @@ describe('补充和删除', () => {
     const { page } = await openParticipants({ batch: () => inFirstRound('FILLING') })
 
     expect(button(page, '导入').element.disabled).toBe(true)
-    expect(button(rows(page)[0]!, '删除').element.disabled).toBe(true)
+    expect(rows(page)[0]!.text()).not.toContain('删除')
     const reason = '第一轮填报已经开始，不能再导入或删除参与学生'
     expect(page.findAll('form')[0]!.text()).toContain(reason)
     expect(page.findAll('p').map((found) => found.text())).toContain(reason)
@@ -215,7 +218,107 @@ describe('补充和删除', () => {
     await click(button(page, '确定'))
 
     expect(page.get('[role="alert"]').text()).toContain(detail)
-    expect(button(rows(page)[0]!, '删除').element.disabled).toBe(true)
+    expect(rows(page)[0]!.text()).not.toContain('删除')
+  })
+})
+
+describe('标记和取消排除', () => {
+  const status = (page: DOMWrapper<Element>) => rows(page)[0]!.findAll('td')[4]!.text()
+
+  it.each(['UNMATCHED', 'MANUAL'] as const)(
+    '标记 %s 的学生退出，须填写原因，说明志愿会被取消（AC-71 ①）',
+    async (matchStatus) => {
+      const items = [participant(1, { matchStatus })]
+      const { page, writes } = await openParticipants({
+        batch: () => inFirstRound('FILLING'),
+        items,
+        handlers: {
+          [`POST ${PATH}/1/exclude`]: () => {
+            items[0] = participant(1, { matchStatus: 'EXCLUDED' })
+            return { status: 200, body: items[0] }
+          },
+        },
+      })
+
+      await click(button(rows(page)[0]!, '标记排除'))
+      const dialog = page.get('[role="dialog"]')
+      expect(dialog.text()).toContain('标记排除：2023001 学生1')
+      expect(dialog.text()).toContain('该生已提交的志愿会被取消，之后不参加本批次')
+      await click(button(dialog, '提交'))
+      expect(writes()).toHaveLength(0)
+      await field(dialog, '原因').setValue('休学')
+      await click(button(dialog, '提交'))
+
+      expect(writes().map(({ body }) => JSON.parse(body!))).toEqual([{ reason: '休学' }])
+      expect(page.find('[role="dialog"]').exists()).toBe(false)
+      expect(status(page)).toBe('已排除（EXCLUDED）')
+    },
+  )
+
+  it('取消排除须填写原因，说明已取消的志愿不恢复（AC-71 ④）', async () => {
+    const items = [participant(1, { matchStatus: 'EXCLUDED' })]
+    const { page, writes } = await openParticipants({
+      batch: () => inFirstRound('FILLING'),
+      items,
+      handlers: {
+        [`POST ${PATH}/1/readmit`]: () => {
+          items[0] = participant(1)
+          return { status: 200, body: items[0] }
+        },
+      },
+    })
+
+    await click(button(rows(page)[0]!, '取消排除'))
+    const dialog = page.get('[role="dialog"]')
+    expect(dialog.text()).toContain('学生重新参加本批次，已取消的志愿不恢复')
+    await field(dialog, '原因').setValue('复学')
+    await click(button(dialog, '提交'))
+
+    expect(writes().map(({ body }) => JSON.parse(body!))).toEqual([{ reason: '复学' }])
+    expect(status(page)).toBe('未匹配（UNMATCHED）')
+  })
+
+  it('已匹配的学生不能标记排除或删除，说明须先解除录取（AC-71 ③）', async () => {
+    const { page } = await openParticipants({ items: [participant(1, { matchStatus: 'MATCHED' })] })
+
+    expect(rows(page)[0]!.text()).not.toMatch(/退出|删除/)
+    expect(page.text()).toContain('已匹配的学生须先在“人工兜底”页面解除录取，才能删除或标记排除')
+  })
+
+  it('标记时学生已被录取（409），显示原因，关闭对话框并刷新名单（AC-71 ③）', async () => {
+    const items = [participant(1)]
+    const detail = '学生已有录取，解除后才能标记为退出'
+    const { page } = await openParticipants({
+      batch: () => inFirstRound('PROCESSING_1'),
+      items,
+      handlers: {
+        [`POST ${PATH}/1/exclude`]: () => {
+          items[0] = participant(1, { matchStatus: 'MATCHED' })
+          return problem(409, 'INVALID_STATE_TRANSITION', { detail })
+        },
+      },
+    })
+
+    await click(button(rows(page)[0]!, '标记排除'))
+    await field(page, '原因').setValue('休学')
+    await click(button(page, '提交'))
+
+    expect(page.get('[role="alert"]').text()).toContain(detail)
+    expect(page.find('[role="dialog"]').exists()).toBe(false)
+    expect(status(page)).toBe('已匹配（MATCHED）')
+  })
+
+  it('调剂冻结期间不能取消排除，并说明原因（AC-66）', async () => {
+    const { page } = await openParticipants({
+      batch: () => ({
+        ...inFirstRound('CLOSED'),
+        currentStage: { roundNo: 2, stage: 'FROZEN' },
+      }),
+      items: [participant(1, { matchStatus: 'EXCLUDED' })],
+    })
+
+    expect(button(rows(page)[0]!, '取消排除').element.disabled).toBe(true)
+    expect(page.text()).toContain('调剂冻结期间不能修改')
   })
 })
 
