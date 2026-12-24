@@ -41,8 +41,16 @@ export function importErrors(error: unknown): ErrorItem[] | undefined {
   return problem?.code === 'IMPORT_INVALID' ? problem.errors : undefined
 }
 
+const ignored = new WeakSet<object>()
+
+/** For an error that would tell the user nothing new; whoever waits for the request still sees it */
+export function ignoreError(error: object) {
+  ignored.add(error)
+}
+
 /** Vue calls this for every error that no component has handled (see main.ts) */
 export function showError(error: unknown) {
-  if (isAxiosError(error)) ElMessage.error(errorText(error))
-  else console.error(error)
+  if (isAxiosError(error)) {
+    if (!ignored.has(error)) ElMessage.error(errorText(error))
+  } else console.error(error)
 }

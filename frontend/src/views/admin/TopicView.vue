@@ -113,7 +113,7 @@ async function withdraw() {
       </PageSection>
       <PageSection
         title="选报上限"
-        hint="每轮最多可以有多少名学生选报本题；该轮填报开始后不能再修改。"
+        hint="每轮最多可以有多少名学生选报本题；该轮填报开始后不能再修改。调剂轮的上限保存后不能恢复为默认，可以改填参与学生人数。"
       >
         <RoundLimitForm
           v-for="limit in quotas.rounds"

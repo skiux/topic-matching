@@ -185,6 +185,15 @@ describe('调剂结果', () => {
     teacherName: '李老师',
     preferenceRank: 2,
     preferenceMisses: [{ preferenceRank: 1, reason: 'TOPIC_FULL' }],
+    matchStatus: 'MATCHED',
+  }
+  const unassigned: AllocationResult = {
+    ...met,
+    matchType: 'UNASSIGNED',
+    topicTitle: null,
+    teacherName: null,
+    preferenceRank: null,
+    preferenceMisses: [],
   }
 
   it('显示处理顺序、命中的志愿和之前的志愿未命中的原因（AC-17）', async () => {
@@ -199,23 +208,24 @@ describe('调剂结果', () => {
   })
 
   it('没有分到题目时，说明由管理员安排；之后的人工指派在下方的录取中（AC-19）', async () => {
-    const body: AllocationResult = {
-      ...met,
-      matchType: 'UNASSIGNED',
-      topicTitle: null,
-      teacherName: null,
-      preferenceRank: null,
-      preferenceMisses: [],
-    }
     const { page } = await openAdmissions(
       () => [decided('EFFECTIVE', { source: 'MANUAL', roundNo: null })],
-      { [RESULT]: () => ({ status: 200, body }) },
+      { [RESULT]: () => ({ status: 200, body: unassigned }) },
     )
 
     expect(main(page)).toContain('轮到您时没有可分配的题目，由管理员人工安排')
     expect(main(page)).toContain('管理员之后的调整见下方的录取列表')
     expect(main(page)).not.toContain('未命中的志愿')
     expect(cells(page)).toEqual([['选题系统', '李老师', 'li@example.com', '人工', '已生效']])
+  })
+
+  it('没有分到题目、之后退出本批次时，不说由管理员安排', async () => {
+    const { page } = await openAdmissions(() => [], {
+      [RESULT]: () => ({ status: 200, body: { ...unassigned, matchStatus: 'EXCLUDED' } }),
+    })
+
+    expect(main(page)).toContain('轮到您时没有可分配的题目，您已退出本批次')
+    expect(main(page)).not.toContain('由管理员人工安排')
   })
 
   it('没有结果时（404）不显示这一部分，也不提示错误', async () => {

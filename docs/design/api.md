@@ -24,7 +24,7 @@
 | `/admin/batches/{id}` | 批次配置：轮次设置、时间窗、启动批次；已冻结的内容不可修改，旁边说明原因。推进到下一阶段（先显示影响预览和供需，再确认），延长当前阶段；截止时间已过时说明正在等待推进 |
 | `/admin/batches/{id}/participants` | 参与名单：查询、导入、补充、删除，更正名单或人员的专业，标记和取消排除；第一轮填报开始后不能导入和删除，旁边说明原因 |
 | `/admin/batches/{id}/quotas` | 名额与供需：总量和各专业的余量与未匹配人数，标出不足的；教师名额可以修改多个后一次保存 |
-| `/admin/batches/{id}/topics` | 题目列表：按状态和关键字查询 |
+| `/admin/batches/{id}/topics` | 题目列表：按状态和关键字查询；条件和页码保存在地址中，查看题目后返回时不变 |
 | `/admin/batches/{id}/statistics` | 轮次统计：按轮次查看参与学生、志愿和录取的状态，结算时的未匹配人数和余量，各题按志愿顺位的有效志愿数 |
 | `/admin/batches/{id}/allocation` | 调剂：前置条件和供需，冻结；方案的统计与明细，提交或作废；全部运行记录，复核，下载供离线复现的文件 |
 | `/admin/batches/{id}/fallback` | 人工兜底：待指派的学生（第一轮填报开始前为预分配），指派题目，标记排除；本批次的录取，解除；不能操作时说明原因 |
@@ -76,12 +76,12 @@
 | POST | `/admin/students/{id}/correct-major` | 更正人员的专业（须填原因），不改变参与名单中的专业快照 | FR-15 |
 | GET | `/admin/batches/{id}/participants` | 查询参与名单，按学号排序；可按部分学号或姓名 `keyword`、专业快照 `majorId` 和匹配状态 `matchStatus` 筛选；人员的当前专业与快照不同时一并返回 | FR-15 |
 | POST | `/admin/batches/{id}/participants/import` | 导入参与名单（只限第一轮填报开始前），见第 2.6 节 | FR-15 |
-| POST | `/admin/batches/{id}/participants` | 按学号 `studentNo` 补充一名参与学生（须填原因） | FR-15 |
+| POST | `/admin/batches/{id}/participants` | 按学号 `studentNo` 补充一名参与学生（须填原因），返回 201；学生已由同一管理员加入时返回 200，没有变化 | FR-15 |
 | POST | `/admin/batches/{id}/participants/{studentId}/correct-major` | 更正专业快照（须填原因） | FR-15 |
 | DELETE | `/admin/batches/{id}/participants/{studentId}` | 从参与名单删除学生（只限第一轮填报开始前） | FR-15 |
 | POST | `/admin/batches` | 创建批次（按模板生成轮次和阶段），给出名称、双选轮数（默认 2）和出题与审核期的开始时间 | FR-01 |
 | GET | `/admin/batches/{id}` | 批次、各轮次、各阶段的时间窗和当前阶段 | FR-01 |
-| POST | `/admin/batches/{id}/start` | 启动批次（校验批次结构和时间窗） | FR-01 |
+| POST | `/admin/batches/{id}/start` | 启动批次（校验批次结构和时间窗）；早于出题与审核期原定的开始时间时，该阶段从启动时开始 | FR-01 |
 | PUT | `/admin/batches/{id}/rounds` | 配置双选轮数、K、默认选报上限、调剂志愿个数上限和时间窗，见第 2.5 节 | FR-01 |
 | GET | `/admin/batches/{id}/teacher-quotas` | 分页列出全部教师及其名额、占用和有效题目的容量之和，可按部分工号或姓名 `keyword` 筛选 | FR-02 |
 | PUT | `/admin/batches/{id}/teacher-quotas` | 批量配置教师名额，包括首次设置，见第 2.7 节 | FR-02 |
@@ -142,7 +142,7 @@
 | POST | `/student/applications/{id}/withdraw` | 撤回志愿 | FR-12 |
 | GET | `/student/admissions?batchId=` | 本人在该批次的全部录取，新的在前；待确认的带确认阶段的时间和目前不能确认的原因 | FR-13 |
 | POST | `/student/admissions/{id}/confirm`、`/student/admissions/{id}/decline` | 确认或拒绝录取 | FR-13 |
-| GET | `/student/allocation-result?batchId=` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因；调剂提交前、没有参加调剂时返回 404 | FR-05、§7.8 |
+| GET | `/student/allocation-result?batchId=` | 本人在已提交（COMMITTED）运行记录中的洗牌序号、分配结果和未命中原因，以及现在的匹配状态；调剂提交前、没有参加调剂时返回 404 | FR-05、§7.8 |
 | GET / PUT | `/student/profile` | 查询本人资料；维护个人简介和技能 `profile` | §4.4 |
 
 调剂志愿复用 `/student/applications`，由当前轮次是调剂轮来区分。
@@ -200,7 +200,7 @@
 - 批次有进行中的轮次时，调减返回 STAGE_CLOSED。专业配额按有效配额的变化判断：取消覆盖后有效配额变小，也是调减。选报上限在该轮开始后不能修改。提交的值与现值相同时不作检查，也不写入。
 - 选报上限只用于已通过的题目，其他状态返回 INVALID_STATE_TRANSITION；专业配额同样如此。
 - 响应为修改后的现状：两个批量接口返回所列教师或题目的数据，题目的两个接口返回与 `GET /admin/topics/{id}/quotas` 相同的内容。
-- 供需统计与推进时的供需检查用同一份计算（`QuotaOverviewService.getSupply`）：未匹配人数只计匹配状态为 UNMATCHED 的学生，题目只计已通过的。
+- 供需统计与推进时的供需检查用同一份计算（`QuotaOverviewService.getSupply`）：未匹配人数计没有匹配也没有退出的学生：UNMATCHED，方案冻结期间的 ALLOCATING，调剂结束后待指派的 MANUAL；推进和冻结前检查时只有 UNMATCHED。题目只计已通过的。
 
 ### 2.8 导入文件
 

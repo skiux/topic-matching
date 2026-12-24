@@ -162,6 +162,20 @@ describe('我的题目', () => {
     })
   })
 
+  it('清空容量后直接保存时，容量不变', async () => {
+    const { page, writes } = await openTopics(() => open(topic({ capacity: 3 })), {
+      'PUT /api/teacher/topics/5': ok,
+    })
+    await click(row(page), '修改')
+
+    // In this order when the Enter key is pressed in the field
+    await field(dialog(page), '容量').setValue('')
+    await field(dialog(page), '容量').trigger('change')
+    await save(page)
+
+    expect(JSON.parse(writes()[0]!.body!).capacity).toBe(3)
+  })
+
   it('修改已通过的题目前提示须重新审核，取消后输入保留，保存后回到待审核（AC-03）', async () => {
     let present = topic({ reviewStatus: 'APPROVED' })
     const { page, writes } = await openTopics(() => open(present), {

@@ -37,12 +37,14 @@ export async function importParticipants(
   return data
 }
 
+/** Resolves to false if the same administrator has added the student before, so that nothing has changed */
 export async function addParticipant(
   batchId: number,
   request: AddParticipantRequest,
   onConflict: () => Promise<void>,
-): Promise<void> {
-  await http.post(path(batchId), request, { onConflict })
+): Promise<boolean> {
+  const { status } = await http.post(path(batchId), request, { onConflict })
+  return status === 201
 }
 
 export async function removeParticipant(

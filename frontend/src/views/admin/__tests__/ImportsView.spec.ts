@@ -42,7 +42,7 @@ async function openImports(
 }
 
 const leave = (page: DOMWrapper<Element>) =>
-  click(page.findAll('[role="menuitem"]').find((item) => item.text() === '批次')!)
+  click(page.findAll('nav a').find((link) => link.text() === '批次')!)
 
 /** Whether the browser would ask before it closes the tab */
 const asksBeforeClosing = () =>
@@ -185,6 +185,109 @@ describe('初始密码清单', () => {
     await leave(page)
     await click(button(page, '确定'))
     expect(location.pathname).toBe('/admin/batches')
+  })
+
+  it('还没有下载时，退出前先询问，取消后仍是登录状态；确认后不再问第二次', async () => {
+    let loggedOut = false
+    const { page, writes } = await openImports({
+      [STUDENTS]: () => imported('2023001'),
+      'GET /api/auth/me': () =>
+        loggedOut
+          ? problem(401, 'UNAUTHENTICATED')
+          : { status: 200, body: { username: 'admin', role: 'ADMIN' } },
+      'POST /api/auth/logout': () => {
+        loggedOut = true
+        return { status: 204 }
+      },
+    })
+    await importFile(page)
+
+    await click(button(page, '退出'))
+    expect(page.text()).toContain('学生的初始密码清单还没有下载，离开后不能再取得')
+    await click(button(page, '取消'))
+    expect(writes()).toHaveLength(1)
+    expect(page.get('header').text()).toContain('admin（管理员）')
+    await vi.waitFor(() => expect(page.find('.el-message-box').exists()).toBe(false))
+
+    await click(button(page, '退出'))
+    await click(button(page, '确定'))
+    expect(location.pathname).toBe('/login')
+    await vi.waitFor(() => expect(page.find('.el-message-box').exists()).toBe(false))
+  })
+
+  it('退出失败后仍在本页，之后导入的密码不会没有询问就丢失', async () => {
+    const { page } = await openImports({
+      [STUDENTS]: () => imported('2023001'),
+      'POST /api/auth/logout': () => problem(500, 'INTERNAL_ERROR'),
+    })
+    await click(button(page, '退出'))
+    await importFile(page)
+
+    await leave(page)
+
+    expect(location.pathname).toBe('/admin/imports')
+    expect(page.text()).toContain('学生的初始密码清单还没有下载，离开后不能再取得')
+  })
+
+  it('询问时再次后退，确认后地址与页面一致', async () => {
+    const { page } = await openImports({
+      [STUDENTS]: () => imported('2023001'),
+      'GET /api/admin/users': () => ({ status: 200, body: { items: [], total: 0 } }),
+    })
+    const visit = (title: string) =>
+      click(page.findAll('nav a').find((link) => link.text() === title)!)
+    const goBack = async () => {
+      history.back()
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    await visit('账号')
+    await visit('批次')
+    await visit('人员导入')
+    await importFile(page)
+
+    await goBack()
+    await goBack()
+    await click(button(page, '确定'))
+
+    await vi.waitFor(() => expect(page.find('h1').text()).toBe('账号'))
+    expect(location.pathname).toBe('/admin/users')
+  })
+
+  it('导入期间会话因其他请求失效时，仍先询问，因为导入还会完成', async () => {
+    let expired = false
+    const { page } = await openImports({
+      'GET /api/auth/me': () =>
+        expired
+          ? problem(401, 'UNAUTHENTICATED')
+          : { status: 200, body: { username: 'admin', role: 'ADMIN' } },
+      [STUDENTS]: () => new Promise<FakeResponse>(() => {}),
+      'POST /api/admin/majors': () => problem(401, 'UNAUTHENTICATED'),
+    })
+    await importFile(page)
+
+    expired = true
+    await field(page, '新专业的名称').setValue('网络工程')
+    await click(button(page, '新增专业'))
+
+    expect(page.get('.el-message-box').text()).toContain('学生的导入还没有完成')
+  })
+
+  it('会话已失效而没有导入时，直接转到登录页', async () => {
+    let expired = false
+    const { page } = await openImports({
+      'GET /api/auth/me': () =>
+        expired
+          ? problem(401, 'UNAUTHENTICATED')
+          : { status: 200, body: { username: 'admin', role: 'ADMIN' } },
+      [STUDENTS]: () => problem(401, 'UNAUTHENTICATED', { detail: '未登录或登录已失效' }),
+    })
+
+    expired = true
+    await importFile(page)
+
+    expect(location.pathname).toBe('/login')
+    expect(page.find('.el-message-box').exists()).toBe(false)
+    expect(page.get('.el-message').text()).toContain('未登录或登录已失效')
   })
 
   it('下载后可以直接离开', async () => {

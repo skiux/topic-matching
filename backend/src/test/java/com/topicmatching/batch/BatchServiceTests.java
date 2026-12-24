@@ -175,6 +175,7 @@ class BatchServiceTests {
     @Test
     @DisplayName("AC-32 BAT-1 启动草稿：批次进行中，当前为出题与审核期，写一条流水；同一管理员重复启动不再写入")
     void startsADraft() {
+        batchId = batchService.save("2026 届", 2, clock.instant(), admin).batch().getId();
         batchService.start(batchId, admin);
         Object started = testData.businessRows();
 
@@ -185,6 +186,27 @@ class BatchServiceTests {
 
         assertThat(batchService.start(batchId, admin).batch().getStatus()).isEqualTo(BatchStatus.IN_PROGRESS);
         assertThat(testData.businessRows()).isEqualTo(started);
+    }
+
+    @Test
+    @DisplayName("FR-01 出题与审核期随启动开始：早于原定时间启动时，它的开始时间改为启动的时间，其余时间不变，流水记录前后的时间窗")
+    void beginsTheReviewWithTheStart() {
+        Instant before = clock.instant();
+        Instant plannedStart = before.plus(Duration.ofDays(7));
+        batchId = batchService.save("2026 届", 2, plannedStart, admin).batch().getId();
+        List<StageWindow> planned = batchService.get(batchId).schedule().stages();
+
+        BatchDetails started = batchService.start(batchId, admin);
+
+        List<StageWindow> stages = batchService.get(batchId).schedule().stages();
+        assertThat(started.schedule().stages()).isEqualTo(stages);
+        assertThat(stages.get(0).startAt()).isBetween(before, clock.instant());
+        assertThat(stages.get(0).endAt()).isEqualTo(planned.get(0).endAt());
+        assertThat(stages.subList(1, stages.size())).isEqualTo(planned.subList(1, planned.size()));
+        assertThat(jdbcTemplate.queryForObject("""
+                SELECT CONCAT_WS(' ', before_state->>'$.stages[0].startAt', after_state->>'$.stages[0].startAt')
+                FROM operation_log WHERE action = 'START_BATCH'
+                """, String.class)).isEqualTo(plannedStart + " " + stages.get(0).startAt());
     }
 
     @Test

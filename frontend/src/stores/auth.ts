@@ -5,6 +5,8 @@ import * as api from '@/api/auth'
 export const useAuthStore = defineStore('auth', () => {
   /** null: nobody is logged in; undefined: not known, the next navigation asks the server */
   const user = ref<api.CurrentUser | null>()
+  /** Until the login page is shown */
+  const loggingOut = ref(false)
 
   async function load() {
     user.value = null // stays like this if the request fails
@@ -24,5 +26,5 @@ export const useAuthStore = defineStore('auth', () => {
     user.value = undefined
   }
 
-  return { user, load, login, logout, clear }
+  return { user, loggingOut, load, login, logout, clear }
 })

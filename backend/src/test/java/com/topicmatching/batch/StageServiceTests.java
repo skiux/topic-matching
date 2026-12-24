@@ -54,10 +54,11 @@ class StageServiceTests {
     void theTopicReviewIsOpenInItsWindow() {
         assertThat(at(START).isTopicReviewOpen(batchId)).as("draft").isFalse();
 
-        batchService.start(batchId, admin);
+        // Earlier than planned
+        Instant begun = batchService.start(batchId, admin).schedule().stages().get(0).startAt();
 
-        assertThat(at(START.minusMillis(1)).isTopicReviewOpen(batchId)).isFalse();
-        assertThat(at(START).isTopicReviewOpen(batchId)).isTrue();
+        assertThat(at(begun.minusMillis(1)).isTopicReviewOpen(batchId)).isFalse();
+        assertThat(at(begun).isTopicReviewOpen(batchId)).isTrue();
         assertThat(at(REVIEW_END.minusMillis(1)).isTopicReviewOpen(batchId)).isTrue();
         assertThat(at(REVIEW_END).isTopicReviewOpen(batchId)).isFalse();
     }

@@ -125,6 +125,8 @@ class AdminQuotaApiTests {
         assertRejected(ErrorCode.VALIDATION_FAILED, "quotas[1].capacity",
                 teacherQuotas, request.formatted(newTeacher, teacherId, -1));
         assertRejected(ErrorCode.VALIDATION_FAILED, "quotas", teacherQuotas, "{\"quotas\": []}");
+        assertThat(put(teacherQuotas, request.formatted(newTeacher, teacherId, null)))
+                .bodyJson().extractingPath("$.errors[0].reason").isEqualTo("不能为空");
     }
 
     @Test
@@ -275,7 +277,7 @@ class AdminQuotaApiTests {
     }
 
     @Test
-    @DisplayName("BR-08 供需：总量为已通过题目的余量，专业为各题目中两层余量的较小值之和，对照未匹配人数")
+    @DisplayName("BR-08 供需：总量为已通过题目的余量，专业为各题目中两层余量的较小值之和，对照没有匹配也没有退出的人数")
     void comparesTheSupplyWithTheUnmatchedParticipants() {
         long network = testData.major("网络");
         testData.major("没有参与学生的专业");
@@ -293,6 +295,10 @@ class AdminQuotaApiTests {
         jdbcTemplate.update("UPDATE batch_student SET match_status = 'MATCHED' WHERE student_id = ?",
                 computingStudents.get(0));
         jdbcTemplate.update("UPDATE batch_student SET match_status = 'EXCLUDED' WHERE major_id = ?", network);
+        // Wait for the commit of the allocation, or after it for an assignment by hand
+        jdbcTemplate.update("UPDATE batch_student SET match_status = 'MANUAL' WHERE major_id = ?", software);
+        jdbcTemplate.update("UPDATE batch_student SET match_status = 'ALLOCATING' WHERE student_id = ?",
+                computingStudents.get(1));
 
         assertThat(get("/api/admin/batches/" + batchId + "/quota-statistics")).hasStatusOk().bodyJson()
                 .isStrictlyEqualTo("""

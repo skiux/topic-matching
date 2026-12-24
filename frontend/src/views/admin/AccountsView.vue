@@ -13,6 +13,7 @@ import PageSection from '@/components/PageSection.vue'
 import PasswordDialog from '@/components/PasswordDialog.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useRisk } from '@/utils/leave'
 import { PAGE_SIZE, usePages } from '@/utils/pages'
 import { ROLE_NAMES } from '@/utils/role'
 import { confirm, useSubmit } from '@/utils/submit'
@@ -36,12 +37,17 @@ const {
 
 const newUsername = ref('')
 const created = ref<NewPassword>()
+useRisk(() => created.value && '新密码只显示这一次，离开后不能再查看。')
 
 onMounted(load)
 
 const isSelf = (name: string) => name === auth.user?.username
 
+/** Has the focus again when the new password has been read */
+let opener: Element | null = null
+
 async function create() {
+  opener = document.activeElement
   if (!(await confirm(`确定新建管理员账号 ${newUsername.value} 吗？它拥有全部管理权限。`))) return
   await submit(async () => {
     created.value = await createAdmin(newUsername.value)
@@ -51,6 +57,7 @@ async function create() {
 }
 
 async function reset(id: number, name: string) {
+  opener = document.activeElement
   const consequence = isSelf(name)
     ? '这是您当前登录的账号，重置后须用新密码重新登录。'
     : '原密码立即失效，已登录的会话会被退出。'
@@ -105,7 +112,7 @@ async function disable(id: number, name: string) {
     </el-form>
 
     <template v-if="users">
-      <el-table :data="users.items" empty-text="没有符合条件的账号">
+      <el-table :data="users.items" row-key="id" empty-text="没有符合条件的账号">
         <el-table-column prop="username" label="用户名" min-width="120" />
         <el-table-column
           label="角色"
@@ -162,5 +169,5 @@ async function disable(id: number, name: string) {
     </template>
   </PageSection>
 
-  <PasswordDialog v-model="created" />
+  <PasswordDialog v-model="created" @closed="(opener as HTMLElement | null)?.focus()" />
 </template>

@@ -16,8 +16,12 @@ useRefresh(async () => {
   result.value = await fetchAllocationResult(batchId)
 })
 
-function resultText({ matchType, preferenceRank, topicTitle, teacherName }: AllocationResult) {
-  if (matchType === 'UNASSIGNED') return '轮到您时没有可分配的题目，由管理员人工安排'
+function resultText(allocated: AllocationResult) {
+  const { matchType, preferenceRank, topicTitle, teacherName, matchStatus } = allocated
+  if (matchType === 'UNASSIGNED') {
+    const next = matchStatus === 'EXCLUDED' ? '您已退出本批次' : '由管理员人工安排'
+    return `轮到您时没有可分配的题目，${next}`
+  }
   return `${preferenceRank ? `第 ${preferenceRank} 志愿：` : ''}${topicTitle}（${teacherName}）`
 }
 </script>

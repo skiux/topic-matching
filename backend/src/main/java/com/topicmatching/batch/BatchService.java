@@ -113,12 +113,20 @@ public class BatchService {
         }
         schedule.check();
 
+        Map<String, Object> before = new HashMap<>(Map.of("status", BatchStatus.DRAFT));
+        Map<String, Object> after = new HashMap<>(Map.of("status", BatchStatus.IN_PROGRESS));
+        BatchSchedule started = schedule.start(clock.instant());
+        if (!started.stages().equals(schedule.stages())) {
+            roundMapper.updateStages(batchId, started.stages());
+            before.put("stages", schedule.stages());
+            after.put("stages", started.stages());
+        }
         batch.setStatus(BatchStatus.IN_PROGRESS);
         batch.setStartedBy(actorId);
         batchMapper.updateStatus(batch);
-        operationLogService.save(log(batchId, actorId, OperationType.START_BATCH)
-                .before(Map.of("status", BatchStatus.DRAFT)).after(Map.of("status", BatchStatus.IN_PROGRESS)).build());
-        return new BatchDetails(batch, schedule);
+        operationLogService.save(
+                log(batchId, actorId, OperationType.START_BATCH).before(before).after(after).build());
+        return new BatchDetails(batch, started);
     }
 
     /** Fixes the seed of the allocation (decision 0010, item 2). Part of the first freeze. */

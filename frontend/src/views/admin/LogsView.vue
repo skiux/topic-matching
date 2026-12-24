@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { fetchBatch, type BatchDetails } from '@/api/batches'
 import { listMajors, type Major } from '@/api/majors'
-import { listOperationLogs, type OperationLog, type OperationLogPage } from '@/api/operationLogs'
+import { listOperationLogs, type OperationLog } from '@/api/operationLogs'
 import BatchHeader from '@/components/BatchHeader.vue'
 import PageSection from '@/components/PageSection.vue'
 import { actionName, changesOf, entityText, exactTime, reasonText } from '@/utils/operationLog'
-import { PAGE_SIZE } from '@/utils/pages'
+import { PAGE_SIZE, useAddressPages } from '@/utils/pages'
 
 /** The history of the batch or of one student or topic in it (BR-14); the conditions are in the address */
 const { id, studentNo, topicId, page } = defineProps<{
@@ -21,24 +20,27 @@ const { id, studentNo, topicId, page } = defineProps<{
 const MAX_LENGTH = 60
 const isLong = (text: string) => text.length > MAX_LENGTH || text.includes('\n')
 
-const router = useRouter()
 const batch = ref<BatchDetails>()
 const majors = ref<Major[]>([])
-const logs = ref<OperationLogPage>()
-
-let latest = 0
-async function load() {
-  const request = ++latest
-  const filter = { batchId: id, studentNo: studentNo || undefined, topicId }
-  const loaded = await listOperationLogs(filter, page, PAGE_SIZE)
-  // A slow answer for earlier conditions must not replace that for the present ones
-  if (request === latest) logs.value = loaded
-}
+const {
+  loaded: logs,
+  load,
+  show,
+} = useAddressPages(
+  () => ({ studentNo, topicId, page }),
+  (page, size) => {
+    return listOperationLogs(
+      { batchId: id, studentNo: studentNo || undefined, topicId },
+      page,
+      size,
+    )
+  },
+  ({ total }) => total,
+)
 
 onMounted(async () => {
   ;[batch.value, majors.value] = await Promise.all([fetchBatch(id), listMajors(), load()])
 })
-watch([() => studentNo, () => topicId, () => page], load)
 
 /** What is being entered */
 const entered = ref(studentNo)
@@ -46,18 +48,6 @@ watch(
   () => studentNo,
   (value) => (entered.value = value),
 )
-
-/** Changed conditions lead to the first page */
-function show(changes: { studentNo?: string; topicId?: number; page?: number }) {
-  const next = { studentNo, topicId, page: 1, ...changes }
-  return router.push({
-    query: {
-      studentNo: next.studentNo || undefined,
-      topicId: next.topicId,
-      page: next.page > 1 ? next.page : undefined,
-    },
-  })
-}
 </script>
 
 <template>

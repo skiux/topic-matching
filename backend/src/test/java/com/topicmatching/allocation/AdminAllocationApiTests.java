@@ -120,11 +120,12 @@ class AdminAllocationApiTests extends AllocationScenario {
                 """, String.class);
         assertThat(getResult(second.substring(0, 2))).hasStatusOk().bodyJson().isStrictlyEqualTo("""
                 {"sequenceNo": %s, "matchType": "ALLOCATION_PREFERENCE", "topicTitle": "B", "teacherName": "教师 T001",
-                 "preferenceRank": 2, "preferenceMisses": [{"preferenceRank": 1, "reason": "TOPIC_FULL"}]}
+                 "preferenceRank": 2, "preferenceMisses": [{"preferenceRank": 1, "reason": "TOPIC_FULL"}],
+                 "matchStatus": "MATCHED"}
                 """.formatted(second.substring(3)));
         assertThat(getResult("S4")).bodyJson().isLenientlyEqualTo("""
                 {"matchType": "UNASSIGNED", "topicTitle": null, "teacherName": null, "preferenceRank": null,
-                 "preferenceMisses": []}
+                 "preferenceMisses": [], "matchStatus": "MANUAL"}
                 """);
         assertThat(getResult("S5")).hasStatus(HttpStatus.NOT_FOUND);
         testData.student("S7", major("数学"));

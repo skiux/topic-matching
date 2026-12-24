@@ -21,16 +21,13 @@ export function choosesPreferences({ stage, unavailableReason }: CurrentRound): 
   )
 }
 
-/** For StatList */
+/** For StatList. Later the applications end one by one, so that their number would only confuse. */
 export function roundFigures(round: CurrentRound): { label: string; value: string }[] {
   const allocation = isAllocation(round)
-  return [
-    { label: '轮次', value: allocation ? '调剂' : `第 ${round.roundNo} 轮` },
-    {
-      label: allocation ? '已报调剂志愿' : '本轮已报志愿',
-      value: `${round.activeApplications} / ${round.preferenceLimit}`,
-    },
-  ]
+  const name = { label: '轮次', value: allocation ? '调剂' : `第 ${round.roundNo} 轮` }
+  if (!isFilling(round)) return [name]
+  const label = allocation ? '已报调剂志愿' : '本轮已报志愿'
+  return [name, { label, value: `${round.activeApplications} / ${round.preferenceLimit}` }]
 }
 
 // The reasons of the server are error codes; the texts follow decision 0017

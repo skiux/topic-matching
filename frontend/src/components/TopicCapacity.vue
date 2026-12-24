@@ -11,15 +11,17 @@ const { quotas, reload } = defineProps<{
 }>()
 
 const { submitting, errors, submit } = useSubmit()
-const capacity = ref<number | null>(quotas.capacity)
+const capacity = ref(quotas.capacity)
 watch(
   () => quotas.capacity,
   (saved) => (capacity.value = saved),
 )
+// An error is about the former value
+watch(capacity, () => (errors.value = {}))
 
 function save() {
   return submit(async () => {
-    await updateTopicCapacity(quotas.topicId, capacity.value!, reload)
+    await updateTopicCapacity(quotas.topicId, capacity.value, reload)
     await reload()
   })
 }
@@ -34,12 +36,18 @@ function save() {
   />
   <el-form inline @submit.prevent="save">
     <el-form-item label="容量" :error="errors.capacity">
-      <el-input-number v-model="capacity" :min="1" :precision="0" :disabled="disabled" />
+      <el-input-number
+        v-model="capacity"
+        :min="1"
+        :precision="0"
+        :value-on-clear="quotas.capacity"
+        :disabled="disabled"
+      />
     </el-form-item>
     <el-form-item v-if="!disabled">
       <el-button
         native-type="submit"
-        :disabled="!capacity || capacity === quotas.capacity"
+        :disabled="capacity === quotas.capacity"
         :loading="submitting"
       >
         保存容量

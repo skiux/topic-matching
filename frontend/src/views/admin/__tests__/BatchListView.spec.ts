@@ -23,7 +23,7 @@ describe('批次列表', () => {
     const page = await openApp('/admin')
 
     expect(location.pathname).toBe('/admin/batches')
-    expect(page.get('[role="menuitem"].is-active').text()).toBe('批次')
+    expect(page.get('nav[aria-label="主导航"] [aria-current]').text()).toBe('批次')
     expect(
       page.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text())),
     ).toEqual([
@@ -49,7 +49,7 @@ describe('批次列表', () => {
     await flushPromises()
     expect(location.pathname).toBe('/admin/batches/7')
     expect(page.get('h1').text()).toBe('2027 届')
-    expect(page.get('[role="menuitem"].is-active').text()).toBe('批次')
+    expect(page.get('nav[aria-label="主导航"] [aria-current]').text()).toBe('批次')
   })
 
   it('没有批次时显示“暂无批次”', async () => {

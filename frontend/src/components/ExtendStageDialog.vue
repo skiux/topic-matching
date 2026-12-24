@@ -24,7 +24,7 @@ async function extend(reason: string) {
     v-slot="{ errors }"
     :title="`延长${stageName(window)}`"
     :request="extend"
-    :incomplete="!endAt"
+    :incomplete="!endAt || endAt === window.endAt"
     @close="emit('close')"
   >
     <p>现在的截止时间为 {{ formatTime(window.endAt) }}（北京时间）。之后各阶段会顺延同样的时长。</p>

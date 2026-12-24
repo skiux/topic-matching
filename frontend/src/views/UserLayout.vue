@@ -1,6 +1,7 @@
 <template>
   <main>
-    <RouterView />
+    <!-- Another batch or topic is another page, also after a leap in the history of the browser -->
+    <RouterView :key="$route.path" />
   </main>
 </template>
 

@@ -95,7 +95,7 @@ describe('参与名单', () => {
 
   it('批次的各页面互相链接', async () => {
     const { page } = await openParticipants()
-    const links = page.findAll('nav a')
+    const links = page.findAll('main nav a')
 
     expect(links.map((link) => [link.text(), link.attributes('href')])).toEqual([
       ['批次设置', '/admin/batches/7'],
@@ -155,6 +155,21 @@ describe('补充和删除', () => {
     expect(JSON.parse(writes()[0]!.body!)).toEqual({ studentNo: '2023009', reason: '转入本专业' })
     expect(lists()).toHaveLength(2)
     expect(page.find('[role="dialog"]').exists()).toBe(false)
+    expect(page.get('.el-message').text()).toBe('学生已加入参与名单')
+  })
+
+  it('补充已由本人加入的学生时（200），说明没有变化', async () => {
+    const { page } = await openParticipants({
+      handlers: { [`POST ${PATH}`]: () => ({ status: 200, body: participant(1) }) },
+    })
+
+    await click(button(page, '补充学生'))
+    const dialog = page.get('[role="dialog"]')
+    await field(dialog, '学号').setValue('2023001')
+    await field(dialog, '原因').setValue('补录')
+    await click(button(dialog, '提交'))
+
+    expect(page.get('.el-message').text()).toBe('学生已在参与名单中，没有变化')
   })
 
   it('服务器拒绝原因时，提示显示在字段旁，输入保留', async () => {

@@ -19,6 +19,11 @@ const { submitting, errors, changed, valueOf, errorOf, edit, discard, save } =
   )
 const reason = ref('')
 
+function discardAll() {
+  discard()
+  reason.value = ''
+}
+
 function saveAll() {
   const overrides = changed.value.map((row) => ({
     majorId: row.majorId,
@@ -60,7 +65,7 @@ function saveAll() {
         <el-input v-model="reason" type="textarea" maxlength="500" show-word-limit required />
       </el-form-item>
       <el-button type="primary" native-type="submit" :loading="submitting">保存配额</el-button>
-      <el-button :disabled="submitting" @click="discard">放弃修改</el-button>
+      <el-button :disabled="submitting" @click="discardAll">放弃修改</el-button>
     </div>
   </el-form>
 </template>

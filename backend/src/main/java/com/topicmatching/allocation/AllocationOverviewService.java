@@ -9,6 +9,7 @@ import com.topicmatching.common.error.BusinessException;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.common.web.PageResult;
+import com.topicmatching.person.Participant;
 import com.topicmatching.person.PersonService;
 import com.topicmatching.quota.QuotaOverviewService;
 import com.topicmatching.quota.SupplyResponse;
@@ -68,12 +69,12 @@ class AllocationOverviewService {
     @Transactional(readOnly = true)
     public StudentAllocationResultResponse getForStudent(long userId, long batchId) {
         long studentId = personService.getStudentId(userId);
-        personService.getParticipation(batchId, studentId);
+        Participant participant = personService.getParticipation(batchId, studentId);
         AllocationDetailView detail = allocationOverviewMapper.selectCommittedDetail(batchId, studentId);
         if (detail == null) {
             throw new BusinessException(ErrorCode.NOT_FOUND, "没有您的调剂结果");
         }
-        return StudentAllocationResultResponse.of(detail);
+        return StudentAllocationResultResponse.of(detail, participant.getMatchStatus());
     }
 
     /** With the snapshot. */

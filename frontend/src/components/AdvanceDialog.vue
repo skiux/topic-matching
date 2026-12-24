@@ -21,7 +21,7 @@ const { roundId, stageEndAt } = defineProps<{
 }>()
 const emit = defineEmits<{ close: []; advanced: [batch: BatchDetails]; conflict: [] }>()
 
-const { submitting, submit } = useSubmit()
+const { submitting, errors, submit } = useSubmit()
 const preview = ref<AdvancePreview>()
 const reason = ref('')
 
@@ -110,7 +110,11 @@ function advance() {
         title="名额不足，不能推进。请先调整教师名额、题目容量或题目。"
       />
       <el-form id="advance-form" label-position="top" @submit.prevent="advance">
-        <el-form-item v-if="needsReason" label="名额不足，仍要推进的原因">
+        <el-form-item
+          v-if="needsReason"
+          label="名额不足，仍要推进的原因"
+          :error="errors.confirmationReason"
+        >
           <el-input v-model="reason" type="textarea" maxlength="500" show-word-limit required />
         </el-form-item>
       </el-form>

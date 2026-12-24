@@ -73,6 +73,39 @@ describe('页头', () => {
     expect(page.get('header').text()).toBe('选题双选与调剂系统')
   })
 
+  it.each(['前', '后'])('在退出完成之%s失败的其他请求，不提示登录已失效', async (moment) => {
+    let loggedOut = false
+    let finish = () => {}
+    let respond = (_response: FakeResponse) => {}
+    let batches: () => FakeResponse | Promise<FakeResponse> = () => ({ status: 200, body: [] })
+    fakeServer({
+      'GET /api/auth/me': () =>
+        loggedOut
+          ? problem(401, 'UNAUTHENTICATED')
+          : { status: 200, body: { username: '2023', role: 'STUDENT' } },
+      'GET /api/batches': () => batches(),
+      'POST /api/auth/logout': () => {
+        loggedOut = true
+        return new Promise((resolve) => (finish = () => resolve({ status: 204 })))
+      },
+    })
+    const page = await openApp('/student')
+    batches = () => new Promise((resolve) => (respond = resolve))
+    window.dispatchEvent(new Event('focus'))
+
+    await page.get('header button').trigger('click')
+    await flushPromises()
+    const steps = [finish, () => respond(problem(401, 'UNAUTHENTICATED'))]
+    for (const step of moment === '前' ? steps.reverse() : steps) {
+      step()
+      await flushPromises()
+    }
+
+    expect(location.pathname).toBe('/login')
+    expect(location.search).toBe('')
+    expect(page.find('.el-message').exists()).toBe(false)
+  })
+
   it('CSRF 令牌失效时换新令牌再退出一次，返回前按钮不可用', async () => {
     let respond = (_response: FakeResponse) => {}
     const requests = fakeServer({

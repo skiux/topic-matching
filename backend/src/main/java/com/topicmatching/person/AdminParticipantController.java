@@ -2,6 +2,7 @@ package com.topicmatching.person;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -18,7 +19,9 @@ import com.topicmatching.auth.CurrentUser;
 import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.common.web.PageResult;
 import com.topicmatching.common.web.ReasonRequest;
+import com.topicmatching.person.ParticipantService.AddedParticipant;
 
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
@@ -43,12 +46,17 @@ class AdminParticipantController {
         return participantService.saveAll(batchId, file, admin.getId());
     }
 
+    /** Answers with 200 instead of 201 if nothing has been added (SRS 9.3, item 3). */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    ParticipantResponse add(@AuthenticationPrincipal CurrentUser admin, @PathVariable long batchId,
+    @ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true)
+    @ApiResponse(responseCode = "200", description = "同一管理员已加入这名学生，没有变化", useReturnTypeSchema = true)
+    ResponseEntity<ParticipantResponse> add(@AuthenticationPrincipal CurrentUser admin, @PathVariable long batchId,
             @Valid @RequestBody AddParticipantRequest request) {
-        return ParticipantResponse.of(participantService.save(batchId, request.studentNo().strip(),
-                request.reason(), admin.getId()));
+        AddedParticipant result = participantService.save(batchId, request.studentNo().strip(), request.reason(),
+                admin.getId());
+        return ResponseEntity.status(result.added() ? HttpStatus.CREATED : HttpStatus.OK)
+                .body(ParticipantResponse.of(result.participant()));
     }
 
     @PostMapping("/{studentId}/correct-major")

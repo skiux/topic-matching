@@ -171,6 +171,7 @@ describe('可选题目列表', () => {
       })
       expect(main(page)).toContain(text)
       expect(button(page, '填报').element.disabled).toBe(true)
+      expect(figures(page).some((figure) => figure.includes('已报'))).toBe(stage === 'FILLING')
 
       await follow(page, '题目 5')
       expect(main(page)).toContain(text)
@@ -256,6 +257,17 @@ describe('可选题目列表', () => {
       `/api/student/topics?batchId=7&keyword=${keyword}&availableOnly=false&page=2&size=20`,
       `/api/student/topics?batchId=7&keyword=${keyword}&availableOnly=true&page=1&size=20`,
     ])
+  })
+
+  it('选中“仅显示可报”时，还没有查询的关键字一并生效', async () => {
+    const { page } = await openPage(LIST)
+
+    await field(page, '题目名称或教师姓名包含').setValue(' 系统 ')
+    await page.get('main input[type="checkbox"]').setValue(true)
+
+    await vi.waitFor(() =>
+      expect(decodeURIComponent(address())).toBe(`${LIST}?keyword=系统&availableOnly=true`),
+    )
   })
 
   it('较早条件的响应迟到时，不覆盖当前条件的结果', async () => {

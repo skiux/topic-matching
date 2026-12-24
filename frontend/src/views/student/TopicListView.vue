@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
-import { listStudentTopics, type StudentTopic, type StudentTopics } from '@/api/studentTopics'
+import { listStudentTopics, type StudentTopic } from '@/api/studentTopics'
 import ApplyDialog from '@/components/ApplyDialog.vue'
 import PageSection from '@/components/PageSection.vue'
 import RoundSummary from '@/components/RoundSummary.vue'
 import StatusTag from '@/components/StatusTag.vue'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
+import { PAGE_SIZE, useAddressPages } from '@/utils/pages'
 import { useRefresh } from '@/utils/refresh'
 import { APPLIED, choosesPreferences, isFilling, topicReason } from '@/utils/studentTopic'
-
-const PAGE_SIZE = 20
 
 /** All of them come from the address, so that they survive a visit to the page of a topic */
 const { id, keyword, availableOnly, page } = defineProps<{
@@ -20,22 +18,22 @@ const { id, keyword, availableOnly, page } = defineProps<{
   page: number
 }>()
 
-const router = useRouter()
-const data = ref<StudentTopics>()
 /** The topic that the dialog is open for */
 const chosen = ref<StudentTopic>()
 
-let latest = 0
-async function load() {
-  const request = ++latest
-  const filter = { batchId: id, keyword: keyword || undefined, availableOnly }
-  const loaded = await listStudentTopics(filter, page, PAGE_SIZE)
-  // A slow answer for earlier filters must not replace that for the present ones
-  if (request === latest) data.value = loaded
-}
-
+const {
+  loaded: data,
+  load,
+  show,
+} = useAddressPages(
+  () => ({ keyword, availableOnly, page }),
+  (page, size) => {
+    const filter = { batchId: id, keyword: keyword || undefined, availableOnly }
+    return listStudentTopics(filter, page, size)
+  },
+  ({ topics }) => topics.total,
+)
 useRefresh(load, () => isFilling(data.value?.round))
-watch([() => id, () => keyword, () => availableOnly, () => page], load)
 
 /** What is being entered */
 const entered = ref(keyword)
@@ -43,18 +41,6 @@ watch(
   () => keyword,
   (value) => (entered.value = value),
 )
-
-/** Changed filters lead to the first page */
-function show(changes: { keyword?: string; availableOnly?: boolean; page?: number }) {
-  const next = { keyword, availableOnly, page: 1, ...changes }
-  return router.push({
-    query: {
-      keyword: next.keyword || undefined,
-      availableOnly: next.availableOnly ? 'true' : undefined,
-      page: next.page > 1 ? next.page : undefined,
-    },
-  })
-}
 </script>
 
 <template>
@@ -86,7 +72,7 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
         <el-form-item>
           <el-checkbox
             :model-value="availableOnly"
-            @update:model-value="show({ availableOnly: !!$event })"
+            @update:model-value="show({ availableOnly: !!$event, keyword: entered.trim() })"
           >
             仅显示可报
           </el-checkbox>

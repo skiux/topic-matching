@@ -466,6 +466,15 @@ export interface paths {
                 };
             };
             responses: {
+                /** @description 同一管理员已加入这名学生，没有变化 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ParticipantResponse"];
+                    };
+                };
                 /** @description Created */
                 201: {
                     headers: {
@@ -4107,6 +4116,8 @@ export interface components {
             unavailableReason: "UNAUTHENTICATED" | "LOGIN_LOCKED" | "RATE_LIMITED" | "ACCESS_DENIED" | "VALIDATION_FAILED" | "NOT_FOUND" | "IMPORT_INVALID" | "STAGE_CLOSED" | "NOT_CURRENT_PREFERENCE_STAGE" | "INVALID_STATE_TRANSITION" | "DUPLICATE_APPLICATION" | "APPLICATION_LIMIT_REACHED" | "PREFERENCE_LIMIT_REACHED" | "REAPPLY_NOT_ALLOWED" | "TOPIC_NOT_ELIGIBLE" | "TOPIC_QUOTA_EXHAUSTED" | "MAJOR_QUOTA_EXHAUSTED" | "TEACHER_QUOTA_EXHAUSTED" | "STUDENT_ALREADY_ADMITTED" | "STUDENT_EXCLUDED_FROM_BATCH" | "CONFIRM_EXPIRED" | "CAPACITY_BELOW_OCCUPIED" | "QUOTA_SUM_EXCEEDED" | "SUPPLY_INSUFFICIENT" | "CONFIRMATION_REQUIRED" | "RECONCILIATION_FAILED" | "ALLOCATION_NOT_READY" | "ALLOCATION_FROZEN" | "ALLOCATION_ALREADY_EXECUTED" | "ALLOCATION_SNAPSHOT_MISMATCH" | "INTERNAL_ERROR" | null;
         };
         StudentAllocationResultResponse: {
+            /** @enum {string} */
+            matchStatus: "UNMATCHED" | "MATCHED" | "ALLOCATING" | "MANUAL" | "EXCLUDED";
             /** @enum {string} */
             matchType: "ALLOCATION_PREFERENCE" | "ALLOCATION_RANDOM" | "UNASSIGNED";
             preferenceMisses: components["schemas"]["PreferenceMissResponse"][];

@@ -24,7 +24,7 @@ import jakarta.validation.constraints.Size;
 record TopicRequest(@NotBlank @Size(max = 200) String title, @Nullable @Size(max = 2000) String requirements,
         @Nullable @Size(max = 50) String topicType, @Nullable @Size(max = 50) String topicSource,
         @Nullable @Size(max = 5000) String content, @Nullable @Min(1) Integer capacity,
-        @Nullable @Size(min = 1) List<@NotNull Long> eligibleMajorIds) {
+        @Nullable @Size(min = 1, message = "至少选择一个专业") List<@NotNull Long> eligibleMajorIds) {
 
     TopicRequest {
         capacity = capacity == null ? 1 : capacity;

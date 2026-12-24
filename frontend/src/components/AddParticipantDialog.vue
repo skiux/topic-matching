@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { addParticipant } from '@/api/participants'
 import ReasonDialog from './ReasonDialog.vue'
 
@@ -9,7 +10,10 @@ defineEmits<{ close: [] }>()
 const studentNo = ref('')
 
 async function save(reason: string) {
-  await addParticipant(batchId, { studentNo: studentNo.value.trim(), reason }, reload)
+  const request = { studentNo: studentNo.value.trim(), reason }
+  // The list behind the dialog need not show the student, because it has pages and filters
+  if (await addParticipant(batchId, request, reload)) ElMessage.success('学生已加入参与名单')
+  else ElMessage.info('学生已在参与名单中，没有变化')
   await reload()
 }
 </script>

@@ -111,7 +111,7 @@ const round = (page: Page, no: number) =>
 
 it('显示题目的全部字段，教师填写的内容只作为文字显示；导航标出“题目”', async () => {
   const { page } = await openTopic()
-  expect(page.findAll('nav [aria-current]').map((link) => link.text())).toEqual(['题目'])
+  expect(page.findAll('main nav [aria-current]').map((link) => link.text())).toEqual(['题目'])
 
   for (const text of [
     '王老师（t01）',
@@ -126,7 +126,7 @@ it('显示题目的全部字段，教师填写的内容只作为文字显示；�
     expect(page.get('.el-descriptions').text()).toContain(text)
   }
   expect(statusCode(page)).toBe('APPROVED')
-  expect(page.get('[role="menuitem"].is-active').text()).toBe('批次')
+  expect(page.get('nav[aria-label="主导航"] [aria-current]').text()).toBe('批次')
   const history = page.findAll('main a').find((link) => link.text() === '本题的流水')!
   expect(history.attributes('href')).toBe('/admin/batches/7/logs?topicId=5')
 })
@@ -230,6 +230,25 @@ describe('容量', () => {
     expect(page.get('.el-message').text()).toContain(detail)
   })
 
+  it('改回原值后，不再显示被拒绝的原因；清空时恢复原值', async () => {
+    const { page } = await openTopic(undefined, {
+      'PUT /api/admin/topics/5/capacity': () =>
+        problem(400, 'VALIDATION_FAILED', {
+          errors: [{ field: 'capacity', reason: '格式不正确' }],
+        }),
+    })
+    await field(page, '容量').setValue('99999999999')
+    await click(button(page, '保存容量'))
+    await vi.waitFor(() => expect(page.get('main').text()).toContain('格式不正确'))
+
+    await field(page, '容量').setValue('')
+    await field(page, '容量').trigger('change')
+
+    expect(field(page, '容量').element.value).toBe('3')
+    await vi.waitFor(() => expect(page.get('main').text()).not.toContain('格式不正确'))
+    expect(button(page, '保存容量').element.disabled).toBe(true)
+  })
+
   it('草稿不能调整容量，也还没有专业配额，并说明原因', async () => {
     const { page } = await openTopic(() => ({ reviewStatus: 'DRAFT' }))
 
@@ -285,6 +304,22 @@ describe('专业配额', () => {
 
     expect(row(page, '软件工程').text()).toContain(reason)
     expect(override(page, '软件工程').element.value).toBe('0')
+
+    await override(page, '软件工程').setValue('')
+    expect(row(page, '软件工程').text()).not.toContain(reason)
+  })
+
+  it('没有修改时按回车不发送请求；放弃修改后，原因不留给下一次修改', async () => {
+    const { page, writes } = await openTopic()
+    await page.get('main form:has(table)').trigger('submit')
+    expect(writes()).toEqual([])
+
+    await override(page, '软件工程').setValue('1')
+    await field(page, '修改的原因').setValue('写错了')
+    await click(button(page, '放弃修改'))
+    await override(page, '网络工程').setValue('1')
+
+    expect(field(page, '修改的原因').element.value).toBe('')
   })
 })
 
@@ -305,6 +340,20 @@ describe('选报上限', () => {
         body: { limits: [{ topicId: 5, applicationLimit: 8 }] },
       },
     ])
+  })
+
+  it('已保存的上限不能清空，清空后恢复原值', async () => {
+    const saved = quotas()
+    saved.rounds[1]!.applicationLimit = 5
+    const { page } = await openTopic(undefined, {
+      'GET /api/admin/topics/5/quotas': () => ({ status: 200, body: saved }),
+    })
+    const input = round(page, 2).get<HTMLInputElement>('input')
+
+    await input.setValue('')
+    await input.trigger('change')
+
+    expect(input.element.value).toBe('5')
   })
 
   it('已开始的轮次不能修改，并说明原因', async () => {

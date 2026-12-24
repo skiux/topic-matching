@@ -124,7 +124,7 @@ class ParticipantServiceTests {
         assertThat(quotas(narrow)).containsExactly(1, 2);
         assertQuotasFollowTheFormula();
 
-        long studentId = participantService.save(batchId, "N9", "原因", admin).getStudent().getId();
+        long studentId = participantService.save(batchId, "N9", "原因", admin).participant().getStudent().getId();
         assertQuotasFollowTheFormula();
         participantService.updateMajor(batchId, studentId, majorA, "原因", admin);
         assertQuotasFollowTheFormula();
@@ -187,7 +187,7 @@ class ParticipantServiceTests {
         testData.stage(roundId, stage);
         testData.stage(testData.allocationRound(batchId, 2), allocationStage);
 
-        ParticipantDetails added = participantService.save(batchId, "s1", "补录", admin);
+        ParticipantDetails added = participantService.save(batchId, "s1", "补录", admin).participant();
 
         assertThat(added.getMatchStatus()).isEqualTo(expected);
         assertThat(quotas(topicId)).containsExactly(2, 0);
