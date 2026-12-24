@@ -67,7 +67,7 @@ const fields = computed<[label: string, value: string | number | null][]>(() => 
     </el-descriptions>
     <ApplyDialog
       v-if="applying"
-      :round-id="details.round.id"
+      :round="details.round"
       :topic="details.topic"
       :reload="load"
       @close="applying = false"

@@ -11,7 +11,10 @@ const PAGES = [
   { name: 'batch-quotas', title: '名额与供需' },
   { name: 'batch-topics', title: '题目' },
   { name: 'batch-statistics', title: '统计' },
-  { name: 'batch-publications', title: '公示' },
+  { name: 'batch-allocation', title: '调剂' },
+  { name: 'batch-fallback', title: '人工兜底' },
+  { name: 'batch-publications', title: '公示与结束' },
+  { name: 'batch-logs', title: '流水' },
 ]
 </script>
 

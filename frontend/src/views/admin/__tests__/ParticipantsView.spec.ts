@@ -102,7 +102,10 @@ describe('参与名单', () => {
       ['名额与供需', '/admin/batches/7/quotas'],
       ['题目', '/admin/batches/7/topics'],
       ['统计', '/admin/batches/7/statistics'],
-      ['公示', '/admin/batches/7/publications'],
+      ['调剂', '/admin/batches/7/allocation'],
+      ['人工兜底', '/admin/batches/7/fallback'],
+      ['公示与结束', '/admin/batches/7/publications'],
+      ['流水', '/admin/batches/7/logs'],
     ])
     expect(page.get('nav [aria-current="page"]').text()).toBe('参与名单')
   })

@@ -6,7 +6,13 @@ import ApplyDialog from '@/components/ApplyDialog.vue'
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { stageName } from '@/utils/batch'
 import { useRefresh } from '@/utils/refresh'
-import { isFilling, roundReason, topicReason } from '@/utils/studentTopic'
+import {
+  choosesPreferences,
+  countText,
+  isFilling,
+  roundReason,
+  topicReason,
+} from '@/utils/studentTopic'
 
 const PAGE_SIZE = 20
 
@@ -61,11 +67,12 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
     <h1>可选题目</h1>
     <p v-if="!data.round">题目尚未发布，第一轮填报开始后可以查看。</p>
     <template v-else>
-      <p>
-        {{ stageName(data.round) }}，本轮已报 {{ data.round.activeApplications }} /
-        {{ data.round.preferenceLimit }} 个志愿
-      </p>
+      <p>{{ stageName(data.round) }}，{{ countText(data.round) }}</p>
       <p v-if="data.round.unavailableReason">{{ roundReason(data.round) }}</p>
+      <p v-if="choosesPreferences(data.round)">
+        现在填报调剂志愿：从还有余量的题目中选择至多 {{ data.round.preferenceLimit }}
+        个，按您的顺序优先分配。不填写视为服从随机分配。调剂结果提交后直接生效，不需要确认，也不能拒绝。
+      </p>
 
       <el-form inline @submit.prevent="show({ keyword: entered.trim() })">
         <el-form-item label="题目名称或教师姓名包含">
@@ -143,7 +150,7 @@ function show(changes: { keyword?: string; availableOnly?: boolean; page?: numbe
       />
       <ApplyDialog
         v-if="chosen"
-        :round-id="data.round.id"
+        :round="data.round"
         :topic="chosen"
         :reload="load"
         @close="chosen = undefined"

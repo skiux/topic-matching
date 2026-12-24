@@ -10,7 +10,7 @@ import {
 import UserBatchHeader from '@/components/UserBatchHeader.vue'
 import { useRefresh } from '@/utils/refresh'
 import { applicationStatus } from '@/utils/selection'
-import { roundReason } from '@/utils/studentTopic'
+import { choosesPreferences, countText, isAllocation, roundReason } from '@/utils/studentTopic'
 import { confirm, useSubmit } from '@/utils/submit'
 
 const { id } = defineProps<{ id: number }>()
@@ -58,9 +58,17 @@ const rounds = computed(() => {
   }))
 })
 
+/** The heading of a round; only the present one can be the allocation round, which is the last */
+function title(roundNo: number): string {
+  const round = data.value?.round
+  return round?.roundNo === roundNo && isAllocation(round) ? '调剂志愿' : `第 ${roundNo} 轮`
+}
+
 /** The others of the round are numbered again without those that end in the filling stage */
 function hasRank({ status, reasonCode }: StudentApplication) {
-  return status !== 'WITHDRAWN' && reasonCode !== 'TOPIC_WITHDRAWN'
+  return (
+    status !== 'WITHDRAWN' && reasonCode !== 'TOPIC_WITHDRAWN' && reasonCode !== 'STUDENT_EXCLUDED'
+  )
 }
 
 function move({ id: applicationId }: StudentApplication, step: -1 | 1) {
@@ -91,14 +99,18 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
   <h1>我的志愿</h1>
   <template v-if="data">
     <template v-if="data.round">
-      <p>本轮已报 {{ data.round.activeApplications }} / {{ data.round.preferenceLimit }} 个志愿</p>
+      <p>{{ countText(data.round) }}</p>
       <p v-if="data.round.unavailableReason">{{ roundReason(data.round) }}</p>
       <p v-if="data.round.stage === 'FILLING'">
         教师分段处理志愿：第 1
         分段只处理每个人的第一志愿，之后依次处理后面的志愿。第一志愿落空后，后面的志愿可能已被他人的第一志愿占满。
       </p>
+      <p v-if="choosesPreferences(data.round)">
+        调剂按随机的顺序逐人处理。轮到您时，按您的志愿顺序取第一道还能分配的题目；都不能分配时，从其他可分配的题目中随机抽取一道。
+      </p>
     </template>
-    <p v-if="!rounds.length">
+    <p v-if="!rounds.length && data.round?.unavailableReason">没有填报志愿。</p>
+    <p v-else-if="!rounds.length">
       还没有填报志愿。
       <RouterLink :to="{ name: 'student-topics', params: { id } }">浏览可选题目</RouterLink>
     </p>
@@ -111,7 +123,7 @@ async function withdraw({ id: applicationId, topicTitle }: StudentApplication) {
     </p>
 
     <section v-for="{ roundNo, applications } in rounds" :key="roundNo">
-      <h2>第 {{ roundNo }} 轮</h2>
+      <h2>{{ title(roundNo) }}</h2>
       <el-table :data="applications" row-key="id">
         <el-table-column
           label="志愿序号"
