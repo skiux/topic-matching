@@ -3,6 +3,7 @@ package com.topicmatching.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
@@ -13,6 +14,8 @@ import java.util.concurrent.Callable;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -112,6 +115,26 @@ class LoginLockTests {
         assertThat(login("T001", "right-password", HERE)).isEqualTo("LOGIN_LOCKED");
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/api/auth/login", "/api/auth/%6Cogin"})
+    @DisplayName("AC-47 用户名前后的空白和控制字符、登录地址的编码都不影响计数")
+    void countsEveryWayToSendALogin(URI uri) {
+        for (String username : List.of("T001", " T001", "T001\t", "\u0001T001", "T001\u0002")) {
+            assertThat(login(uri, username, "wrong", HERE)).isEqualTo("UNAUTHENTICATED");
+        }
+
+        assertThat(login(uri, "T001", "right-password", HERE)).isEqualTo("LOGIN_LOCKED");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"T\u200b001", "T\u00ad001", "T\u0001001", "T00\u0661"})
+    @DisplayName("数据库视为同一账号、而计数视为不同的写法（零宽字符、控制字符、其他文字的数字）不能登录，因此不能用来增加尝试次数")
+    void refusesSpellingsThatWouldNotBeCounted(String username) {
+        assertThat(userService.getByUsername(username)).isPresent();
+
+        assertThat(login(username, "right-password", HERE)).isEqualTo("UNAUTHENTICATED");
+    }
+
     @Test
     @DisplayName("同时到达的多次尝试也只有 5 次会校验密码")
     void countsAttemptsAtTheSameMoment() throws Exception {
@@ -129,9 +152,13 @@ class LoginLockTests {
         }
     }
 
-    /** {@code ok} or the error code. */
     private String login(String username, String password, String address) {
-        MockHttpServletResponse response = mvc.post().uri("/api/auth/login").with(csrf()).with(request -> {
+        return login(URI.create("/api/auth/login"), username, password, address);
+    }
+
+    /** {@code ok} or the error code. */
+    private String login(URI uri, String username, String password, String address) {
+        MockHttpServletResponse response = mvc.post().uri(uri).with(csrf()).with(request -> {
             request.setRemoteAddr(address);
             return request;
         }).param("username", username).param("password", password).exchange().getResponse();

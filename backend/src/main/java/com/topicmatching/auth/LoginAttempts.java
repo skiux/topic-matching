@@ -33,12 +33,23 @@ class LoginAttempts {
     private record Source(String username, String address) {
 
         static Source of(String username, String address) {
-            String name = username.substring(0, Math.min(username.length(), MAX_USERNAME_LENGTH));
-            return new Source(CollationKey.of(name), address);
+            return new Source(keyOf(username), address);
         }
     }
 
     private record Attempts(int failures, Instant last) {
+    }
+
+    /**
+     * Whether the two spellings share a counter. An account must accept no others: the database regards more of them
+     * as equal, for example with zero width spaces, and each of these would allow more attempts.
+     */
+    static boolean areTheSame(String username, String other) {
+        return keyOf(username).equals(keyOf(other));
+    }
+
+    private static String keyOf(String username) {
+        return CollationKey.of(username.substring(0, Math.min(username.length(), MAX_USERNAME_LENGTH)));
     }
 
     /**
