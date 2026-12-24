@@ -24,14 +24,16 @@
     </sql>
 
     <select id="selectPage" resultType="com.topicmatching.oplog.OperationLogEntry">
-        SELECT l.id, l.created_at, u.username AS actor, l.action, l.entity_type, l.entity_id, r.round_no,
-               s.student_no, s.name AS student_name, l.topic_id, t.title AS topic_title, l.before_state,
+        SELECT l.id, l.created_at, u.username AS actor, l.action, l.entity_type, l.entity_id,
+               COALESCE(p.name, m.name) AS entity_name, r.round_no, s.student_no, s.name AS student_name, l.topic_id, t.title AS topic_title, l.before_state,
                l.after_state, l.reason_code, l.reason
         FROM operation_log l
         LEFT JOIN sys_user u ON u.id = l.actor_id
         LEFT JOIN selection_round r ON r.id = l.round_id
         LEFT JOIN student s ON s.id = l.student_id
         LEFT JOIN topic t ON t.id = l.topic_id
+        LEFT JOIN teacher p ON l.entity_type = 'TEACHER_QUOTA' AND p.id = l.entity_id
+        LEFT JOIN major m ON l.entity_type = 'MAJOR_QUOTA' AND m.id = l.entity_id
         <include refid="matchesQuery"/>
         ORDER BY l.id
         LIMIT #{page.size} OFFSET #{page.offset}

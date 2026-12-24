@@ -17,6 +17,7 @@ class OperationLogEntry {
     private OperationType action;
     private EntityType entityType;
     private long entityId;
+    private String entityName;
     private Integer roundNo;
     private String studentNo;
     private String studentName;

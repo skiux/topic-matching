@@ -75,3 +75,12 @@ export async function advanceRound(
   })
   return data
 }
+
+/** Refused if an admission has changed since the final results were published */
+export async function closeBatch(
+  id: number,
+  onConflict: () => Promise<void>,
+): Promise<BatchDetails> {
+  const { data } = await http.post<BatchDetails>(`/admin/batches/${id}/close`, null, { onConflict })
+  return data
+}

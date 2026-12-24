@@ -122,6 +122,8 @@ it('显示题目的全部字段，教师填写的内容只作为文字显示', a
     expect(page.get('.el-descriptions').text()).toContain(text)
   }
   expect(page.get('[role="menuitem"].is-active').text()).toBe('批次')
+  const history = page.findAll('main a').find((link) => link.text() === '本题的流水')!
+  expect(history.attributes('href')).toBe('/admin/batches/7/logs?topicId=5')
 })
 
 describe('审核', () => {

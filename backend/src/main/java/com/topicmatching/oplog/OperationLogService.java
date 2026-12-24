@@ -53,9 +53,10 @@ public class OperationLogService {
 
     private OperationLogResponse response(OperationLogEntry entry) {
         return new OperationLogResponse(entry.getId(), entry.getCreatedAt(), entry.getActor(), entry.getAction(),
-                entry.getEntityType(), entry.getEntityId(), entry.getRoundNo(), entry.getStudentNo(),
-                entry.getStudentName(), entry.getTopicId(), entry.getTopicTitle(), state(entry.getBeforeState()),
-                state(entry.getAfterState()), entry.getReasonCode(), entry.getReason());
+                entry.getEntityType(), entry.getEntityId(), entry.getEntityName(), entry.getRoundNo(),
+                entry.getStudentNo(), entry.getStudentName(), entry.getTopicId(), entry.getTopicTitle(),
+                state(entry.getBeforeState()), state(entry.getAfterState()), entry.getReasonCode(),
+                entry.getReason());
     }
 
     private Map<String, Object> state(String json) {

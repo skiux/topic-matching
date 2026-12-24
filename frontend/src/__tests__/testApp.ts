@@ -67,6 +67,11 @@ export function fakeServer(handlers: Record<string, Handler>) {
       return ''
     }
 
+    /** What axios reads instead of the text if it has asked for a file */
+    get response() {
+      return new Blob([this.responseText])
+    }
+
     async send(body: string | null) {
       const { method, url, headers } = this.request
       this.request.body = body

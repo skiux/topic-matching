@@ -85,6 +85,7 @@ watch([shown, keyword], () => (page.value = 1))
       <el-form-item>共 {{ rows.length }} 人</el-form-item>
     </el-form>
     <p>{{ formatTime(shown.publication.publishedAt) }}（北京时间）发布</p>
+    <p v-if="shown.allocationRuns">调剂共运行 {{ shown.allocationRuns }} 次</p>
     <p v-if="outdated">已有更新的版本</p>
     <el-table
       :data="rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)"
