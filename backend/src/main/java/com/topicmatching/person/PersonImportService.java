@@ -14,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.topicmatching.common.table.TableErrors;
 import com.topicmatching.common.table.TableFile;
 import com.topicmatching.common.table.TableRow;
+import com.topicmatching.common.text.CollationKey;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.user.NewAccount;
 import com.topicmatching.user.Role;
@@ -120,12 +121,12 @@ public class PersonImportService {
         Set<String> usernames = takenUsernames(rows, STUDENT_NO);
         Map<String, Student> present = byNumber(personMapper.selectStudentsByNumber(NumberColumn.of(rows, STUDENT_NO)));
         Map<String, Long> majors = majorService.list().stream()
-                .collect(Collectors.toMap(major -> NumberColumn.key(major.getName()), Major::getId));
+                .collect(Collectors.toMap(major -> CollationKey.of(major.getName()), Major::getId));
 
         Changes<Student> changes = new Changes<>();
         for (TableRow row : rows) {
-            Student student = present.get(NumberColumn.key(row.get(STUDENT_NO)));
-            Long majorId = majors.get(NumberColumn.key(row.get(MAJOR)));
+            Student student = present.get(CollationKey.of(row.get(STUDENT_NO)));
+            Long majorId = majors.get(CollationKey.of(row.get(MAJOR)));
             numbers.check(row);
             checkText(row, NAME, 100, errors);
             if (row.get(MAJOR).isEmpty()) {
@@ -167,7 +168,7 @@ public class PersonImportService {
             checkLength(row, TITLE, 50, errors);
             checkLength(row, RESEARCH_AREA, 500, errors);
 
-            Teacher teacher = present.get(NumberColumn.key(row.get(TEACHER_NO)));
+            Teacher teacher = present.get(CollationKey.of(row.get(TEACHER_NO)));
             if (teacher == null) {
                 checkUsername(row, TEACHER_NO, usernames, errors);
                 teacher = new Teacher();
@@ -188,17 +189,17 @@ public class PersonImportService {
 
     private Set<String> takenUsernames(List<TableRow> rows, String column) {
         return userService.listTaken(NumberColumn.of(rows, column)).stream()
-                .map(NumberColumn::key).collect(Collectors.toSet());
+                .map(CollationKey::of).collect(Collectors.toSet());
     }
 
     private static <T extends Person> Map<String, T> byNumber(List<T> people) {
-        return people.stream().collect(Collectors.toMap(person -> NumberColumn.key(person.getNumber()),
+        return people.stream().collect(Collectors.toMap(person -> CollationKey.of(person.getNumber()),
                 Function.identity()));
     }
 
     /** For somebody who is not in the system as a student or teacher, whichever the file is about. */
     private static void checkUsername(TableRow row, String column, Set<String> usernames, TableErrors errors) {
-        if (usernames.contains(NumberColumn.key(row.get(column)))) {
+        if (usernames.contains(CollationKey.of(row.get(column)))) {
             errors.add(row, column, "与管理员或另一角色的用户名相同");
         }
     }

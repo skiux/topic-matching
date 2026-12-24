@@ -22,6 +22,7 @@ import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.table.TableErrors;
 import com.topicmatching.common.table.TableFile;
 import com.topicmatching.common.table.TableRow;
+import com.topicmatching.common.text.CollationKey;
 import com.topicmatching.common.transaction.WriteTransaction;
 import com.topicmatching.common.web.PageQuery;
 import com.topicmatching.oplog.EntityType;
@@ -186,16 +187,16 @@ public class ParticipantService {
     private List<Student> readStudents(MultipartFile file) {
         List<TableRow> rows = TableFile.read(file, List.of(STUDENT_NO), List.of());
         Map<String, Student> students = personService.listStudents(NumberColumn.of(rows, STUDENT_NO)).stream()
-                .collect(Collectors.toMap(student -> NumberColumn.key(student.getNumber()), Function.identity()));
+                .collect(Collectors.toMap(student -> CollationKey.of(student.getNumber()), Function.identity()));
         TableErrors errors = new TableErrors();
         NumberColumn numbers = new NumberColumn(STUDENT_NO, errors);
         for (TableRow row : rows) {
-            if (numbers.check(row) && !students.containsKey(NumberColumn.key(row.get(STUDENT_NO)))) {
+            if (numbers.check(row) && !students.containsKey(CollationKey.of(row.get(STUDENT_NO)))) {
                 errors.add(row, STUDENT_NO, "系统中没有这个学号的学生，请先导入学生");
             }
         }
         errors.throwIfAny();
-        return rows.stream().map(row -> students.get(NumberColumn.key(row.get(STUDENT_NO)))).toList();
+        return rows.stream().map(row -> students.get(CollationKey.of(row.get(STUDENT_NO)))).toList();
     }
 
     private void insert(long batchId, List<Student> students, MatchStatus status, String reason, long actorId) {

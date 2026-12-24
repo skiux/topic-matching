@@ -108,6 +108,20 @@ describe('登录页', () => {
     expect(page.get<HTMLButtonElement>('button[type="submit"]').element.disabled).toBe(false)
   })
 
+  it('AC-47 账号在本机 IP 上被锁定时，提示稍后重试', async () => {
+    fakeServer({
+      'GET /api/auth/me': unauthenticated,
+      'POST /api/auth/login': () =>
+        problem(429, 'LOGIN_LOCKED', { detail: '连续登录失败次数过多，请在 15 分钟后重试' }),
+    })
+    const page = await openApp('/login')
+
+    await login(page)
+
+    expect(page.text()).toContain('连续登录失败次数过多，请在 15 分钟后重试')
+    expect(page.text()).not.toContain('用户名或密码错误')
+  })
+
   it('没有填写完整时提示，不发送登录请求', async () => {
     const requests = fakeServer({ 'GET /api/auth/me': unauthenticated })
     const page = await openApp('/login')
