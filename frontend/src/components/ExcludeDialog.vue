@@ -28,6 +28,7 @@ async function save(reason: string) {
 <template>
   <ReasonDialog
     :title="`${excluded ? '取消排除' : '标记排除'}：${participant.studentNo} ${participant.name}`"
+    :danger="excluded ? undefined : '确认排除'"
     :request="save"
     @close="emit('close')"
   >
@@ -35,9 +36,3 @@ async function save(reason: string) {
     <p v-else>该生已提交的志愿会被取消，之后不参加本批次。</p>
   </ReasonDialog>
 </template>
-
-<style scoped>
-p {
-  margin-top: 0;
-}
-</style>

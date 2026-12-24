@@ -51,12 +51,19 @@ async function submit() {
           autocomplete="current-password"
         />
       </el-form-item>
-      <el-alert v-if="message" class="message" :title="message" type="error" :closable="false" />
+      <el-alert
+        v-if="message"
+        type="error"
+        show-icon
+        :closable="false"
+        class="message"
+        :title="message"
+      />
       <el-button class="submit" type="primary" native-type="submit" :loading="submitting">
         登录
       </el-button>
     </el-form>
-    <p class="browsers">
+    <p class="browsers hint">
       请使用桌面版 Chrome 或 Edge 的最近两个大版本，不保证能在手机浏览器中使用。
     </p>
   </main>
@@ -67,12 +74,17 @@ async function submit() {
   box-sizing: border-box;
   max-width: 400px;
   margin: 10vh auto 0;
-  padding: 0 24px;
+  padding: 32px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgb(16 24 40 / 6%);
 }
 
 h1 {
-  margin: 0 0 24px;
-  font-size: 24px;
+  margin-bottom: 24px;
+  font-size: 22px;
+  text-align: center;
 }
 
 .message {
@@ -84,9 +96,6 @@ h1 {
 }
 
 .browsers {
-  margin-top: 24px;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--el-text-color-secondary);
+  margin-top: 20px;
 }
 </style>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { listBatches, type Batch } from '@/api/batches'
+import PageSection from '@/components/PageSection.vue'
+import StatusTag from '@/components/StatusTag.vue'
 import { useAuthStore } from '@/stores/auth'
 import { deadline, presentStage } from '@/utils/batch'
 import { useRefresh } from '@/utils/refresh'
@@ -12,60 +14,104 @@ const isTeacher = computed(() => auth.user?.role === 'TEACHER')
 const batches = ref<Batch[]>()
 /** By the id of the batch */
 const toDos = ref<Record<number, ToDo[]>>({})
+const waiting = computed(() =>
+  (batches.value ?? []).flatMap((batch) =>
+    (toDos.value[batch.id] ?? []).map((toDo) => ({ ...toDo, batch })),
+  ),
+)
 
 useRefresh(async () => {
   const loaded = await listBatches()
-  batches.value = loaded
   const load = isTeacher.value ? teacherToDos : studentToDos
   const present = loaded.filter(({ status }) => status === 'IN_PROGRESS')
-  const found = await Promise.all(present.map(async ({ id }) => [id, await load(id)] as const))
-  toDos.value = Object.fromEntries(found)
+  try {
+    const found = await Promise.all(present.map(async ({ id }) => [id, await load(id)] as const))
+    toDos.value = Object.fromEntries(found)
+  } finally {
+    // Not earlier, because the to-dos stand above the batches and would push them away from the pointer
+    batches.value = loaded
+  }
 })
 </script>
 
 <template>
   <h1>批次</h1>
-  <p>
-    <RouterLink :to="{ name: isTeacher ? 'teacher-profile' : 'student-profile' }">
-      个人资料
-    </RouterLink>
-  </p>
-  <el-table v-if="batches" :data="batches">
-    <template #empty>
-      暂无批次。{{
-        isTeacher
-          ? '管理员在批次中为您分配名额后，批次会显示在这里。'
-          : '管理员把您加入批次的参与名单后，批次会显示在这里。'
-      }}
-    </template>
-    <el-table-column label="名称">
-      <template #default="{ row }">
-        <RouterLink
-          :to="{ name: isTeacher ? 'teacher-topics' : 'student-topics', params: { id: row.id } }"
-        >
-          {{ row.name }}
-        </RouterLink>
-      </template>
-    </el-table-column>
-    <el-table-column label="当前阶段">
-      <template #default="{ row }">
-        {{ presentStage(row as Batch) }}
-        <div v-if="row.stageEndAt" class="hint">{{ deadline(row.stageEndAt) }}</div>
-      </template>
-    </el-table-column>
-    <el-table-column label="待办" min-width="200">
-      <template #default="{ row }">
-        <div v-for="{ text, page } in toDos[row.id]" :key="text">
-          <RouterLink :to="{ name: page, params: { id: row.id } }">{{ text }}</RouterLink>
-        </div>
-      </template>
-    </el-table-column>
-  </el-table>
+  <template v-if="batches">
+    <PageSection v-if="waiting.length" title="待办">
+      <ul>
+        <li v-for="{ batch, text, page, open } in waiting" :key="batch.id + text">
+          <RouterLink :to="{ name: page, params: { id: batch.id } }" :class="{ open }">
+            <span class="hint">{{ batch.name }}</span>
+            {{ text }}
+          </RouterLink>
+        </li>
+      </ul>
+    </PageSection>
+    <PageSection title="我的批次">
+      <el-table :data="batches">
+        <template #empty>
+          暂无批次。{{
+            isTeacher
+              ? '管理员在批次中为您分配名额后，批次会显示在这里。'
+              : '管理员把您加入批次的参与名单后，批次会显示在这里。'
+          }}
+        </template>
+        <el-table-column label="名称" min-width="180">
+          <template #default="{ row }">
+            <RouterLink
+              :to="{
+                name: isTeacher ? 'teacher-topics' : 'student-topics',
+                params: { id: row.id },
+              }"
+            >
+              {{ row.name }}
+            </RouterLink>
+          </template>
+        </el-table-column>
+        <el-table-column label="当前阶段" width="200">
+          <template #default="{ row }">
+            <StatusTag
+              :status="{
+                text: presentStage(row as Batch),
+                tone: row.currentStage ? 'primary' : 'info',
+              }"
+            />
+          </template>
+        </el-table-column>
+        <el-table-column label="截止时间" min-width="260">
+          <template #default="{ row }">{{
+            row.stageEndAt ? deadline(row.stageEndAt) : '—'
+          }}</template>
+        </el-table-column>
+      </el-table>
+    </PageSection>
+  </template>
 </template>
 
 <style scoped>
-.hint {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+
+li a {
+  display: block;
+  padding: 12px 16px;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color-page);
+  border-left: 3px solid var(--el-border-color);
+  border-radius: 6px;
+}
+
+li .open {
+  background: var(--el-color-warning-light-9);
+  border-color: var(--el-color-warning);
+}
+
+li .hint {
+  display: block;
 }
 </style>

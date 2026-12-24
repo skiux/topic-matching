@@ -8,6 +8,7 @@ import type {
   UpdateRoundsRequest,
 } from '@/api/batches'
 import type { Participant } from '@/api/participants'
+import { BATCH_STATUSES } from '@/utils/status'
 import { formatTime } from '@/utils/time'
 
 /** The names that the server uses in its messages, in the order of the stages */
@@ -27,29 +28,24 @@ const STAGE_NAMES: Record<StageRef['stage'], string> = {
 }
 const STAGES = Object.keys(STAGE_NAMES)
 
-const STATUS_NAMES: Record<BatchDetails['status'], string> = {
-  DRAFT: '草稿',
-  IN_PROGRESS: '进行中',
-  CLOSED: '已结束',
-}
+/** Stages that only the allocation round has and whose names do not say so */
+const ALLOCATION_STAGES: StageRef['stage'][] = ['PREF_CLOSED', 'FROZEN', 'COMMITTED', 'SKIPPED']
 
-/** With the code, as SRS 6.1 suggests for the pages of the administrators */
-export function statusText(status: BatchDetails['status']): string {
-  return `${STATUS_NAMES[status]}（${status}）`
-}
-
-export function stageText(ref: StageRef): string {
-  return `${stageName(ref)}（${ref.stage}）`
-}
-
-/** Without the code, for teachers and students */
 export function stageName({ roundNo, stage }: StageRef): string {
-  return `${roundNo ? `第 ${roundNo} 轮` : ''}${STAGE_NAMES[stage]}`
+  const allocation = ALLOCATION_STAGES.includes(stage) ? '调剂' : ''
+  return `${roundNo ? `第 ${roundNo} 轮${allocation}` : ''}${STAGE_NAMES[stage] ?? stage}`
 }
 
 /** For teachers and students; a batch has no stage once it is closed */
 export function presentStage({ currentStage, status }: Batch): string {
-  return currentStage ? stageName(currentStage) : STATUS_NAMES[status]
+  return currentStage ? stageName(currentStage) : BATCH_STATUSES[status].text
+}
+
+/** The time window of the present stage; undefined if it has none */
+export function presentWindow({ currentStage, stages }: BatchDetails): StageWindow | undefined {
+  return stages.find(
+    ({ roundNo, stage }) => stage === currentStage?.stage && roundNo === currentStage.roundNo,
+  )
 }
 
 /** A stage goes on after its end until the administrator ends it, but nothing can be done in it */

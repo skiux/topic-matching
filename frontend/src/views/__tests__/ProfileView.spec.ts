@@ -45,7 +45,8 @@ describe('个人资料', () => {
     const { page, save } = await openProfile('STUDENT', {
       'PUT /api/student/profile': () => ({ status: 200, body: { ...student, profile: '会 Java' } }),
     })
-    expect(page.get('main').text()).toContain('2023，张三，软件工程，一班')
+    expect(page.get('main h2').text()).toBe('张三（2023）')
+    expect(page.get('main').text()).toContain('软件工程，一班')
 
     await page.get('textarea').setValue(' 会 Java ')
 

@@ -7,6 +7,8 @@ import { answerPeriod } from '@/utils/selection'
 export interface ToDo {
   text: string
   page: string
+  /** Whether the user can do something about it now */
+  open: boolean
 }
 
 /** An admission to answer; without any admission, the applications that a teacher has returned */
@@ -18,7 +20,7 @@ export async function studentToDos(batchId: number): Promise<ToDo[]> {
   const pending = admissions.find(({ status }) => status === 'PENDING')
   if (pending) {
     const text = `题目“${pending.topicTitle}”的录取待确认。${answerPeriod(pending)}`
-    return [{ text, page: 'student-admissions' }]
+    return [{ text, page: 'student-admissions', open: !pending.unavailableReason }]
   }
   if (admissions.some(({ status }) => status === 'EFFECTIVE')) return []
   return applications
@@ -26,6 +28,7 @@ export async function studentToDos(batchId: number): Promise<ToDo[]> {
     .map(({ topicTitle, reasonText }) => ({
       text: `题目“${topicTitle}”被教师退回${reasonText ? `：${reasonText}` : ''}`,
       page: 'student-applications',
+      open: false,
     }))
 }
 
@@ -40,5 +43,5 @@ export async function teacherToDos(batchId: number): Promise<ToDo[]> {
   const text = round?.open
     ? `本段有 ${applications.total} 份申请待处理`
     : `本段已截止，有 ${applications.total} 份申请没有处理`
-  return [{ text, page: 'teacher-applications' }]
+  return [{ text, page: 'teacher-applications', open: !!round?.open }]
 }

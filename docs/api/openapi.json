@@ -4735,6 +4735,9 @@
       "CurrentUserResponse" : {
         "type" : "object",
         "properties" : {
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
           "role" : {
             "type" : "string",
             "enum" : [ "ADMIN", "TEACHER", "STUDENT" ]
@@ -4743,7 +4746,7 @@
             "type" : "string"
           }
         },
-        "required" : [ "role", "username" ]
+        "required" : [ "name", "role", "username" ]
       },
       "ErrorItem" : {
         "type" : "object",

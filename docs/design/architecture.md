@@ -1,6 +1,6 @@
 # 架构设计
 
-> 状态：与 v1.0.0-rc.1 的代码一致（2026-12-23）。由需求文档 v1.2 §8.2 迁出，按 ADR 0001–0005 和 `docs/project-setup.md` 更新。
+> 状态：与 v1.0.0-rc.2 的代码一致（2026-12-23）。由需求文档 v1.2 §8.2 迁出，按 ADR 0001–0005 和 `docs/project-setup.md` 更新。
 > 依据：需求规格 §8；ADR 0001–0005；决策记录 0006–0019。
 
 ## 1. 总体结构
@@ -75,6 +75,7 @@ flowchart LR
 - 路由按角色分区（`/admin`、`/teacher`、`/student`），路由守卫用 `GET /api/auth/me` 判断登录状态和角色。
 - axios 统一封装：同源请求自动携带 CSRF 令牌；ProblemDetail 的 detail 说明了具体原因时显示 detail，否则按 code 显示提示文字；errors[] 中的原因显示在字段旁或附在提示文字之后；401 跳转登录页，409 刷新数据。
 - 时间按业务时区 Asia/Shanghai 显示和输入（ADR 0003）。输入用浏览器的 `datetime-local` 控件（`TimeInput.vue`）：它只处理不带时区的文字，由 `utils/time.ts` 换算；Element Plus 的日期选择器在内部按浏览器时区保存时间，“此刻”按钮和夏令时开始时跳过的时间会出错。
+- 外观统一：配色、字体和 Element Plus 组件的通用样式在 `styles/theme.css`；页面由公用组件组成，`PageSection` 为一张卡片，`StatList` 显示数量，`StatusTag` 显示状态，状态的中文名称和颜色在 `utils/status.ts`。
 
 ## 4. 部署
 

@@ -92,6 +92,7 @@ async function openPage(
 
 const rows = (page: Page) => page.findAll('tbody tr')
 const main = (page: Page) => page.get('main').text()
+const figures = (page: Page) => page.findAll('main dl > div').map((figure) => figure.text())
 const address = () => location.pathname + location.search
 
 async function follow(page: Page, text: string) {
@@ -120,7 +121,7 @@ describe('可选题目列表', () => {
   it('显示轮次、已报志愿数，以及每道题目的教师、容量、余量和已报人数', async () => {
     const { page } = await openPage(LIST, () => list(round(), [topic(5, { applied: true })]))
 
-    expect(main(page)).toContain('第 1 轮填报，本轮已报 1 / 3 个志愿')
+    expect(main(page)).toContain('轮次第 1 轮本轮已报志愿1 / 3')
     expect(
       rows(page)[0]!
         .findAll('td')
@@ -141,6 +142,15 @@ describe('可选题目列表', () => {
     expect(rows(page)[0]!.classes()).toContain('unavailable')
     expect(rows(page)[0]!.text()).toContain(text)
     expect(button(page, '填报').element.disabled).toBe(true)
+  })
+
+  it('本人已报的题目选报已满时，两者都显示', async () => {
+    const full = topic(5, { applied: true, unavailableReason: 'APPLICATION_LIMIT_REACHED' })
+    const { page } = await openPage(LIST, () => list(round(), [full]))
+
+    expect(rows(page)[0]!.classes()).toContain('unavailable')
+    expect(rows(page)[0]!.text()).toContain('本人已报')
+    expect(rows(page)[0]!.text()).toContain('选报已满（4 / 6）')
   })
 
   it.each([
@@ -176,7 +186,7 @@ describe('可选题目列表', () => {
         return { status: 201, body: application({ roundId: 3 }) }
       },
     })
-    expect(main(page)).toContain('第 3 轮调剂志愿填报，已报 0 / 3 个调剂志愿')
+    expect(main(page)).toContain('轮次调剂已报调剂志愿0 / 3')
     expect(main(page)).toContain('从还有余量的题目中选择至多 3 个，按您的顺序优先分配')
     expect(main(page)).toContain('不填写视为服从随机分配')
     expect(main(page)).toContain('调剂结果提交后直接生效，不需要确认，也不能拒绝')
@@ -189,7 +199,7 @@ describe('可选题目列表', () => {
     await flushPromises()
 
     expect(submitted()).toEqual([{ roundId: 3, topicId: 5, applyReason: null }])
-    expect(main(page)).toContain('已报 1 / 3 个调剂志愿')
+    expect(main(page)).toContain('已报调剂志愿1 / 3')
     expect(rows(page)[0]!.text()).toContain('本人已报')
   })
 
@@ -200,7 +210,7 @@ describe('可选题目列表', () => {
       ),
     )
 
-    expect(main(page)).toContain('已报 3 / 3 个调剂志愿')
+    expect(main(page)).toContain('已报调剂志愿3 / 3')
     expect(main(page)).toContain('已报满 3 个志愿')
     expect(main(page)).toContain('按您的顺序优先分配')
     expect(button(page, '填报').element.disabled).toBe(true)
@@ -277,19 +287,22 @@ describe('题目详情', () => {
     const { page } = await openPage('/student/topics/5')
 
     expect(page.get('h1').text()).toBe('题目 5')
+    expect(main(page)).toContain('可报')
+    expect(figures(page)).toEqual(['容量2', '余量1', '已报 / 上限4 / 6'])
+    expect(page.findAll('main h2').map((heading) => heading.text())).toEqual([
+      '题目说明',
+      '指导教师',
+    ])
     expect(
       page.findAll('main tr').map((row) => row.findAll('th, td').map((cell) => cell.text())),
     ).toEqual([
       ['类型', '设计'],
       ['来源', '自拟'],
+      ['面向专业', '软件工程、网络工程'],
       ['要求', '熟悉 Java'],
       ['研究内容', '<b>第一行</b>\n第二行'],
-      ['面向专业', '软件工程、网络工程'],
-      ['容量', '2'],
-      ['余量', '1'],
-      ['已报 / 上限', '4 / 6'],
       ['审核意见', '同意'],
-      ['指导教师', '李老师'],
+      ['姓名', '李老师'],
       ['职称', '副教授'],
       ['研究方向', '数据库'],
       ['联系方式', '—'],
@@ -322,7 +335,7 @@ describe('题目详情', () => {
     remainingPlaces = 0
     await focus()
 
-    expect(page.findAll('main tr')[6]!.text()).toContain('0')
+    expect(figures(page)).toContain('余量0')
   })
 
   it('填报期每 20 秒刷新一次，其他阶段不定时刷新', async () => {
@@ -343,7 +356,7 @@ describe('题目详情', () => {
       'GET /api/student/topics/5': () => problem(404, 'NOT_FOUND'),
     })
 
-    expect(page.get('[role="alert"]').text()).toContain('请求的内容不存在')
+    expect(page.get('.el-message').text()).toContain('请求的内容不存在')
     expect(main(page)).toContain('返回列表')
   })
 })
@@ -400,7 +413,7 @@ describe.each([LIST, '/student/topics/5'])('在 %s 填报', (path) => {
 
     await apply(page, '')
 
-    expect(page.get('[role="alert"]').text()).toContain(text)
+    expect(page.get('.el-message').text()).toContain(text)
     expect(page.find('.el-dialog').exists()).toBe(false)
     expect(main(page)).toContain('选报已满（6 / 6）')
     expect(button(page, '填报').element.disabled).toBe(true)
@@ -429,7 +442,7 @@ describe.each([LIST, '/student/topics/5'])('在 %s 填报', (path) => {
 
     await apply(page, '感兴趣')
 
-    expect(page.get('[role="alert"]').text()).toContain('操作失败')
+    expect(page.get('.el-message').text()).toContain('操作失败')
     expect(field(page, '申请理由（可以不填）').element.value).toBe('感兴趣')
   })
 })
@@ -458,7 +471,7 @@ describe('列表的刷新', () => {
   it('离开页面后停止定时刷新，也不再响应焦点', async () => {
     const { page, lists } = await openPage(LIST)
 
-    await follow(page, '返回批次')
+    await follow(page, '批次')
     expect(vi.getTimerCount()).toBe(0)
     await pass(60)
     await focus()

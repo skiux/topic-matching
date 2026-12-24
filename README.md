@@ -4,7 +4,7 @@
 
 ## 文档
 
-- 需求规格：[docs/requirements/srs.md](docs/requirements/srs.md)（v2.1.1；基线 v2.0 见 tag `req-v2.0`，v1.2 见 tag `req-v1.2`）
+- 需求规格：[docs/requirements/srs.md](docs/requirements/srs.md)（v2.1.2；基线 v2.0 见 tag `req-v2.0`，v1.2 见 tag `req-v1.2`）
 - 规则参数表：[docs/requirements/rule-parameters.md](docs/requirements/rule-parameters.md)
 - 决策记录：[docs/decisions/](docs/decisions/README.md)
 - 设计文档：[docs/design/](docs/design/)
@@ -20,7 +20,7 @@
 
 ## 当前状态
 
-M0 至 M5 已完成，全部功能可用，见 tag `req-v2.0`、`v0.1.0` 至 `v0.5.0` 和 [CHANGELOG.md](CHANGELOG.md)。M6（系统测试、部署与收尾）已发布候选版 `v1.0.0-rc.1`：84 条验收标准中 81 条通过。发布 `v1.0.0` 之前还有三项，前两项需要一台 4 核 8 GB 的 Linux 服务器：
+M0 至 M5 已完成，全部功能可用，见 tag `req-v2.0`、`v0.1.0` 至 `v0.5.0` 和 [CHANGELOG.md](CHANGELOG.md)。M6（系统测试、部署与收尾）已发布候选版 `v1.0.0-rc.2`：84 条验收标准中 81 条通过。发布 `v1.0.0` 之前还有三项，前两项需要一台 4 核 8 GB 的 Linux 服务器：
 
 1. 按 [部署文档](docs/ops/deployment.md) 从零部署，并做一次备份与恢复（AC-26）；
 2. 在这台服务器上执行正式压测，方法见 [perf/README.md](perf/README.md)（AC-25）；

@@ -11,7 +11,7 @@ import {
 } from '@/__tests__/testApp'
 import type { BatchDetails } from '@/api/batches'
 import type { TeacherQuota } from '@/api/quotas'
-import { inFirstRound, started } from './batchData'
+import { inAllocationRound, inFirstRound, started } from './batchData'
 
 type Page = DOMWrapper<Element>
 
@@ -40,11 +40,12 @@ async function openQuotas(
   put: () => FakeResponse = () => ({ status: 200, body: [] }),
   batch: () => BatchDetails = started,
   teachers: () => TeacherQuota[] = () => TEACHERS,
+  statistics = STATISTICS,
 ) {
   const requests = fakeServer({
     'GET /api/auth/me': () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } }),
     'GET /api/admin/batches/7': () => ({ status: 200, body: batch() }),
-    'GET /api/admin/batches/7/quota-statistics': () => ({ status: 200, body: STATISTICS }),
+    'GET /api/admin/batches/7/quota-statistics': () => ({ status: 200, body: statistics }),
     [`GET ${PATH}`]: () => ({ status: 200, body: { items: teachers(), total: 45 } }),
     [`PUT ${PATH}`]: put,
   })
@@ -60,6 +61,15 @@ async function openQuotas(
 const quota = (page: Page, name: string) =>
   page.get<HTMLInputElement>(`input[aria-label="${name}的名额"]`)
 
+/** The names and values of the figures, for example 已占用 2 */
+const figures = (page: Page) =>
+  page.findAll('main dl > div').map((figure) =>
+    figure
+      .findAll('dt, dd')
+      .map((part) => part.text())
+      .join(' '),
+  )
+
 const row = (page: Page, text: string) =>
   page.findAll('tbody tr').find((found) => found.text().includes(text))!
 
@@ -71,10 +81,27 @@ describe('供需', () => {
         .findAll('td')
         .map((cell) => cell.text())
 
-    expect(page.text()).toContain('教师名额合计 8，已占用 2')
-    expect(cells('全部专业')).toEqual(['全部专业', '5', '2', '3', '3', '足够'])
+    expect(figures(page)).toEqual([
+      '题目容量 5',
+      '已占用 2',
+      '可录余量 3',
+      '未匹配人数 3',
+      '供需 足够',
+      '名额合计 8',
+      '已占用 2',
+    ])
     expect(cells('软件工程')).toEqual(['软件工程', '4', '2', '2', '1', '足够'])
     expect(cells('网络工程')).toEqual(['网络工程', '3', '0', '0', '2', '不足 2'])
+  })
+
+  it('总量不足时标出缺少的数量', async () => {
+    const { page } = await openQuotas(undefined, undefined, undefined, {
+      ...STATISTICS,
+      unmatched: 5,
+    })
+
+    expect(figures(page)).toContain('供需 不足 2')
+    expect(page.get('main dd.danger').text()).toBe('不足 2')
   })
 
   it('说明配额是上限，各专业配额之和可以大于题目容量', async () => {
@@ -177,6 +204,30 @@ describe('教师名额', () => {
       expect(row(page, '王老师').text()).toContain('轮次进行中不能调减教师名额'),
     )
     expect(page.get('[role="alert"]').text()).toContain('当前阶段不允许此操作')
+  })
+
+  it('修改期间调剂被冻结时（409）说明原因，不能再保存，可以放弃修改', async () => {
+    let batch = inAllocationRound('PREF_CLOSED')
+    const { page } = await openQuotas(
+      () => {
+        batch = inAllocationRound('FROZEN')
+        return problem(409, 'ALLOCATION_FROZEN')
+      },
+      () => batch,
+    )
+
+    await quota(page, '王老师').setValue('9')
+    await click(button(page, '保存名额'))
+
+    expect(page.get('main').text()).toContain('调剂冻结期间不能修改')
+    expect(page.get('main').text()).toContain('有未保存的修改，请先放弃')
+    expect(button(page, '保存名额').element.disabled).toBe(true)
+    expect(button(page, '查询').element.disabled).toBe(true)
+
+    await click(button(page, '放弃修改'))
+    expect(quota(page, '王老师').element.value).toBe('5')
+    expect(button(page, '查询').element.disabled).toBe(false)
+    expect(page.get('main').text()).not.toContain('保存名额')
   })
 
   it('批次结束后不能修改，并说明原因', async () => {

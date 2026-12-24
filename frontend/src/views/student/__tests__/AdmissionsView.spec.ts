@@ -71,7 +71,7 @@ async function openAdmissions(
 
 const main = (page: Page) => page.get('main').text()
 const cells = (page: Page) =>
-  page.findAll('tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
+  page.findAll('.el-table tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
 const buttons = (page: Page) => page.findAll('main button').map((found) => found.text())
 
 describe('录取结果', () => {
@@ -169,7 +169,7 @@ describe('录取结果', () => {
     await click(button(page, text))
     await click(button(page, '确定'))
 
-    expect(page.get('[role="alert"]').text()).toContain('确认时间已过')
+    expect(page.get('.el-message').text()).toContain('确认时间已过')
     expect(main(page)).toContain('等待管理员结算')
     expect(buttons(page)).toEqual([])
   })
@@ -194,7 +194,7 @@ describe('调剂结果', () => {
     )
 
     expect(main(page)).toContain('处理顺序第 4 位')
-    expect(main(page)).toContain('志愿命中（第 2 志愿）：选题系统（李老师）')
+    expect(main(page)).toContain('志愿命中第 2 志愿：选题系统（李老师）')
     expect(page.findAll('main li').map((miss) => miss.text())).toEqual(['第 1 志愿：题目已录满'])
   })
 
@@ -214,7 +214,7 @@ describe('调剂结果', () => {
 
     expect(main(page)).toContain('轮到您时没有可分配的题目，由管理员人工安排')
     expect(main(page)).toContain('管理员之后的调整见下方的录取列表')
-    expect(main(page)).not.toContain('未命中的调剂志愿')
+    expect(main(page)).not.toContain('未命中的志愿')
     expect(cells(page)).toEqual([['选题系统', '李老师', 'li@example.com', '人工', '已生效']])
   })
 

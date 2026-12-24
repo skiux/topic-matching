@@ -53,6 +53,24 @@ const consequence = computed(() => {
   }
 })
 
+/** Undefined if the present stage is over or has no end */
+const early = computed(() =>
+  preview.value && stageEndAt && Date.now() < Date.parse(stageEndAt)
+    ? `${stageName(preview.value.currentStage)}原定 ${formatTime(stageEndAt)}（北京时间）结束，现在推进会提前结束。`
+    : undefined,
+)
+
+/** What is ended by the change, with its numbers */
+const effects = computed(() => {
+  const { topicsToWithdraw, applicationsToReturn, admissionsToCancel } = preview.value!
+  return [
+    topicsToWithdraw && `${topicsToWithdraw} 道没有通过审核的题目会被撤下。`,
+    applicationsToReturn &&
+      `${applicationsToReturn} 份教师没有处理的申请会被退回，学生之后仍可以报这些题目。`,
+    admissionsToCancel && `${admissionsToCancel} 名学生没有确认的录取会被取消，名额随之释放。`,
+  ].filter((effect) => effect !== 0)
+})
+
 const supply = computed(() => preview.value?.supply)
 /** The first round needs enough places in total; everything else can be confirmed (BR-08) */
 const blocked = computed(() => firstRound.value && !!supply.value && !enough(supply.value))
@@ -73,45 +91,53 @@ function advance() {
   <el-dialog
     :model-value="true"
     :title="preview ? `推进到${stageName(preview.nextStage)}` : '推进'"
-    width="560px"
+    :width="supply?.majors.length ? '760px' : '520px'"
     :close-on-click-modal="false"
     @update:model-value="emit('close')"
   >
-    <template v-if="preview">
+    <div v-if="preview" class="content">
+      <el-alert v-if="early" type="info" show-icon :closable="false" :title="early" />
       <p>{{ consequence }}</p>
-      <p v-if="stageEndAt && Date.now() < Date.parse(stageEndAt)">
-        {{ stageName(preview.currentStage) }}原定
-        {{ formatTime(stageEndAt) }}（北京时间）结束，现在推进会提前结束。
-      </p>
-      <p v-if="preview.topicsToWithdraw">
-        {{ preview.topicsToWithdraw }} 道没有通过审核的题目会被撤下。
-      </p>
-      <p v-if="preview.applicationsToReturn">
-        {{ preview.applicationsToReturn }}
-        份教师没有处理的申请会被退回，学生之后仍可以报这些题目。
-      </p>
-      <p v-if="preview.admissionsToCancel">
-        {{ preview.admissionsToCancel }} 名学生没有确认的录取会被取消，名额随之释放。
-      </p>
-      <template v-if="supply">
-        <SupplyCheck :supply="supply" />
-        <p v-if="blocked" class="error">名额不足，不能推进。请先调整教师名额、题目容量或题目。</p>
-      </template>
-      <el-form label-position="top" @submit.prevent="advance">
+      <ul v-if="effects.length">
+        <li v-for="effect in effects" :key="effect">{{ effect }}</li>
+      </ul>
+      <SupplyCheck v-if="supply" :supply="supply" />
+      <el-alert
+        v-if="blocked"
+        type="warning"
+        show-icon
+        :closable="false"
+        title="名额不足，不能推进。请先调整教师名额、题目容量或题目。"
+      />
+      <el-form id="advance-form" label-position="top" @submit.prevent="advance">
         <el-form-item v-if="needsReason" label="名额不足，仍要推进的原因">
           <el-input v-model="reason" type="textarea" maxlength="500" show-word-limit required />
         </el-form-item>
-        <el-button type="primary" native-type="submit" :disabled="blocked" :loading="submitting">
-          确认推进
-        </el-button>
-        <el-button @click="emit('close')">取消</el-button>
       </el-form>
+    </div>
+    <template v-if="preview" #footer>
+      <el-button :disabled="submitting" @click="emit('close')">取消</el-button>
+      <el-button
+        type="primary"
+        native-type="submit"
+        form="advance-form"
+        :disabled="blocked"
+        :loading="submitting"
+      >
+        确认推进
+      </el-button>
     </template>
   </el-dialog>
 </template>
 
 <style scoped>
-.error {
-  color: var(--el-color-danger);
+.content {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+ul {
+  padding-left: 20px;
 }
 </style>

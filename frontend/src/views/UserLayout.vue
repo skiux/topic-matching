@@ -6,11 +6,9 @@
 
 <style scoped>
 main {
-  padding: 24px;
-}
-
-main :deep(h1) {
-  margin: 0 0 16px;
-  font-size: 20px;
+  box-sizing: border-box;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 20px 24px 40px;
 }
 </style>

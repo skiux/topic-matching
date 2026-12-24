@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import type { Major, Topic, TopicRequest } from '@/api/teacherTopics'
 
 /** The form for one topic. Takes over the topic when it is created, so render it anew for another. */
-const { topic, majors } = defineProps<{
+const { topic, majors, readonly } = defineProps<{
   /** Undefined for a new topic */
   topic?: Topic
   majors: Major[]
@@ -12,6 +12,9 @@ const { topic, majors } = defineProps<{
   errors: Record<string, string>
 }>()
 const emit = defineEmits<{ save: [request: TopicRequest]; close: [] }>()
+
+/** Not if it has become so while the topic was being edited: the dialog then still holds what was entered */
+const openedReadonly = readonly
 
 const chosen = topic?.eligibleMajors ?? majors
 /** Also those of the topic that no participant has any more, so that saving does not drop them unseen */
@@ -32,17 +35,26 @@ const form = ref<TopicRequest & { eligibleMajorIds: number[] }>({
   <el-dialog
     model-value
     :title="readonly ? '查看题目' : topic ? '修改题目' : '新增题目'"
-    width="720px"
+    width="760px"
+    top="5vh"
     :close-on-click-modal="false"
-    :close-on-press-escape="false"
+    :close-on-press-escape="openedReadonly"
     @update:model-value="emit('close')"
   >
-    <p v-if="topic?.reviewComment" class="comment">审核意见：{{ topic.reviewComment }}</p>
+    <el-alert
+      v-if="topic?.reviewComment"
+      :type="topic.reviewStatus === 'RETURNED' ? 'warning' : 'info'"
+      show-icon
+      :closable="false"
+      class="comment text"
+      :title="`审核意见：${topic.reviewComment}`"
+    />
     <p v-if="!readonly" class="hint">草稿只须填写名称；提交审核前须填写全部内容。</p>
     <!-- The maximum lengths are those of TopicRequest in the backend -->
     <el-form
       id="topic-form"
-      label-width="100px"
+      label-position="top"
+      :class="{ readonly }"
       :disabled="readonly"
       @submit.prevent="emit('save', form)"
     >
@@ -58,12 +70,14 @@ const form = ref<TopicRequest & { eligibleMajorIds: number[] }>({
           show-word-limit
         />
       </el-form-item>
-      <el-form-item label="类型" :error="errors.topicType">
-        <el-input v-model="form.topicType" maxlength="50" />
-      </el-form-item>
-      <el-form-item label="来源" :error="errors.topicSource">
-        <el-input v-model="form.topicSource" maxlength="50" />
-      </el-form-item>
+      <div class="pair">
+        <el-form-item label="类型" :error="errors.topicType">
+          <el-input v-model="form.topicType" maxlength="50" />
+        </el-form-item>
+        <el-form-item label="来源" :error="errors.topicSource">
+          <el-input v-model="form.topicSource" maxlength="50" />
+        </el-form-item>
+      </div>
       <el-form-item label="研究内容" :error="errors.content">
         <el-input
           v-model="form.content"
@@ -107,11 +121,21 @@ const form = ref<TopicRequest & { eligibleMajorIds: number[] }>({
 
 <style scoped>
 .comment {
-  white-space: pre-wrap;
+  margin-bottom: 12px;
 }
 
-.hint {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+form {
+  margin-top: 12px;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+/* It is there to be read */
+.readonly {
+  --el-disabled-text-color: var(--el-text-color-regular);
 }
 </style>

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import com.topicmatching.common.error.ErrorCode;
 import com.topicmatching.common.error.ProblemDetailWriter;
 import com.topicmatching.common.error.ProblemDetails;
+import com.topicmatching.person.PersonService;
 import com.topicmatching.user.UserService;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -32,6 +33,7 @@ class SecurityResponses {
     private static final String NOT_LOGGED_IN = "未登录或登录已失效";
 
     private final UserService userService;
+    private final PersonService personService;
     private final JsonMapper jsonMapper;
     private final ProblemDetailWriter problemDetailWriter;
 
@@ -45,7 +47,8 @@ class SecurityResponses {
             return;
         }
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        jsonMapper.writeValue(response.getOutputStream(), CurrentUserResponse.of(user));
+        jsonMapper.writeValue(response.getOutputStream(),
+                CurrentUserResponse.of(user, personService.getName(user.getId())));
     }
 
     /** The same answers for an unknown user name, a wrong password and a disabled account (AC-83). */

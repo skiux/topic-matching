@@ -13,6 +13,8 @@ interface PersonMapper {
 
     Long selectTeacherId(long userId);
 
+    String selectName(long userId);
+
     List<Major> selectParticipantMajors(long batchId);
 
     int countMajors(@Param("ids") Collection<Long> ids);

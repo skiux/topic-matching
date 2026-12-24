@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { extendStage, type BatchDetails, type StageWindow } from '@/api/batches'
-import { stageText } from '@/utils/batch'
+import { stageName } from '@/utils/batch'
 import { formatTime } from '@/utils/time'
 import ReasonDialog from './ReasonDialog.vue'
 import TimeInput from './TimeInput.vue'
@@ -22,7 +22,7 @@ async function extend(reason: string) {
 <template>
   <ReasonDialog
     v-slot="{ errors }"
-    :title="`延长${stageText(window)}`"
+    :title="`延长${stageName(window)}`"
     :request="extend"
     :incomplete="!endAt"
     @close="emit('close')"
@@ -33,9 +33,3 @@ async function extend(reason: string) {
     </el-form-item>
   </ReasonDialog>
 </template>
-
-<style scoped>
-p {
-  margin-top: 0;
-}
-</style>

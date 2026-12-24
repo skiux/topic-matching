@@ -34,7 +34,17 @@ async function openBatch(
 const time = (page: Page, label: string) =>
   page.get<HTMLInputElement>(`input[aria-label="${label}"]`)
 
-const FILLING_END = '第 1 轮填报（FILLING）的结束时间'
+/** The text of the status in the head and its code */
+const status = (page: Page) => {
+  const tag = page.get('h1 + .el-tag')
+  return [tag.text(), tag.attributes('title')]
+}
+
+/** The texts of the table of time windows; an input has none */
+const rowTexts = (page: Page) =>
+  page.findAll('table tbody tr').map((row) => row.findAll('td').map((cell) => cell.text()))
+
+const FILLING_END = '第 1 轮填报的结束时间'
 
 /** The radio buttons of the number of rounds, of K of each round and of the allocation round */
 const radio = (page: Page, group: number, value: number) =>
@@ -68,12 +78,11 @@ describe('批次页面', () => {
         [PUT]: () => ({ status: 200, body: batch }),
       })
       expect(time(page, FILLING_END).element.value).toBe('2027-01-04T09:00')
-      expect(time(page, '第 2 轮调剂志愿填报（PREF_FILLING）的结束时间').element.value).toBe(
-        '2027-03-14T02:30',
-      )
+      expect(time(page, '第 2 轮调剂志愿填报的结束时间').element.value).toBe('2027-03-14T02:30')
 
       await time(page, FILLING_END).setValue('2027-01-03T18:00')
-      await submit(page, 1)
+      // Not submit(), which leaves out the check of the browser for empty required fields
+      await click(button(page, '保存时间窗'))
 
       const stages = batch.stages.map((window) => ({ ...window }))
       stages[1]!.endAt = '2027-01-03T10:00:00Z'
@@ -110,7 +119,7 @@ describe('批次页面', () => {
       dualSelectionRounds: [{ preferenceLimit: 2, defaultApplicationLimit: 4 }],
       allocationRound: { preferenceLimit: 3, defaultApplicationLimit: 8 },
     })
-    expect(page.text()).toContain('第 1 轮第 2 处理分段（PROCESSING_2）')
+    expect(page.text()).toContain('第 1 轮第 2 处理分段')
     expect(time(page, FILLING_END).element.disabled).toBe(false)
     expect(page.text()).not.toContain('未保存的修改')
   })
@@ -186,7 +195,7 @@ describe('批次页面', () => {
     const { page, writes } = await openBatch(draft, {
       [START]: () => new Promise<FakeResponse>((resolve) => (respond = resolve)),
     })
-    expect(page.text()).toContain('状态：草稿（DRAFT）')
+    expect(status(page)).toEqual(['草稿', 'DRAFT'])
 
     await button(page, '启动批次').trigger('click')
     await flushPromises()
@@ -198,10 +207,8 @@ describe('批次页面', () => {
     respond({ status: 200, body: started() })
     await flushPromises()
 
-    expect(page.text()).toContain('状态：进行中（IN_PROGRESS）')
-    expect(page.text()).toContain(
-      '当前阶段：出题与审核期（TOPIC_REVIEW），2027-01-01 09:00（北京时间）截止',
-    )
+    expect(status(page)).toEqual(['进行中', 'IN_PROGRESS'])
+    expect(page.text()).toMatch(/当前阶段：出题与审核期\s*2027-01-01 09:00（北京时间）截止/)
     expect(page.text()).not.toContain('启动批次')
   })
 
@@ -224,16 +231,50 @@ describe('批次页面', () => {
       [PUT]: () => problem(409, 'STAGE_CLOSED', { title: '当前阶段不允许此操作', detail }),
     })
 
-    await time(page, '出题与审核期（TOPIC_REVIEW）的结束时间').setValue('2026-12-31T09:00')
+    await time(page, '出题与审核期的结束时间').setValue('2026-12-31T09:00')
     batch = started()
     await submit(page, 1)
 
     expect(page.get('[role="alert"]').text()).toContain(detail)
-    expect(page.text()).toContain('状态：进行中（IN_PROGRESS）')
-    expect(time(page, '出题与审核期（TOPIC_REVIEW）的结束时间').element.value).toBe(
-      '2027-01-01T09:00',
-    )
+    expect(status(page)).toEqual(['进行中', 'IN_PROGRESS'])
+    expect(rowTexts(page)[0]).toEqual(['出题与审核期', '2026-12-25 09:00', '2027-01-01 09:00'])
   })
+})
+
+describe('批次的进度', () => {
+  it.each([
+    ['草稿', draft, '未开始 未开始 未开始 未开始 未开始', undefined],
+    ['出题与审核期', started, '进行中 未开始 未开始 未开始 未开始', '出题与审核'],
+    ['第一轮填报', () => inFirstRound('FILLING'), '已完成 填报 未开始 未开始 未开始', '第 1 轮'],
+    [
+      '调剂跳过后',
+      () => inAllocationRound('SKIPPED'),
+      '已完成 已完成 已跳过 进行中 未开始',
+      '人工兜底',
+    ],
+    [
+      '结束后',
+      () => ({ ...inAllocationRound('COMMITTED'), status: 'CLOSED', currentStage: null }),
+      '已完成 已完成 已完成 已完成 已完成',
+      undefined,
+    ],
+  ] as [string, () => BatchDetails, string, string | undefined][])(
+    '%s：标出已完成、当前和未开始的部分',
+    async (_, get, states, present) => {
+      const { page } = await openBatch(get)
+
+      const texts = (part: string) => page.findAll(part).map((found) => found.text())
+      expect(texts('.el-step__title')).toEqual([
+        '出题与审核',
+        '第 1 轮',
+        '调剂',
+        '人工兜底',
+        '结束',
+      ])
+      expect(texts('.el-step__description').join(' ')).toBe(states)
+      expect(texts('[aria-current="step"] .el-step__title')).toEqual(present ? [present] : [])
+    },
+  )
 })
 
 describe('推进到第一轮填报', () => {
@@ -276,7 +317,7 @@ describe('推进到第一轮填报', () => {
     expect(dialog.text()).toContain('推进到第 1 轮填报')
     expect(dialog.text()).toContain('出题与审核期原定 2027-01-01 09:00（北京时间）结束')
     expect(dialog.text()).toContain('2 道没有通过审核的题目会被撤下')
-    expect(dialog.text()).toContain('可录名额 4 / 未匹配人数 4')
+    expect(dialog.text()).toMatch(/可录名额\s*4\s*未匹配人数\s*4/)
     expect(dialog.find('textarea').exists()).toBe(false)
 
     await confirmAdvance(page)
@@ -285,7 +326,7 @@ describe('推进到第一轮填报', () => {
       currentStage: { roundNo: null, stage: 'TOPIC_REVIEW' },
       confirmationReason: null,
     })
-    expect(page.text()).toContain('当前阶段：第 1 轮填报（FILLING）')
+    expect(page.text()).toContain('当前阶段：第 1 轮填报')
     expect(page.text()).not.toContain('确认推进')
   })
 
@@ -321,7 +362,7 @@ describe('推进到第一轮填报', () => {
     await confirmAdvance(page)
 
     expect(page.get('[role="alert"]').text()).toContain(detail)
-    expect(page.text()).toContain('当前阶段：第 1 轮填报（FILLING）')
+    expect(page.text()).toContain('当前阶段：第 1 轮填报')
     expect(page.text()).not.toContain('确认推进')
   })
 })
@@ -392,7 +433,7 @@ describe('推进到之后的阶段', () => {
       },
       5,
     )
-    expect(dialog.text()).toContain('可录名额 1 / 未匹配人数 2')
+    expect(dialog.text()).toMatch(/可录名额\s*1\s*未匹配人数\s*2\s*不足\s*1/)
     expect(button(dialog, '确认推进').element.disabled).toBe(false)
 
     await dialog.get('textarea').setValue('由调剂处理')
@@ -407,7 +448,8 @@ describe('推进到之后的阶段', () => {
     batch.rounds[0]!.status = 'CLOSED'
     const nextStage = { roundNo: 2, stage: 'PREF_FILLING' } as const
     const { page, writes, dialog } = await openPreview(batch, { nextStage }, 2)
-    expect(page.text()).toContain('当前阶段：第 1 轮关闭（CLOSED），没有截止时间')
+    expect(page.text()).toContain('当前阶段：第 1 轮关闭')
+    expect(page.text()).toContain('当前阶段没有截止时间')
     expect(dialog.text()).toContain('未匹配的学生可以从还有余量的题目中填报调剂志愿，名额只能调增')
 
     await dialog.get('form').trigger('submit')
@@ -479,9 +521,7 @@ describe('延长当前阶段', () => {
       endAt: '2027-01-06T01:00:00Z',
       reason: '系统故障',
     })
-    expect(page.text()).toContain(
-      '当前阶段：第 1 轮填报（FILLING），2027-01-06 09:00（北京时间）截止',
-    )
+    expect(page.text()).toMatch(/当前阶段：第 1 轮填报\s*2027-01-06 09:00（北京时间）截止/)
     expect(page.find('[role="dialog"]').exists()).toBe(false)
   })
 
@@ -497,17 +537,16 @@ describe('延长当前阶段', () => {
 })
 
 describe('已冻结的内容不可修改，并说明原因', () => {
-  const disabledTimes = (page: Page) =>
-    page.findAll<HTMLInputElement>('table input').map(({ element }) => element.disabled)
-
-  /** Two inputs for each of the stages */
-  const firstStages = (count: number) => Array.from({ length: 10 }, (_, i) => i < count * 2)
+  /** For each stage how many of its two times can be changed */
+  const changeable = (page: Page) =>
+    page.findAll('table tbody tr').map((row) => row.findAll('input:enabled').length)
 
   it('出题与审核期开始后：只有它的时间窗', async () => {
     const { page } = await openBatch(started)
 
-    expect(disabledTimes(page)).toEqual(firstStages(1))
-    expect(page.findAll('table tbody tr')[0]!.text()).toContain('阶段已经开始，不能再修改时间窗')
+    expect(changeable(page)).toEqual([0, 2, 2, 2, 2])
+    expect(rowTexts(page)[0]).toEqual(['出题与审核期', '2026-12-25 09:00', '2027-01-01 09:00'])
+    expect(page.text()).toContain('阶段开始后不能再修改它的时间窗')
     expect(radio(page, 0, 1).element.disabled).toBe(false)
     expect(radio(page, 1, 1).element.disabled).toBe(false)
   })
@@ -515,10 +554,8 @@ describe('已冻结的内容不可修改，并说明原因', () => {
   it('第一轮进行中：双选轮数、本轮的设置和已开始的阶段', async () => {
     const { page } = await openBatch(() => inFirstRound('PROCESSING_1'))
 
-    expect(page.text()).toContain(
-      '第 1 轮第 1 处理分段（PROCESSING_1），2027-01-06 09:00（北京时间）截止',
-    )
-    expect(disabledTimes(page)).toEqual(firstStages(3))
+    expect(page.text()).toMatch(/第 1 轮第 1 处理分段\s*2027-01-06 09:00（北京时间）截止/)
+    expect(changeable(page)).toEqual([0, 0, 0, 2, 2])
     expect(radio(page, 0, 1).element.disabled).toBe(true)
     expect(page.text()).toContain('第一轮填报已经开始，不能再修改双选轮数')
     expect(radio(page, 1, 1).element.disabled).toBe(true)
@@ -532,6 +569,7 @@ describe('已冻结的内容不可修改，并说明原因', () => {
 
     const inputs = page.findAll<HTMLInputElement>('main input')
     expect(inputs.every(({ element }) => element.disabled)).toBe(true)
+    expect(changeable(page)).toEqual([0, 0, 0, 0, 0])
     expect(page.text()).toContain('批次已结束，不能再修改')
     expect(page.find('main button').exists()).toBe(false)
   })

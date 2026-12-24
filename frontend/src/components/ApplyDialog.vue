@@ -34,18 +34,22 @@ function apply() {
   <el-dialog
     :model-value="true"
     :title="`填报：${topic.title}`"
-    width="480px"
+    width="520px"
     :close-on-click-modal="false"
     @update:model-value="emit('close')"
   >
-    <el-form label-position="top" @submit.prevent="apply">
+    <el-form id="apply-form" label-position="top" @submit.prevent="apply">
       <!-- Teachers do not see preferences for the allocation -->
       <p v-if="isAllocation(round)">提交后可以在“我的志愿”中调整顺序或撤回。</p>
       <el-form-item v-else label="申请理由（可以不填）" :error="errors.applyReason">
         <el-input v-model="reason" type="textarea" :rows="4" maxlength="500" show-word-limit />
       </el-form-item>
-      <el-button type="primary" native-type="submit" :loading="submitting">提交</el-button>
-      <el-button @click="emit('close')">取消</el-button>
     </el-form>
+    <template #footer>
+      <el-button :disabled="submitting" @click="emit('close')">取消</el-button>
+      <el-button type="primary" native-type="submit" form="apply-form" :loading="submitting"
+        >提交</el-button
+      >
+    </template>
   </el-dialog>
 </template>

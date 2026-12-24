@@ -18,6 +18,9 @@ const roundCount = computed({
   },
 })
 
+/** Then the page says once that nothing can be changed */
+const closed = computed(() => batch.status === 'CLOSED')
+
 const rounds = computed(() => [
   ...settings.value.dualSelectionRounds.map((round, i) => ({
     settings: round,
@@ -47,55 +50,70 @@ const rounds = computed(() => [
     <el-radio-group v-model="roundCount" :disabled="!!roundCountFrozen(batch) || undefined">
       <el-radio v-for="n in 3" :key="n" :value="n">{{ n }}</el-radio>
     </el-radio-group>
-    <span class="reason">{{ roundCountFrozen(batch) }}</span>
+    <span v-if="!closed" class="hint reason">{{ roundCountFrozen(batch) }}</span>
   </el-form-item>
 
-  <fieldset v-for="round in rounds" :key="round.field">
-    <legend>{{ round.title }}</legend>
-    <p v-if="round.frozen" class="reason">{{ round.frozen }}</p>
-    <el-form-item :label="round.limitLabel" :error="errors[`${round.field}.preferenceLimit`]">
-      <el-radio-group
-        v-model="round.settings.preferenceLimit"
-        :disabled="!!round.frozen || undefined"
+  <div class="rounds">
+    <fieldset v-for="round in rounds" :key="round.field">
+      <legend>{{ round.title }}</legend>
+      <el-form-item :label="round.limitLabel" :error="errors[`${round.field}.preferenceLimit`]">
+        <el-radio-group
+          v-model="round.settings.preferenceLimit"
+          :disabled="!!round.frozen || undefined"
+        >
+          <el-radio v-for="n in 3" :key="n" :value="n">{{ n }}</el-radio>
+        </el-radio-group>
+      </el-form-item>
+      <el-form-item
+        label="每题默认选报上限"
+        :error="errors[`${round.field}.defaultApplicationLimit`]"
       >
-        <el-radio v-for="n in 3" :key="n" :value="n">{{ n }}</el-radio>
-      </el-radio-group>
-    </el-form-item>
-    <el-form-item
-      label="每题默认选报上限"
-      :error="errors[`${round.field}.defaultApplicationLimit`]"
-    >
-      <el-input-number
-        v-model="round.settings.defaultApplicationLimit"
-        :min="1"
-        :max="round.maxApplications"
-        :precision="0"
-        :disabled="!!round.frozen || undefined"
-      />
-      <span v-if="round.field === 'allocationRound'" class="hint">留空表示取参与学生人数</span>
-    </el-form-item>
-  </fieldset>
+        <el-input-number
+          v-model="round.settings.defaultApplicationLimit"
+          class="limit"
+          :min="1"
+          :max="round.maxApplications"
+          :precision="0"
+          :disabled="!!round.frozen || undefined"
+          :placeholder="round.field === 'allocationRound' ? '参与学生人数' : undefined"
+        />
+      </el-form-item>
+      <p v-if="round.field === 'allocationRound' && !closed" class="hint">留空表示取参与学生人数</p>
+      <p v-if="round.frozen && !closed" class="hint">{{ round.frozen }}</p>
+    </fieldset>
+  </div>
 </template>
 
 <style scoped>
+.rounds {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: 16px;
+}
+
 fieldset {
-  margin: 0 0 16px;
-  padding: 12px 16px 0;
+  min-width: 0;
+  margin: 0;
+  padding: 8px 14px 12px;
   border: 1px solid var(--el-border-color-light);
+  border-radius: 8px;
 }
 
-p {
-  margin: 0 0 12px;
+legend {
+  padding: 0 6px;
+  font-weight: 600;
 }
 
-.hint,
+fieldset .el-form-item {
+  margin-bottom: 12px;
+}
+
 .reason {
-  font-size: 13px;
-  color: var(--el-text-color-secondary);
+  margin-left: 20px;
 }
 
-.hint,
-span.reason {
-  margin-left: 12px;
+/* For the placeholder */
+.limit {
+  width: 190px;
 }
 </style>

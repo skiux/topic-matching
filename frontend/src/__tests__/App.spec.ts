@@ -9,7 +9,7 @@ import {
   type FakeResponse,
 } from './testApp'
 
-const admin = () => ({ status: 200, body: { username: 'admin', role: 'ADMIN' } })
+const admin = () => ({ status: 200, body: { username: 'admin', role: 'ADMIN', name: null } })
 
 describe('页头', () => {
   beforeEach(deleteCsrfCookie)
@@ -20,6 +20,30 @@ describe('页头', () => {
     const page = await openApp('/login')
 
     expect(page.get('header').text()).toBe('选题双选与调剂系统')
+  })
+
+  it('显示教师或学生的姓名和角色', async () => {
+    const user = { username: '20230001', role: 'STUDENT', name: '赵一鸣' }
+    fakeServer({ 'GET /api/auth/me': () => ({ status: 200, body: user }) })
+
+    const page = await openApp('/')
+
+    expect(page.get('header').text()).toContain('赵一鸣（学生）')
+    expect(page.get('header').text()).not.toContain('20230001')
+  })
+
+  it('教师和学生的主导航标出当前的部分', async () => {
+    fakeServer({
+      'GET /api/auth/me': () => ({ status: 200, body: { username: '2023', role: 'STUDENT' } }),
+      'GET /api/publications': () => ({ status: 200, body: [] }),
+      'GET /api/student/profile': () => ({ status: 200, body: {} }),
+    })
+    const present = async (path: string) =>
+      (await openApp(path)).findAll('.app-header nav [aria-current]').map((link) => link.text())
+
+    expect(await present('/')).toEqual(['批次'])
+    expect(await present('/student/batches/7/publications')).toEqual(['批次'])
+    expect(await present('/student/profile')).toEqual(['个人资料'])
   })
 
   it('退出后转到登录页，并请求 /me 以取得新的 CSRF 令牌', async () => {

@@ -1,0 +1,182 @@
+/*
+ * The look that all pages share. Element Plus takes its colours from these variables; the shades are mixed as in its
+ * own style sheet, except the two lightest, which would look grey. The colours are dark enough to be read as text on
+ * white and on their lightest shade.
+ */
+:root {
+  --el-color-primary: #3056d3;
+  --el-color-primary-light-3: color-mix(in srgb, white 30%, var(--el-color-primary));
+  --el-color-primary-light-5: color-mix(in srgb, white 50%, var(--el-color-primary));
+  --el-color-primary-light-7: color-mix(in srgb, white 70%, var(--el-color-primary));
+  --el-color-primary-light-8: #dbe4ff;
+  --el-color-primary-light-9: #eef2ff;
+  --el-color-primary-dark-2: color-mix(in srgb, black 20%, var(--el-color-primary));
+  --el-color-success: #15803d;
+  --el-color-success-light-3: color-mix(in srgb, white 30%, var(--el-color-success));
+  --el-color-success-light-5: color-mix(in srgb, white 50%, var(--el-color-success));
+  --el-color-success-light-7: color-mix(in srgb, white 70%, var(--el-color-success));
+  --el-color-success-light-8: #d1fadf;
+  --el-color-success-light-9: #ecfdf3;
+  --el-color-success-dark-2: color-mix(in srgb, black 20%, var(--el-color-success));
+  --el-color-warning: #a84b08;
+  --el-color-warning-light-3: color-mix(in srgb, white 30%, var(--el-color-warning));
+  --el-color-warning-light-5: color-mix(in srgb, white 50%, var(--el-color-warning));
+  --el-color-warning-light-7: color-mix(in srgb, white 70%, var(--el-color-warning));
+  --el-color-warning-light-8: #ffe6d0;
+  --el-color-warning-light-9: #fff6ed;
+  --el-color-warning-dark-2: color-mix(in srgb, black 20%, var(--el-color-warning));
+  --el-color-danger: #c62828;
+  --el-color-danger-light-3: color-mix(in srgb, white 30%, var(--el-color-danger));
+  --el-color-danger-light-5: color-mix(in srgb, white 50%, var(--el-color-danger));
+  --el-color-danger-light-7: color-mix(in srgb, white 70%, var(--el-color-danger));
+  --el-color-danger-light-8: #fee4e2;
+  --el-color-danger-light-9: #fef3f2;
+  --el-color-danger-dark-2: color-mix(in srgb, black 20%, var(--el-color-danger));
+  --el-color-error: #c62828;
+  --el-color-error-light-3: color-mix(in srgb, white 30%, var(--el-color-error));
+  --el-color-error-light-5: color-mix(in srgb, white 50%, var(--el-color-error));
+  --el-color-error-light-7: color-mix(in srgb, white 70%, var(--el-color-error));
+  --el-color-error-light-8: #fee4e2;
+  --el-color-error-light-9: #fef3f2;
+  --el-color-error-dark-2: color-mix(in srgb, black 20%, var(--el-color-error));
+  --el-color-info: #5b6472;
+  --el-color-info-light-3: color-mix(in srgb, white 30%, var(--el-color-info));
+  --el-color-info-light-5: color-mix(in srgb, white 50%, var(--el-color-info));
+  --el-color-info-light-7: color-mix(in srgb, white 70%, var(--el-color-info));
+  --el-color-info-light-8: #e4e7ec;
+  --el-color-info-light-9: #f2f4f7;
+  --el-color-info-dark-2: color-mix(in srgb, black 20%, var(--el-color-info));
+
+  --el-text-color-primary: #1f2937;
+  --el-text-color-regular: #374151;
+  --el-text-color-secondary: #667085;
+  /* Names the default in many fields, so it has to be readable, unlike a control that is disabled */
+  --el-text-color-placeholder: #6b7588;
+  --el-disabled-text-color: #98a2b3;
+  --el-border-color: #d0d5dd;
+  --el-border-color-light: #e4e7ec;
+  --el-border-color-lighter: #eaecf0;
+  --el-bg-color-page: #f5f7fa;
+  --el-border-radius-base: 6px;
+}
+
+/* The head of the page stays at the top; what is scrolled into view must not end up behind it */
+html {
+  scroll-padding-top: 65px;
+}
+
+body {
+  margin: 0;
+  font-family: var(--el-font-family);
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color-page);
+}
+
+h1,
+h2,
+h3,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+}
+
+h1 {
+  font-size: 20px;
+  line-height: 1.4;
+}
+
+h2 {
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+/* Browsers give these a font of their own */
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+a {
+  color: var(--el-color-primary);
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+.hint {
+  font-size: 13px;
+  color: var(--el-text-color-secondary);
+}
+
+/* What users have entered, with its line breaks */
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* Below a field in a table; a form item shows its error itself */
+.error {
+  font-size: 12px;
+  color: var(--el-color-danger);
+}
+
+.el-table {
+  --el-table-header-bg-color: #f9fafb;
+  --el-table-header-text-color: var(--el-text-color-regular);
+  --el-table-border-color: var(--el-border-color-lighter);
+}
+
+.el-table .el-table__cell {
+  padding: 10px 0;
+}
+
+/* A link after the buttons in a row looks like them */
+.el-table .el-button + a {
+  display: inline-block;
+  padding: 3px 0;
+  margin-left: 12px;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: var(--el-font-weight-primary);
+  vertical-align: middle;
+}
+
+/* The actions of a row begin where their heading does */
+.el-table .el-button.is-link {
+  padding-inline: 0;
+  border-inline: 0;
+}
+
+/* The conditions above a table */
+.el-form--inline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+}
+
+.el-form--inline .el-form-item {
+  margin: 0;
+}
+
+.el-pagination {
+  justify-content: flex-end;
+}
+
+/* What a dialog says above its fields */
+.el-dialog .el-form > p {
+  margin-bottom: 16px;
+}
+
+/* A note that concerns the whole page and is not on a card */
+main > .el-alert.is-light {
+  margin-top: 16px;
+  background: var(--el-bg-color);
+  border: 1px solid var(--el-border-color-light);
+}

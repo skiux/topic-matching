@@ -148,8 +148,18 @@ async function openAllocation(
 }
 
 const main = (page: Page) => page.get('main').text()
-const message = (page: Page) => page.get('[role="alert"]').text()
+const message = (page: Page) => page.get('.el-message').text()
+/** The status of the run that is shown */
+const tag = (page: Page) => page.get('main .history .el-tag')
 const dialogOf = (page: Page) => page.get('[role="dialog"]')
+/** The names and values of the figures, for example 已占用 2 */
+const figures = (page: Page) =>
+  page.findAll('main dl > div').map((figure) =>
+    figure
+      .findAll('dt, dd')
+      .map((part) => part.text())
+      .join(' '),
+  )
 /** The texts of the cells of the last table, which is that of the plan */
 const plan = (page: Page) =>
   page
@@ -164,7 +174,7 @@ describe('冻结之前', () => {
     [
       '正在填报调剂志愿（AC-16）',
       inAllocationRound('PREF_FILLING'),
-      /3 名未匹配的学生中，2 名提交了调剂志愿.*填报阶段结束后，可以在这里冻结/,
+      /填报阶段结束后，可以在这里冻结.*未匹配的学生\s*3\s*已提交调剂志愿\s*2\s*没有提交\s*1.*视为服从随机分配/,
     ],
     ['调剂已跳过（AC-65）', inAllocationRound('SKIPPED'), '没有未匹配的学生，调剂已跳过'],
   ])('%s时说明情况，不能冻结', async (_, batch, text) => {
@@ -185,7 +195,7 @@ describe('冻结之前', () => {
         return { status: 200, body: planned(1) }
       },
     })
-    expect(main(page)).toContain('可录名额 3 / 未匹配人数 3')
+    expect(main(page)).toMatch(/可录名额\s*3\s*未匹配人数\s*3/)
 
     await click(button(page, '冻结并生成方案'))
     expect(dialogOf(page).text()).toContain('种子在第一次冻结时生成，之后不变')
@@ -243,8 +253,9 @@ describe('方案', () => {
   it('显示统计、冻结的人和时间、种子、算法版本和摘要', async () => {
     const { page } = await openAllocation({ stage: 'FROZEN', runs: [planned(1)] })
 
-    expect(main(page)).toContain('调剂池 3 人：志愿命中 1，随机分配 1，未分配 1')
-    expect(main(page)).toContain('状态：方案（PLANNED）')
+    expect(figures(page)).toEqual(['调剂池 3', '志愿命中 1', '随机分配 1', '未分配 1'])
+    expect(tag(page).text()).toBe('待提交')
+    expect(tag(page).attributes('title')).toBe('PLANNED')
     expect(main(page)).toContain('冻结：admin，2027-01-11 09:00（北京时间）')
     const items = page.findAll('.el-descriptions__content').map((item) => item.text())
     expect(items).toEqual([
@@ -264,7 +275,7 @@ describe('方案', () => {
       '2023001',
       '学生1',
       '软件工程',
-      '志愿命中（第 2 志愿）',
+      expect.stringMatching(/^志愿命中\s*第 2 志愿$/),
       '选题系统',
       '李老师',
       '第 1 志愿：题目已录满',
@@ -411,7 +422,8 @@ describe('提交和作废', () => {
     await click(button(page, '确定'))
 
     expect(message(page)).toBe(text)
-    expect(main(page)).toContain('状态：已提交（COMMITTED）')
+    expect(tag(page).text()).toBe('已提交')
+    expect(tag(page).attributes('title')).toBe('COMMITTED')
     expect(main(page)).not.toContain('提交方案')
   })
 
@@ -429,23 +441,25 @@ describe('提交和作废', () => {
     })
 
     await click(button(page, '作废方案'))
-    await click(button(dialogOf(page), '提交'))
+    await click(button(dialogOf(page), '确认作废'))
     expect(writes()).toHaveLength(0)
     await field(dialogOf(page), '原因').setValue('容量有误')
-    await click(button(dialogOf(page), '提交'))
+    await click(button(dialogOf(page), '确认作废'))
     expect(JSON.parse(writes()[0]!.body!)).toEqual({ reason: '容量有误' })
     expect(main(page)).toMatch(/作废：admin，2027-01-11 10:00（北京时间）\s*原因：容量有误/)
 
     await click(button(page, '冻结并生成方案'))
     await click(button(page, '确认冻结'))
-    const runs = page.get('.el-table').findAll('tbody tr')
+    const runs = page.findAll('.el-table').at(-1)!.findAll('tbody tr')
     expect(runs.map((row) => row.text())).toEqual([
-      expect.stringMatching(/^第 2 次\s*状态：方案（PLANNED）.*正在查看$/s),
-      expect.stringMatching(/^第 1 次\s*状态：已作废（VOIDED）.*原因：容量有误\s*查看方案$/s),
+      expect.stringMatching(/^第 2 次\s*待提交.*正在查看$/s),
+      expect.stringMatching(/^第 1 次\s*已作废.*原因：容量有误\s*查看方案$/s),
     ])
     expect(button(page, '提交方案').element.disabled).toBe(false)
 
+    vi.stubGlobal('scrollTo', vi.fn())
     await click(button(runs[1]!, '查看方案'))
+    expect(window.scrollTo).toHaveBeenCalledWith(0, 0)
     expect(main(page)).toContain('第 1 次冻结的方案')
     expect(main(page)).not.toContain('提交方案')
     expect(lists().at(-1)).toBe('31/details?page=1&size=20')
